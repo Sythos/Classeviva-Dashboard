@@ -92,3 +92,13 @@ massimo: 10
 I voti usano una scala di colore dal rosso al verde. Il testo della Bacheca è formattato per la visualizzazione. I link si aprono in una nuova scheda del browser. La card non esegue script contenuti in una comunicazione.
 
 Aprire una comunicazione con **Leggi tutto** la segna come letta nel registro ClasseViva. Aprire una pagella da questa card non registra la presa visione.
+
+## Annotazioni da leggere
+
+Attenzione: un clic su **da leggere** in **Annotazioni** registra la presa visione della nota nel registro ClasseViva.
+
+- Il pulsante compare solo se l'integrazione può identificare la nota non letta.
+- La card mostra il testo dopo la conferma del portale.
+- L'aggiornamento automatico non segna mai le note come lette.
+- Se l'esito è incerto, l'integrazione non ripete la richiesta da sola. Prima di una nuova richiesta controlla l'elenco delle note.
+- La richiesta usa una rotta non ufficiale. Nessuna prova con un account famiglia reale la conferma.
