@@ -186,6 +186,38 @@ class RequestTests(unittest.TestCase):
             self.assertEqual(len(sessione.chiamate), 1)
 
 
+class DiagnosticLogTests(unittest.TestCase):
+    """The debug log shows what a check with a real account must confirm."""
+
+    def _log(self, risposta):
+        with self.assertLogs(web._LOGGER, level="DEBUG") as registro:
+            esito = _invia(risposta)[0]
+        return esito, "\n".join(registro.output)
+
+    def test_the_log_shows_the_shape_without_values(self):
+        corpo = {"event": {"evtId": 55, "evtText": "testo privato"}}
+        esito, testo = self._log(_Risposta(corpo=corpo))
+        self.assertEqual(esito, ("ok", "testo privato"))
+        self.assertIn(f"server {HOST}, tipo NTTE, stato HTTP 200", testo)
+        self.assertIn("campi di event evtId:int, evtText:str; evtId uguale", testo)
+        for valore in ("testo privato", "55", "/students/"):
+            self.assertNotIn(valore, testo)
+
+    def test_the_log_shows_only_the_number_of_an_error(self):
+        corpo = {"error": "130:CvvRestApi/invalid event-id 987654"}
+        esito, testo = self._log(_Risposta(404, corpo=corpo))
+        self.assertEqual(esito, ("rifiutata", ""))
+        self.assertIn("codice di errore 130", testo)
+        for valore in ("invalid", "987654"):
+            self.assertNotIn(valore, testo)
+
+    def test_a_response_that_is_not_json_keeps_the_result(self):
+        for stato, atteso in ((200, "incerta"), (404, "rifiutata")):
+            esito, testo = self._log(_Risposta(stato, corpo=ValueError()))
+            self.assertEqual(esito, (atteso, ""))
+            self.assertIn(f"stato HTTP {stato}, risposta non JSON", testo)
+
+
 class KeyTests(unittest.TestCase):
     def test_parse_keeps_the_identifiers_of_an_unread_note(self):
         nota = _note(_bottone("55"))[0]
