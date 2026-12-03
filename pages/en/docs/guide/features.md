@@ -92,3 +92,13 @@ massimo: 10
 Grades use a colour scale from red to green. Bacheca text is formatted for display. Links open in a new browser tab. The card does not run scripts from a notice.
 
 Opening a notice with **Leggi tutto** marks it as read on the ClasseViva register. Opening a report card from this card does not record that you viewed it.
+
+## Unread notes
+
+Warning: a click on **da leggere** in **Annotazioni** records the note as read on the ClasseViva register.
+
+- The button appears only if the integration can identify the unread note.
+- The card shows the text after the portal confirms the read.
+- The automatic update never records a note as read.
+- If the result is uncertain, the integration does not repeat the request automatically. It checks the note list before a new request.
+- The request uses an unofficial route. No test with a real family account confirms this route.

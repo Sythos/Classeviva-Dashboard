@@ -383,7 +383,13 @@ la voce **CVV Dashboard**.
   dell'app.
 - Troppi tentativi di login sbagliati bloccano l'account per circa 60 minuti.
 - Alcune azioni registrano la lettura sul registro. L'integrazione le compie solo se le
-  chiedi, con il servizio `leggi_comunicazione`.
+  chiedi: con il servizio `leggi_comunicazione` per la bacheca e con il pulsante **da leggere**
+  per le annotazioni.
+- Nella scheda **Annotazioni**, un clic su **da leggere** scarica la nota e **registra la presa
+  visione su ClasseViva**. L'aggiornamento automatico non lo fa mai. Il pulsante compare solo
+  se la nota si può identificare. Se l'esito è incerto, la richiesta non viene ripetuta da sola.
+  La richiesta usa una rotta REST non ufficiale, non ancora verificata su un account famiglia
+  reale.
 - Il banner, gli screenshot e la documentazione non fanno parte della release HACS: l'archivio
   installato contiene solo `custom_components/cvv_dashboard`.
 

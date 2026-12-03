@@ -81,6 +81,7 @@ SCHEMA_LEGGI = vol.Schema(
 SCHEMA_ISTANZA = vol.Schema({vol.Optional("entry_id"): cv.string})
 WS_CARD_DATA = f"{DOMAIN}/card_data"
 WS_TALK_LINK = f"{DOMAIN}/talk_link"
+WS_READ_NOTE = f"{DOMAIN}/read_note"
 CARD_SENSOR_KEYS = ("media", "grades", "noticeboard", "notes", "scrutini", "agenda", "talks", "absences")
 
 # Anni scelti al volo nella card: i dati restano in cache quanto un aggiornamento
@@ -409,12 +410,68 @@ async def _coordinatore_anno(
     return chiave, coordinatore
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_READ_NOTE,
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Required("note_key"): vol.All(str, vol.Length(min=1, max=64)),
+        vol.Optional("anno"): vol.All(int, vol.Range(min=2000, max=2099)),
+    }
+)
+@websocket_api.async_response
+async def _ws_leggi_nota(hass: HomeAssistant, connection, msg: dict) -> None:
+    """Open one note on user request. ClasseViva records the note as read.
+
+    The browser sends only an opaque key. The server finds the note in the data
+    of the selected account and year. The full text goes only into this response.
+    """
+    registry = er.async_get(hass)
+    entity = registry.async_get(msg["entity_id"])
+    if (
+        entity is None
+        or entity.platform != DOMAIN
+        or entity.config_entry_id is None
+        or not entity.unique_id.startswith(("cvv_grades_", "cvv_notes_"))
+    ):
+        connection.send_error(msg["id"], "entity_not_found", "Entita ClasseViva non trovata.")
+        return
+    student_id = entity.unique_id.split("_", 2)[2]
+    notes_id = registry.async_get_entity_id("sensor", DOMAIN, f"cvv_notes_{student_id}")
+    notes = registry.async_get(notes_id) if notes_id else None
+    if notes is None or notes.config_entry_id != entity.config_entry_id:
+        connection.send_error(msg["id"], "entity_not_found", "Entita ClasseViva non trovata.")
+        return
+    if (
+        not connection.user.is_admin
+        and not connection.user.permissions.check_entity(notes.entity_id, POLICY_READ)
+    ):
+        raise Unauthorized(
+            user_id=connection.user.id,
+            entity_id=notes.entity_id,
+            permission=POLICY_READ,
+        )
+    coordinator = _coordinatori(hass).get(entity.config_entry_id)
+    if coordinator is None or coordinator.data is None:
+        connection.send_error(msg["id"], "entry_not_loaded", "Dati ClasseViva non disponibili.")
+        return
+    anno = msg.get("anno")
+    if anno is not None and anno != anno_effettivo(coordinator):
+        # the note belongs to the year that the card shows: use only its cache
+        voce = hass.data[DOMAIN].get("_anni", {}).get(f"{entity.config_entry_id}:{anno}")
+        coordinator = voce.get("coord") if voce else None
+    if coordinator is None or coordinator.data is None:
+        connection.send_result(msg["id"], {"esito": "non_trovata", "testo": ""})
+        return
+    connection.send_result(msg["id"], await coordinator.async_leggi_nota(msg["note_key"]))
+
+
 def _registra_websocket(hass: HomeAssistant) -> None:
     """Register the card data command once for this Home Assistant instance."""
     if hass.data[DOMAIN].get("_websocket_registered"):
         return
     websocket_api.async_register_command(hass, _ws_dati_card)
     websocket_api.async_register_command(hass, _ws_link_colloquio)
+    websocket_api.async_register_command(hass, _ws_leggi_nota)
     hass.data[DOMAIN]["_websocket_registered"] = True
 
 

@@ -3,6 +3,22 @@
 All important changes to this project are in this file.
 Each section has the version number and the date of the release.
 
+## Unreleased
+
+### Added
+
+- The Annotazioni view shows a `da leggere` button for an unread note that the integration can identify.
+- Warning: a click on the button records the note as read on ClasseViva.
+- The card shows the text and updates the unread count after the portal confirms the read.
+- The automatic update never records a note as read.
+- The integration checks the note list before each request. It never repeats a request automatically.
+- The new WebSocket command needs the read permission for the Notes sensor of the student.
+- The request uses an unofficial REST `w1` route. No test with a real family account confirms this route.
+
+### Tests
+
+- New tests use made-up pages and responses for success, rejection, timeout, double click, year selection and permissions.
+
 ## 0.4.17 - 2026-11-18
 
 ### Fixed
