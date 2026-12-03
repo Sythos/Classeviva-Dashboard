@@ -32,6 +32,28 @@ Se usi una voce manuale `panel_custom`, aggiorna il valore della versione in `mo
 - Seleziona **Aggiorna** per richiedere nuovi dati.
 - Alcuni dati appaiono solo dopo che la scuola li pubblica.
 
+## Controlla il pulsante di lettura di una nota
+
+La richiesta di lettura usa una rotta non ufficiale. Usa questa procedura per controllarla con il tuo account.
+
+**Attenzione:** un clic su **da leggere** registra la presa visione su ClasseViva.
+
+1. Aggiungi queste righe a `configuration.yaml`:
+
+    ```yaml
+    logger:
+      logs:
+        custom_components.cvv_dashboard: debug
+    ```
+
+2. Riavvia Home Assistant.
+3. Seleziona **da leggere** su una nota non letta.
+4. Verifica che il sito ClasseViva mostri la stessa nota come letta.
+5. Se un anno scolastico passato ha una nota non letta, seleziona quell'anno e ripeti i passi 3 e 4.
+6. Apri il registro di Home Assistant e cerca la riga `Lettura nota:`.
+
+La riga mostra il server, il tipo di nota, lo stato HTTP e i nomi dei campi della risposta. Non mostra il testo della nota né identificatori. Le altre righe di debug possono contenere dati personali. Dopo il controllo rimuovi le nuove righe da `configuration.yaml`.
+
 ## Non compare l'avviso giallo di HACS
 
 L'avviso richiede HACS, un account amministratore Home Assistant e un aggiornamento di CVV Dashboard segnalato da HACS. L'avviso è disponibile solo nelle versioni che includono questa funzione. Le release precedenti potrebbero non mostrarlo.
