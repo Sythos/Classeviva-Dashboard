@@ -75,6 +75,7 @@ mostrano le sole icone.
 - **0.4.15, colloqui.** Un colloquio prenotato mostra l'orario del suo slot, non quello della fascia. Ogni slot libero è una riga. Le righe dei colloqui prenotati non vengono mai tagliate dal limite.
 - **0.4.16, permessi e bacheca.** Download e servizi controllano il permesso di lettura dell'utente per lo studente scelto. La card distingue esattamente i nomi degli studenti. La lettura di una comunicazione usa il server corrente se l'anno è passato e non segna come letta una comunicazione se la lettura fallisce.
 - **0.4.17, colloqui.** Un colloquio prenotato ha un ID proprio e le righe ripetute dello stesso colloquio sono rimosse. Docenti diversi restano distinti anche se manca l'ID del docente. Il conteggio dei prenotati segue le righe mostrate.
+- **0.4.18, annotazioni.** Il pulsante **da leggere** scarica una nota non letta e registra la presa visione su ClasseViva. La richiesta usa una rotta non ufficiale, non ancora verificata su un account famiglia reale. Il manifest dichiara la categoria `productivity_information`.
 
 Il dettaglio di ogni versione, in inglese, è nel [changelog](CHANGELOG.md).
 
@@ -236,7 +237,7 @@ panel_custom:
     url_path: cvv-dashboard
     sidebar_title: CVV Dashboard
     sidebar_icon: mdi:school
-    module_url: /cvv_dashboard_static/cvv-dashboard-card.js?v=0.4.17
+    module_url: /cvv_dashboard_static/cvv-dashboard-card.js?v=0.4.18
     config:
       vista: combo
       anno_scolastico: "26/27"
