@@ -14,6 +14,7 @@ Each section has the version number and the date of the release.
 - The integration checks the note list before each request. It never repeats a request automatically.
 - The new WebSocket command needs the read permission for the Notes sensor of the student.
 - The request uses an unofficial REST `w1` route. No test with a real family account confirms this route.
+- Only an HTTP 200 response with the note event confirms a read.
 - The debug log shows the server, the note type, the HTTP status and the response field names of a note read.
 - This log line contains no note text and no identifier. The troubleshooting page gives the check procedure.
 
