@@ -17,10 +17,12 @@ Each section has the version number and the date of the release.
 - Only an HTTP 200 response with the note event confirms a read.
 - The debug log shows the server, the note type, the HTTP status and the response field names of a note read.
 - This log line contains no note text and no identifier. The troubleshooting page gives the check procedure.
+- The integration manifest declares the category `productivity_information`.
 
 ### Tests
 
 - New tests use made-up pages and responses for success, rejection, timeout, double click, year selection and permissions.
+- A new test checks the category and the key order of the integration manifest.
 
 ## 0.4.17 - 2026-11-18
 
