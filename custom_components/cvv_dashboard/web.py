@@ -499,6 +499,36 @@ def _percorso(url) -> str:
     return urlsplit(str(url)).path.split(";")[0] or "/"
 
 
+def _campi(voce: dict) -> str:
+    """Nomi e tipi dei campi, per il log. Mai i valori."""
+    return ", ".join(sorted(
+        f"{_maschera(str(k))[:40]}:{type(v).__name__}" for k, v in voce.items()
+    )) or "-"
+
+
+def _forma_lettura(corpo, nota_id: str) -> str:
+    """Forma della risposta alla lettura di una nota, senza testi o identificatori.
+
+    Serve a confrontare la risposta di un account reale con quella attesa. Del
+    campo "error" si tiene solo il codice numerico iniziale.
+    """
+    if not isinstance(corpo, dict):
+        return "non JSON" if corpo is None else type(corpo).__name__
+    parti = [f"campi {_campi(corpo)}"]
+    evento = corpo.get("event")
+    if isinstance(evento, dict):
+        if "evtId" not in evento:
+            confronto = "assente"
+        else:
+            confronto = "uguale" if str(evento["evtId"]) == nota_id else "diverso"
+        parti.append(f"campi di event {_campi(evento)}")
+        parti.append(f"evtId {confronto}")
+    codice = re.match(r"\d{1,4}(?=:)", str(corpo.get("error") or ""))
+    if codice:
+        parti.append(f"codice di errore {codice.group()}")
+    return "; ".join(parti)
+
+
 class CvvDashboardWebApi:
     """Sessione autenticata sul portale web legacy (voti e agenda)."""
 
@@ -879,8 +909,9 @@ class CvvDashboardWebApi:
 
         Invia UNA sola POST, senza nuovi tentativi e senza nuovo login: la
         sessione va verificata prima con una richiesta passiva. Ritorna
-        (esito, testo). Esito: "ok" (confermata dal server), "rifiutata" (non
-        eseguita) oppure "incerta" (non si sa se la lettura e' registrata).
+        (esito, testo). Esito: "ok" (confermata dal server: solo stato HTTP 200
+        con l'evento della nota), "rifiutata" (non eseguita) oppure "incerta"
+        (non si sa se la lettura e' registrata).
         """
         url = f"https://{host}" + NOTA_LETTA_PATH.format(
             student_id=student_id, tipo=tipo, nota_id=nota_id
@@ -897,11 +928,16 @@ class CvvDashboardWebApi:
                     allow_redirects=False,
                 ) as resp:
                     stato = resp.status
-                    corpo = await resp.json(content_type=None) if stato == 200 else None
+                    try:
+                        corpo = await resp.json(content_type=None)
+                    except ValueError:
+                        corpo = None
         except (aiohttp.ClientError, TimeoutError, ValueError) as err:
             _LOGGER.warning("Lettura della nota con esito incerto (%s)", type(err).__name__)
             return "incerta", ""
 
+        _LOGGER.debug("Lettura nota: server %s, tipo %s, stato HTTP %s, risposta %s",
+                      host, tipo, stato, _forma_lettura(corpo, nota_id))
         if stato in STATI_RIFIUTO:
             if stato == 401:
                 self._logged_in = False
@@ -909,7 +945,11 @@ class CvvDashboardWebApi:
             _LOGGER.warning("Lettura della nota rifiutata (stato HTTP %s)", stato)
             return "rifiutata", ""
         evento = corpo.get("event") if isinstance(corpo, dict) else None
-        if not isinstance(evento, dict) or str(evento.get("evtId", nota_id)) != nota_id:
+        if (
+            stato != 200
+            or not isinstance(evento, dict)
+            or str(evento.get("evtId", nota_id)) != nota_id
+        ):
             _LOGGER.warning("Lettura della nota senza conferma (stato HTTP %s)", stato)
             return "incerta", ""
         testo = evento.get("evtText")

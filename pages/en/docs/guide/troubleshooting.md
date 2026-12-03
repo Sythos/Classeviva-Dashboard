@@ -32,6 +32,28 @@ If you use a manual `panel_custom` entry, update the version value in `module_ur
 - Select **Aggiorna** to request new data.
 - Some data appears only after the school publishes it.
 
+## Check the read button of a note
+
+The read request uses an unofficial route. Use this procedure to check it with your account.
+
+**Warning:** a click on **da leggere** records the note as read on ClasseViva.
+
+1. Add these lines to `configuration.yaml`:
+
+    ```yaml
+    logger:
+      logs:
+        custom_components.cvv_dashboard: debug
+    ```
+
+2. Restart Home Assistant.
+3. Select **da leggere** on one unread note.
+4. Make sure that the ClasseViva website shows the same note as read.
+5. If a past school year has an unread note, select that year and do steps 3 and 4 again.
+6. Open the Home Assistant log and find the line `Lettura nota:`.
+
+The line shows the server, the note type, the HTTP status and the field names of the response. It shows no note text and no identifier. Other debug lines can contain personal data. Remove the new lines from `configuration.yaml` after the check.
+
 ## No yellow HACS alert appears
 
 The alert needs HACS, a Home Assistant administrator account, and an update for CVV Dashboard in HACS. The alert is available only in a version that includes this function. Older releases may not show it.
