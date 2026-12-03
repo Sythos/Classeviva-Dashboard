@@ -185,6 +185,13 @@ class RequestTests(unittest.TestCase):
             self.assertEqual(esito, ("incerta", ""))
             self.assertEqual(len(sessione.chiamate), 1)
 
+    def test_only_status_200_confirms_the_read(self):
+        corpo = {"event": {"evtId": 55, "evtText": "test"}}
+        for stato in (201, 302, 500, 503):
+            esito, sessione, _ = _invia(_Risposta(stato, corpo=corpo))
+            self.assertEqual(esito, ("incerta", ""))
+            self.assertEqual(len(sessione.chiamate), 1)
+
 
 class DiagnosticLogTests(unittest.TestCase):
     """The debug log shows what a check with a real account must confirm."""

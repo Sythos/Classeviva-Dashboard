@@ -909,8 +909,9 @@ class CvvDashboardWebApi:
 
         Invia UNA sola POST, senza nuovi tentativi e senza nuovo login: la
         sessione va verificata prima con una richiesta passiva. Ritorna
-        (esito, testo). Esito: "ok" (confermata dal server), "rifiutata" (non
-        eseguita) oppure "incerta" (non si sa se la lettura e' registrata).
+        (esito, testo). Esito: "ok" (confermata dal server: solo stato HTTP 200
+        con l'evento della nota), "rifiutata" (non eseguita) oppure "incerta"
+        (non si sa se la lettura e' registrata).
         """
         url = f"https://{host}" + NOTA_LETTA_PATH.format(
             student_id=student_id, tipo=tipo, nota_id=nota_id
@@ -944,7 +945,11 @@ class CvvDashboardWebApi:
             _LOGGER.warning("Lettura della nota rifiutata (stato HTTP %s)", stato)
             return "rifiutata", ""
         evento = corpo.get("event") if isinstance(corpo, dict) else None
-        if not isinstance(evento, dict) or str(evento.get("evtId", nota_id)) != nota_id:
+        if (
+            stato != 200
+            or not isinstance(evento, dict)
+            or str(evento.get("evtId", nota_id)) != nota_id
+        ):
             _LOGGER.warning("Lettura della nota senza conferma (stato HTTP %s)", stato)
             return "incerta", ""
         testo = evento.get("evtText")
