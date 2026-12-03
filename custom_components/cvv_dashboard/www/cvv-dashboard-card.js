@@ -80,6 +80,14 @@ const SOTTO_NOTE = [
   { id: "disciplinare", nome: "Note disciplinari" },
 ];
 
+const AVVISO_NOTA = "Premi «da leggere» per scaricare la nota: ClasseViva registra la presa visione.";
+const ESITI_NOTA = {
+  errore: "Lettura non riuscita: il portale non l'ha confermata. Puoi riprovare.",
+  incerta: "Esito incerto: la richiesta non viene ripetuta da sola. " +
+    "Se riprovi, prima viene controllato lo stato della nota.",
+  non_trovata: "Nota non trovata. Aggiorna la pagina e riprova.",
+};
+
 function annoInizio(valore) {
   const numeri = String(valore || "").match(/\d+/g);
   if (!numeri) return null;
@@ -366,6 +374,9 @@ const STILE = `
          color: var(--secondary-text-color); letter-spacing: .4px; text-transform: uppercase; }
   .tag.viva { background: var(--primary-color); color: var(--text-primary-color, #fff); }
   .tag.nuovo { background: var(--error-color, #e53935); color: #fff; }
+  button.leggi-nota { border: none; font-family: inherit; cursor: pointer; text-decoration: underline; }
+  button.leggi-nota:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  button.leggi-nota:disabled { opacity: .6; cursor: default; }
   /* insufficienze: leggibile a parole, non una crocetta scambiata per una "x" */
   .tag.insuff { background: color-mix(in srgb, var(--error-color, #e53935) 22%, transparent);
                 color: var(--error-color, #e53935); text-transform: none; letter-spacing: 0; }
@@ -543,6 +554,9 @@ class CvvDashboardCard extends HTMLElement {
     this._impronta = null;
     this._espansi = new Set();
     this._aperteOra = new Set();
+    // per chiave opaca della nota: richiesta in corso o ultimo errore, e testi letti
+    this._noteStato = new Map();
+    this._noteLette = new Map();
     this._direzione = 0;
     this._soloNonLette = false;
     this._sottoNota = null;
@@ -964,6 +978,9 @@ class CvvDashboardCard extends HTMLElement {
         window.open(url, "_blank", "noopener,noreferrer");
       })
     );
+    this.shadowRoot.querySelectorAll("[data-nota]").forEach((b) =>
+      b.addEventListener("click", () => this._leggiNota(b.dataset.nota, ent))
+    );
     this.shadowRoot.querySelectorAll("[data-materia]").forEach((b) =>
       b.addEventListener("click", () => this._apriMateria(b.dataset.materia, ent))
     );
@@ -1132,7 +1149,11 @@ class CvvDashboardCard extends HTMLElement {
     const rosso = (v) => (v > 0 ? ` <span class="tag nuovo">${v}</span>` : "");
     if (vista === "bacheca") return rosso(parseInt(ent.bacheca && ent.bacheca.state, 10));
     // solo le note ancora da leggere: il totale non è una novità da segnalare
-    if (vista === "note") return rosso(this._attr(ent.note, "da_leggere", 0));
+    if (vista === "note") {
+      const lette = (this._attr(ent.note, "items", []) || []).filter(
+        (n) => n.letta === false && n.chiave && this._noteLette.has(n.chiave)).length;
+      return rosso(this._attr(ent.note, "da_leggere", 0) - lette);
+    }
     if (vista === "assenze") return rosso(this._attr(ent.assenze, "da_giustificare", 0));
     return "";
   }
@@ -1411,8 +1432,65 @@ class CvvDashboardCard extends HTMLElement {
 
   // ------------------------------------------------------------ annotazioni
 
+  /** Annotazioni, con le letture confermate dal portale in questa pagina. */
+  _elencoNote(ent) {
+    return (this._attr(ent.note, "items", []) || []).map((n) =>
+      n.chiave && this._noteLette.has(n.chiave)
+        ? { ...n, letta: true, appenaLetta: true, testo: this._noteLette.get(n.chiave) || n.testo }
+        : n
+    );
+  }
+
+  /** Chiede di aprire una nota: solo dopo un clic, perché registra la presa visione. */
+  async _leggiNota(chiave, ent) {
+    const entita = (ent.note && ent.note.entity_id) || this._entitaCard;
+    const stato = this._noteStato.get(chiave);
+    if (!this._hass || !entita || !chiave || (stato && stato.attesa)) return;
+    this._noteStato.set(chiave, { attesa: true });
+    const ridisegna = () => {
+      if (!this._datiEntita) return;  // dati in caricamento: li disegna la risposta
+      this._direzione = 0;
+      this._disegna(this._datiEntita);
+    };
+    const anno = this._annoLink;
+    ridisegna();
+
+    let risposta;
+    try {
+      risposta = await this._hass.callWS({
+        type: "cvv_dashboard/read_note",
+        entity_id: entita,
+        note_key: chiave,
+        ...(anno !== null && anno !== undefined ? { anno } : {}),
+      });
+    } catch (err) {
+      console.error("cvv-dashboard-card:", err);
+      // questi errori arrivano prima di qualunque richiesta al registro
+      const nonInviata = err && ["unauthorized", "unknown_command", "entry_not_loaded",
+        "entity_not_found", "invalid_format"].includes(err.code);
+      risposta = { esito: nonInviata ? "errore" : "incerta" };
+    }
+
+    const esito = risposta && risposta.esito;
+    if (esito !== "letta") {
+      this._noteStato.set(chiave, { messaggio: ESITI_NOTA[esito] || ESITI_NOTA.errore });
+      ridisegna();
+      return;
+    }
+    const testo = typeof risposta.testo === "string" ? risposta.testo : "";
+    this._noteStato.delete(chiave);
+    this._noteLette.set(chiave, testo);
+    ridisegna();
+    if (!testo) {
+      // lettura confermata senza testo: si ricaricano i dati già riletti dal server
+      this._impronta = null;
+      this._richiesta = null;
+      this.hass = this._hass;
+    }
+  }
+
   _vistaNote(ent) {
-    const tutte = this._attr(ent.note, "items", []) || [];
+    const tutte = this._elencoNote(ent);
     if (!tutte.length)
       return `<div class="vuoto">Nessuna nota né annotazione.</div>`;
 
@@ -1433,22 +1511,43 @@ class CvvDashboardCard extends HTMLElement {
     const righe = elenco
       .map(
         // niente pallino a sinistra: qui la targhetta colorata basta a distinguere
-        (n, i) => `<div class="com" style="--ritardo:${Math.min(i * 0.04, 0.4)}s">
+        (n, i) => {
+          // il pulsante c'è solo se il server sa identificare la nota
+          const apribile = n.letta === false && Boolean(n.chiave);
+          const stato = (apribile && this._noteStato.get(n.chiave)) || {};
+          let targhetta = "";
+          if (apribile) {
+            targhetta = `<button type="button" class="tag nuovo leggi-nota"
+                data-nota="${this._esc(n.chiave)}" aria-describedby="avviso-nota-${i}"
+                title="Scarica la nota e registra la presa visione su ClasseViva"
+                ${stato.attesa ? `disabled aria-busy="true"` : ""}>${stato.attesa ? "apertura…" : "da leggere"}</button>`;
+          } else if (n.letta === false) {
+            targhetta = `<span class="tag nuovo">da leggere</span>`;
+          }
+          let avviso = "";
+          if (apribile) {
+            avviso = `<div class="avviso" id="avviso-nota-${i}" role="status">${this._esc(
+              stato.messaggio || AVVISO_NOTA)}</div>`;
+          } else if (n.letta === false && !n.testo) {
+            avviso = `<div class="avviso">Testo non ancora visibile: sul registro va aperta,
+                   e aprendola viene registrata la presa visione.</div>`;
+          } else if (!n.testo) {
+            avviso = `<div class="avviso">${
+              n.appenaLetta ? "Presa visione registrata. " : ""}Testo non disponibile.</div>`;
+          }
+          return `<div class="com" style="--ritardo:${Math.min(i * 0.04, 0.4)}s">
           <div class="cap">
             <span class="data">${this._esc(n.data || "")}</span>
             <span class="tit">${this._esc(this._nomeProprio(n.autore))}</span>
-            ${n.letta === false ? `<span class="tag nuovo">da leggere</span>` : ""}
+            ${targhetta}
             <span class="tag ${
               n.categoria === "disciplinare" || n.richiamo ? "nuovo" : ""
             }">${this._esc(n.tipo || "")}</span>
           </div>
-          ${
-            n.testo
-              ? `<div class="testo">${this._esc(n.testo)}</div>`
-              : `<div class="avviso">Testo non ancora visibile: sul registro va aperta,
-                   e aprendola viene registrata la presa visione.</div>`
-          }
-        </div>`
+          ${n.testo ? `<div class="testo">${this._esc(n.testo)}</div>` : ""}
+          ${avviso}
+        </div>`;
+        }
       )
       .join("");
     return `${sotto}${righe}`;
