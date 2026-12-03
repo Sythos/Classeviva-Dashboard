@@ -39,8 +39,9 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import CvvDashboardApi, CvvDashboardAuthError, CvvDashboardApiError
-from .const import DOMAIN, UPDATE_MINUTES
+from .const import BASE_HOST, DOMAIN, UPDATE_MINUTES
 from .lessons import intervallo as intervallo_lezioni
+from .notes import stato_nota, stessa_riga, trova
 from .talks import intervallo
 from .web import CvvDashboardWebApi, CvvDashboardWebError, chiave_titolo
 
@@ -185,6 +186,77 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         data["note_web"] = web["note"]
         data["note_anno"] = web.get("anno")
         data["note_fonte"] = web.get("fonte") or "web"
+
+    async def async_leggi_nota(self, chiave: str) -> dict:
+        """Legge una sola nota su richiesta dell'utente: registra la presa visione.
+
+        Ritorna {"esito", "testo"}. Esito: "letta" (confermata dal portale),
+        "errore" (lettura non registrata), "incerta" (richiesta inviata senza
+        conferma) oppure "non_trovata". Prima della richiesta l'elenco viene
+        riletto senza effetti: cosi' dopo un esito incerto non si invia di nuovo
+        una lettura che il portale ha gia' registrato.
+        """
+        async with self._lock:
+            if self._condiviso is not None:
+                self.api.copia_sessione_da(self._condiviso.api)
+            student_id = self.api.student_id
+            nota = trova((self.data or {}).get("note_web"), student_id, chiave)
+            if nota is None:
+                return {"esito": "non_trovata", "testo": ""}
+            if nota.get("letta", True):
+                return {"esito": "letta", "testo": nota.get("testo") or ""}
+
+            nuove = await self._rileggi_note(nota)
+            stato = stato_nota(self.data["note_web"], nuove, nota)
+            if stato == "letta":
+                return self._pubblica_note(nuove, nota)
+            if stato != "non_letta":
+                return {"esito": "errore", "testo": ""}
+
+            esito, testo = await self.web.async_segna_nota_letta(
+                nota["host"], student_id, nota["evento_codice"], nota["nota_id"]
+            )
+            if esito == "rifiutata":
+                return {"esito": "errore", "testo": ""}
+            if esito == "ok" and testo:
+                return self._segna_letta(nota, testo)
+
+            # Manca il testo o la conferma: si controlla con una richiesta passiva.
+            nuove = await self._rileggi_note(nota)
+            if stato_nota(self.data["note_web"], nuove, nota) == "letta":
+                return self._pubblica_note(nuove, nota)
+            if esito == "ok":
+                return self._segna_letta(nota, "")
+            return {"esito": "incerta", "testo": ""}
+
+    async def _rileggi_note(self, nota: dict) -> list[dict] | None:
+        """Elenco delle note dallo stesso server e anno di `nota`, senza effetti."""
+        host = nota["host"]
+        piano = (host, nota.get("anno_inizio"), host != BASE_HOST)
+        try:
+            async with asyncio.timeout(60):
+                web = await self.web.async_fetch_note([piano])
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Controllo delle note non riuscito (%s)", type(err).__name__)
+            return None
+        return web.get("note") or None
+
+    def _segna_letta(self, nota: dict, testo: str) -> dict:
+        """Segna in memoria una lettura confermata e aggiorna i sensori."""
+        nota["letta"] = True
+        nota["letta_ora"] = True
+        nota["testo"] = testo
+        self.async_set_updated_data(self.data)
+        return {"esito": "letta", "testo": testo}
+
+    def _pubblica_note(self, nuove: list[dict], nota: dict) -> dict:
+        """Sostituisce l'elenco con quello riletto, che conferma la lettura."""
+        riga = stessa_riga(nuove, nota)
+        if riga is not None:
+            riga["letta_ora"] = True
+        self.data["note_web"] = nuove
+        self.async_set_updated_data(self.data)
+        return {"esito": "letta", "testo": (riga or {}).get("testo") or ""}
 
     async def _aggiungi_colloqui(self, data: dict) -> None:
         """Colloqui con i docenti, in sola lettura, per oggi e i 27 giorni dopo.

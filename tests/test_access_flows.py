@@ -125,6 +125,12 @@ def _carica():
         _PKG: _modulo(_PKG),
     }
     stub[_PKG].__path__ = [str(_DIR)]
+    # the decorators keep the real function, so that the tests can call a command
+    stub["homeassistant.components"].websocket_api = types.SimpleNamespace(
+        websocket_command=lambda schema: (lambda funzione: funzione),
+        async_response=lambda funzione: funzione,
+        async_register_command=lambda hass, funzione: None,
+    )
     for nome in ("coordinator", "sensor", "talks"):
         stub[f"{_PKG}.{nome}"] = mock.MagicMock()
     stub[f"{_PKG}.coordinator"].CvvDashboardCoordinator = _Coordinatore
@@ -235,6 +241,78 @@ class DownloadViewTests(unittest.TestCase):
         admin = self.utenti["admin"]
         self.assertEqual(self._get(admin, "entry_a").status, 302)
         self.assertEqual(self._get(admin, "entry_b").status, 302)
+
+
+class _Registro:
+    """Entity registry with the Grades and Notes sensors of two students."""
+
+    def __init__(self):
+        self.voci = {}
+        for lettera, student_id in (("a", "1"), ("b", "2")):
+            for chiave, nome in (("grades", "voti"), ("notes", "note")):
+                entity_id = f"sensor.{lettera}_{nome}"
+                self.voci[entity_id] = types.SimpleNamespace(
+                    entity_id=entity_id, platform=_DOMINIO,
+                    unique_id=f"cvv_{chiave}_{student_id}",
+                    config_entry_id=f"entry_{lettera}",
+                )
+
+    def async_get(self, entity_id):
+        return self.voci.get(entity_id)
+
+    def async_get_entity_id(self, dominio, piattaforma, unique_id):
+        return next((k for k, v in self.voci.items() if v.unique_id == unique_id), None)
+
+
+class ReadNoteCommandTests(unittest.TestCase):
+    def setUp(self):
+        self.hass, self.utenti = _prepara()
+        self.modulo = _MODULI["__init__"]
+        self.utenti["lettore_a"] = _Utente({"sensor.a_voti", "sensor.a_note"})
+        self.utenti["lettore_b"] = _Utente({"sensor.b_voti", "sensor.b_note"})
+        for coordinator in (self.hass.coord_a, self.hass.coord_b, self.hass.coord_b_anno):
+            coordinator.async_leggi_nota = mock.AsyncMock(
+                return_value={"esito": "letta", "testo": coordinator.nome}
+            )
+
+    def _chiama(self, utente, entity_id, **extra):
+        connessione = mock.Mock()
+        connessione.user = self.utenti[utente]
+        connessione.user.id = utente
+        messaggio = {"id": 1, "entity_id": entity_id, "note_key": "k", **extra}
+        errore = type("U", (Exception,), {"__init__": lambda self, **kw: None})
+        with mock.patch.object(self.modulo.er, "async_get", lambda hass: _Registro()), \
+             mock.patch.object(self.modulo, "anno_effettivo", lambda c: 2026), \
+             mock.patch.object(self.modulo, "Unauthorized", errore):
+            try:
+                _run(self.modulo._ws_leggi_nota(self.hass, connessione, messaggio))
+            except errore:
+                return "negato"
+        if connessione.send_error.called:
+            return connessione.send_error.call_args.args[1]
+        return connessione.send_result.call_args.args[1]
+
+    def test_reader_reads_the_note_of_the_selected_student(self):
+        self.assertEqual(self._chiama("lettore_a", "sensor.a_voti")["testo"], "A")
+        self.hass.coord_a.async_leggi_nota.assert_awaited_once_with("k")
+        self.hass.coord_b.async_leggi_nota.assert_not_called()
+
+    def test_user_without_permission_sends_nothing(self):
+        for utente in ("lettore_a", "nessuno"):
+            self.assertEqual(self._chiama(utente, "sensor.b_note"), "negato")
+        self.hass.coord_b.async_leggi_nota.assert_not_called()
+
+    def test_selected_year_uses_the_coordinator_of_that_year(self):
+        self.assertEqual(self._chiama("lettore_b", "sensor.b_note", anno=2025)["testo"], "B2025")
+        self.hass.coord_b.async_leggi_nota.assert_not_called()
+
+    def test_year_without_data_does_not_use_another_year(self):
+        risposta = self._chiama("admin", "sensor.a_note", anno=2024)
+        self.assertEqual(risposta["esito"], "non_trovata")
+        self.hass.coord_a.async_leggi_nota.assert_not_called()
+
+    def test_unknown_entity_is_refused(self):
+        self.assertEqual(self._chiama("admin", "sensor.altro"), "entity_not_found")
 
 
 class ServiceTests(unittest.TestCase):

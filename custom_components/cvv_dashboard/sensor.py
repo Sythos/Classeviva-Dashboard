@@ -48,6 +48,7 @@ from .coordinator import CvvDashboardCoordinator
 from .download import DOWNLOAD_URL
 from .homeworks import normalizza as normalizza_compiti, per_card as compiti_per_card
 from .lessons import ordina as ordina_lezioni
+from .notes import chiave_nota
 from .talks import STATO_PRENOTATO, conta_prenotati, filtra_ordina, intervallo
 from .web import (
     CATEGORIA_ANNOTAZIONE,
@@ -457,6 +458,14 @@ class NotesSensor(_Base):
             value = value or ""
             return value if text_limit is None else value[:text_limit]
 
+        def azione(nota):
+            # chiave opaca per il pulsante della card: solo per le note da leggere
+            # o lette ora su richiesta, e solo se si possono identificare
+            if nota.get("letta", True) and not nota.get("letta_ora"):
+                return {}
+            chiave = chiave_nota(self.coordinator.api.student_id, nota)
+            return {"chiave": chiave} if chiave else {}
+
         if web:
             return [
                 {
@@ -467,6 +476,7 @@ class NotesSensor(_Base):
                     "letta": n.get("letta", True),
                     "autore": n.get("autore"),
                     "testo": testo(n.get("testo")),
+                    **azione(n),
                 }
                 for n in (web if limit is None else web[:limit])
             ]

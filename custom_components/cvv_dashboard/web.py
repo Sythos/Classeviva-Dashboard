@@ -68,6 +68,7 @@ cosi' come le celle con evento_id vuoto (segnaposto della griglia).
 """
 from __future__ import annotations
 
+import asyncio
 import html as htmllib
 import json
 import logging
@@ -89,6 +90,12 @@ VOTI_PATH = "/cvv/app/default/genitori_voti.php"
 AGENDA_PATH = "/fml/app/default/agenda_studenti.php"
 HOMEWORKS_PATH = "/rest/w1/students/{student_id}/homeworks/index"
 NOTE_PATH = "/fml/app/default/gioprof_note_studente.php"
+# Lettura di una nota: registra la presa visione. La rotta viene da descrizioni
+# della comunita' e non e' confermata su un account famiglia reale.
+NOTA_LETTA_PATH = "/rest/w1/students/{student_id}/notes/{tipo}/read/{nota_id}"
+TIMEOUT_LETTURA_NOTA = 30
+# Risposte con cui il server rifiuta la richiesta senza eseguirla.
+STATI_RIFIUTO = (400, 401, 403, 404, 405, 409, 422)
 BACHECA_PATH = "/sif/app/default/bacheca_personale.php"
 SCRUTINI_PATH = "/sol/app/default/documenti_sol.php"
 PUBBLICAZIONI_PATH = "/sol/app/default/pubblicazioni.php"
@@ -140,8 +147,8 @@ _RE_VAR_JS = r'var\s+{nome}\s*=\s*"([^"]*)"'
 _RE_TABELLA_NOTE = re.compile(r'<table[^>]+id="sort_table".*?<tbody>(?P<corpo>.*?)</tbody>', re.S)
 _RE_RIGA_NOTE = re.compile(r"<tr[^>]*>(?P<riga>.*?)</tr>", re.S)
 _RE_CELLA_NOTE = re.compile(r"<td[^>]*>(?P<cella>.*?)</td>", re.S)
-# Una nota non ancora letta mostra un pulsante al posto del testo: confermarla
-# chiama gioprof_note_studente.php con ope=inserisci_lettura, come la bacheca.
+# Una nota non ancora letta mostra un pulsante al posto del testo. La lettura
+# avviene solo su richiesta dell'utente: vedi async_segna_nota_letta.
 _RE_NOTA_DA_LEGGERE = re.compile(r'class="[^"]*leggi_nota', re.S)
 _RE_NOTA_ID = re.compile(r'nota_id="([^"]*)"')
 _RE_NOTA_EVENTO = re.compile(r'evento_codice="([^"]*)"')
@@ -379,8 +386,8 @@ def parse_note(pagina: str) -> list[dict]:
             "categoria": CATEGORIA_DISCIPLINARE if disciplinare else CATEGORIA_ANNOTAZIONE,
             "richiamo": richiamo,
             "letta": not da_leggere,
-            "nota_id": (_RE_NOTA_ID.search(grezze[2]) or [None, ""])[1] if da_leggere else "",
-            "evento_codice": (_RE_NOTA_EVENTO.search(grezze[2]) or [None, ""])[1] if da_leggere else "",
+            "nota_id": (_RE_NOTA_ID.search(grezze[2]) or [None, ""])[1],
+            "evento_codice": (_RE_NOTA_EVENTO.search(grezze[2]) or [None, ""])[1],
         })
 
     note.sort(key=lambda n: n["data"], reverse=True)
@@ -854,12 +861,59 @@ class CvvDashboardWebApi:
             if not note:
                 _LOGGER.debug("Nessuna nota su %s (anno %s)", host, anno)
                 continue
+            # server e anno servono per chiedere in seguito la singola nota
+            for nota in note:
+                nota["host"] = host
+                nota["anno_inizio"] = anno
             risultato["note"] = note
             risultato["anno"] = f"{anno}/{anno + 1}" if anno else None
             risultato["fonte"] = host
             return risultato
 
         return risultato
+
+    async def async_segna_nota_letta(
+        self, host: str, student_id: str, tipo: str, nota_id: str
+    ) -> tuple[str, str]:
+        """Apre una nota e ne registra la presa visione. Solo su richiesta.
+
+        Invia UNA sola POST, senza nuovi tentativi e senza nuovo login: la
+        sessione va verificata prima con una richiesta passiva. Ritorna
+        (esito, testo). Esito: "ok" (confermata dal server), "rifiutata" (non
+        eseguita) oppure "incerta" (non si sa se la lettura e' registrata).
+        """
+        url = f"https://{host}" + NOTA_LETTA_PATH.format(
+            student_id=student_id, tipo=tipo, nota_id=nota_id
+        )
+        try:
+            async with asyncio.timeout(TIMEOUT_LETTURA_NOTA):
+                async with self._session.post(
+                    url,
+                    headers=self._headers(
+                        Accept="application/json, text/plain, */*",
+                        Origin=f"https://{host}",
+                        Referer=f"https://{host}/fe/fam/didattica",
+                    ),
+                    allow_redirects=False,
+                ) as resp:
+                    stato = resp.status
+                    corpo = await resp.json(content_type=None) if stato == 200 else None
+        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            _LOGGER.warning("Lettura della nota con esito incerto (%s)", type(err).__name__)
+            return "incerta", ""
+
+        if stato in STATI_RIFIUTO:
+            if stato == 401:
+                self._logged_in = False
+                self._prev_host_attivo = None
+            _LOGGER.warning("Lettura della nota rifiutata (stato HTTP %s)", stato)
+            return "rifiutata", ""
+        evento = corpo.get("event") if isinstance(corpo, dict) else None
+        if not isinstance(evento, dict) or str(evento.get("evtId", nota_id)) != nota_id:
+            _LOGGER.warning("Lettura della nota senza conferma (stato HTTP %s)", stato)
+            return "incerta", ""
+        testo = evento.get("evtText")
+        return "ok", testo.strip() if isinstance(testo, str) else ""
 
     # --------------------------------------------------------- testi bacheca
 
