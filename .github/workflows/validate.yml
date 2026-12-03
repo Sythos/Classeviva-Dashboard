@@ -68,12 +68,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "24"
       - name: Compile Python files
         run: python -m compileall -q custom_components/cvv_dashboard
       - name: Run the talks tests
@@ -81,4 +81,4 @@ jobs:
       - name: Check JavaScript syntax
         run: node --check custom_components/cvv_dashboard/www/cvv-dashboard-card.js
       - name: Run the card tests
-        run: node --test tests/
+        run: node --test tests/*.test.mjs
