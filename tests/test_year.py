@@ -298,6 +298,19 @@ class YearNotStartedTests(unittest.TestCase):
         self.assertEqual(dopo["grades_year"], "2026/2027")
         self.assertEqual(account.card()["anno"], 2026)
 
+    def test_a_started_year_stays_after_a_later_rejection(self):
+        account = _Account()
+        account.pagine[(NOW, "voti")] = _pagina_voti("8")
+        prima = account.aggiorna()
+        self.assertEqual(prima["anno_dati"], 2026)
+        for risorsa in FailedRequestTests.RISORSE + ("agenda",):
+            account.risposte[(NOW, risorsa)] = (422, {})
+        account.pagine.pop((NOW, "voti"))
+        dopo = account.aggiorna()
+        self.assertEqual(dopo["anno_dati"], 2026)
+        self.assertEqual(dopo["voti"], prima["voti"])
+        self.assertEqual(account.card()["anno"], 2026)
+
 
 class SelectedYearTests(unittest.TestCase):
     def test_a_selected_year_uses_only_its_server(self):

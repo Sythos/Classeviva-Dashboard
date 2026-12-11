@@ -165,7 +165,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             return self.api.anno
         piani = self.api.piani_anno()
         corrente = piani[0][1]
-        if corrente is None or len(piani) < 2 or not self.api.anno_non_iniziato:
+        if corrente is None or len(piani) < 2:
             return corrente
         # una risposta vuota non prova niente: contano solo le sezioni con dati
         anni = {
@@ -177,7 +177,11 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         if data.get("agenda") and data.get("agenda_fonte") == "rest":
             anni.add(corrente)
         if corrente in anni:
+            # si registra anche quando l'anno e' gia' partito: un rifiuto
+            # successivo dei voti non deve riportare la scheda all'anno concluso
             self.api.anno_con_dati = corrente
+        if not self.api.anno_non_iniziato:
+            return corrente
         return corrente if self.api.anno_con_dati == corrente else corrente - 1
 
     # sezioni che possono restare vuote se una delle due fonti non risponde
