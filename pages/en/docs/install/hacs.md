@@ -21,7 +21,7 @@ When the guide is complete:
 5. Follow the setup screen. Complete the GitHub step when it appears.
 6. Confirm that **HACS** appears in the Home Assistant sidebar.
 
-For more help, use the [official HACS documentation](https://www.hacs.dev/docs/).
+For more help, use the [official HACS documentation](https://www.hacs.dev/docs/use/).
 
 ## Continue
 
