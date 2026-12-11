@@ -340,6 +340,8 @@ class NoticeboardSensor(_Base):
 
         attributi = {
             "entry_id": self._entry_id,
+            # la card risolve i link relativi dei testi su questo server
+            "server": self.coordinator.api.server,
             "totale": len(tutte_le_com),
             "attive": sum(1 for c in tutte_le_com if c.get("cntValidInRange")),
             "mostrate": 0,
@@ -687,6 +689,8 @@ class TalksSensor(_Base):
             voci = [{k: v for k, v in x.items() if k not in ("note", "link")} for x in voci]
         return {
             "stato_dati": self._data.get("colloqui_stato"),
+            # la card apre la pagina ufficiale su questo server
+            "server": self.coordinator.api.server,
             "prenotati": prenotati,
             "disponibili": disponibili,
             "dal": primo.isoformat(),

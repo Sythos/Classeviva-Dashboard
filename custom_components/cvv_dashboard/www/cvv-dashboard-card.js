@@ -1057,7 +1057,7 @@ class CvvDashboardCard extends HTMLElement {
           if (testo && box) {
             const div = document.createElement("div");
             div.className = "testo";
-            const ricco = this._comunicazioneHtml(testo);
+            const ricco = this._comunicazioneHtml(testo, this._paginaServer(ent.bacheca));
             if (ricco) div.innerHTML = ricco.html;
             else div.textContent = testo;
             box.insertBefore(div, b);
@@ -1360,7 +1360,7 @@ class CvvDashboardCard extends HTMLElement {
     const riga = (c, i) => {
       const chiave = String(c.pub_id || i);
       const aperto = this._espansi.has(chiave);
-      const ricco = this._comunicazioneHtml(c.testo);
+      const ricco = this._comunicazioneHtml(c.testo, this._paginaServer(ent.bacheca));
       const testo = ricco ? ricco.piano : c.testo || "";
       const lungo = testo.length > 180 || c.troncato;
       const corto = lungo ? testo.slice(0, 180) + "…" : testo;
@@ -1613,11 +1613,16 @@ class CvvDashboardCard extends HTMLElement {
 
   // --------------------------------------------------------------- colloqui
 
-  /** Link della pagina ufficiale: solo https su un dominio ClasseViva, altrimenti la pagina fissa. */
-  _linkColloqui(link) {
-    const base = "https://web.spaggiari.eu/";
+  /** Pagina iniziale del server configurato; un valore non previsto usa quello .eu. */
+  _paginaServer(entita) {
+    const server = this._attr(entita, "server", "");
+    return `https://${server === "web.spaggiari.sm" ? server : "web.spaggiari.eu"}/`;
+  }
+
+  /** Link della pagina ufficiale: solo https su un dominio ClasseViva, altrimenti `base`. */
+  _linkColloqui(link, base = "https://web.spaggiari.eu/") {
     const m = /^https:\/\/([a-z0-9.-]+)(?::443)?(?:[/?#][^\s"'<>]*)?$/i.exec(String(link || ""));
-    return m && /(^|\.)(spaggiari\.eu|classeviva\.it)$/i.test(m[1]) ? m[0] : base;
+    return m && /(^|\.)(spaggiari\.eu|spaggiari\.sm|classeviva\.it)$/i.test(m[1]) ? m[0] : base;
   }
 
   /** Link di riunione: solo http o https con un host, altrimenti stringa vuota. */
@@ -1801,7 +1806,7 @@ class CvvDashboardCard extends HTMLElement {
           <span class="stato-colloquio">Disponibile</span>`;
       // sola lettura: il bottone apre la pagina ufficiale nel browser, nessuna scrittura
       return `<div class="colloquio" style="--ritardo:${Math.min(i * 0.04, 0.4)}s">
-        <button class="riga-colloquio" data-apri-colloquio="${this._esc(this._linkColloqui(c.link))}">${corpo}</button></div>`;
+        <button class="riga-colloquio" data-apri-colloquio="${this._esc(this._linkColloqui(c.link, this._paginaServer(ent.colloqui)))}">${corpo}</button></div>`;
     };
     return items.map(riga).join("");
   }
@@ -1987,7 +1992,7 @@ class CvvDashboardCard extends HTMLElement {
    * testo (escapato), il grassetto, il corsivo, gli a capo, gli elenchi e i
    * link http/https. Script, stili, attributi e link javascript: spariscono.
    */
-  _comunicazioneHtml(testo) {
+  _comunicazioneHtml(testo, base = "https://web.spaggiari.eu/") {
     if (!/^\s*<(?:!doctype\b|[a-z][a-z0-9-]*[\s/>])/i.test(String(testo || ""))) return null;
     const doc = new DOMParser().parseFromString(String(testo), "text/html");
     doc.querySelectorAll("script, style, template, iframe, object, embed, noscript").forEach((n) => n.remove());
@@ -2007,7 +2012,7 @@ class CvvDashboardCard extends HTMLElement {
         if (!href) return dentro;
         let url = null;
         try {
-          const u = new URL(href, "https://web.spaggiari.eu/");
+          const u = new URL(href, base);
           if (u.protocol === "https:" || u.protocol === "http:") url = u.href;
           else if (u.protocol !== "mailto:") return "";  // javascript:, data: ... non servono qui
         } catch (e) {
