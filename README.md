@@ -122,6 +122,12 @@ Home Assistant e aggiungi l'integrazione come al punto 3.
 | Seleziona Anno | `Ultimo` per l'anno in corso (l'anno concluso solo se il registro non ha ancora avviato quello nuovo), oppure un anno preciso |
 | Server | `web.spaggiari.eu` (predefinito) oppure `web.spaggiari.sm` per una scuola di San Marino. Il server `.sm` non è ancora stato provato con un account reale. Si può cambiare in *Configura* |
 
+Ogni configurazione usa **un solo server**. Non legge insieme i dati dei portali `.eu` e `.sm`.
+Il server scelto rende disponibili solo i dati di quel portale, non quelli di un altro server.
+La scelta non cambia da sola in base allo studente e i portali non si uniscono.
+Se i figli usano portali diversi, aggiungi l'integrazione una volta per ogni portale, con l'account
+di quel portale, e scegli il server giusto in ogni configurazione.
+
 L'anno accetta i formati `25/26`, `2025/2026` o `25`, sempre interpretato come anno di
 **inizio**. L'anno scolastico va dal 1° settembre al 31 agosto.
 

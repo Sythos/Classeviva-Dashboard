@@ -23,6 +23,10 @@ You can also use the [My Home Assistant link](https://my.home-assistant.io/redir
 4. Enter the ClasseViva user name and password.
 5. Keep the year set to **Ultimo** to use the current school year. You can change it later.
 6. Keep the server set to **web.spaggiari.eu**. For a school in San Marino, select **web.spaggiari.sm**. No test with a real account confirms the `.sm` server. You can change the server later.
+
+Each configuration uses only one server. It does not read the data of the `.eu` portal and the `.sm` portal together. The selected server gives the data of that portal only. The selection does not change with the student. The portals do not merge.
+
+If the students use different portals, add the integration one time for each portal. Use the account of that portal and select the correct server in each configuration.
 7. Submit the form and wait for Home Assistant to check the account.
 
 Home Assistant stores the user name and password. CVV Dashboard keeps the access token in memory. It renews the token when it expires. Data refreshes every 30 minutes.

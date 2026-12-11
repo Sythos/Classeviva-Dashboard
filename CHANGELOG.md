@@ -12,6 +12,8 @@ Each section has the version number and the date of the release.
 - The login, the data requests, the web portal and the card use the selected server.
 - A configuration from an earlier version continues to use `web.spaggiari.eu`.
 - No test with a real account confirms that the `.sm` server works.
+- The documentation states that each configuration uses only one server.
+- The documentation describes a family with students on different portals.
 
 ### Fixed
 
