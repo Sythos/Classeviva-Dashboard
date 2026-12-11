@@ -139,15 +139,15 @@ istanza crea un dispositivo distinto).
 - Il token resta solo in memoria. In Home Assistant si salvano soltanto utente e password.
 - Se la password è cambiata sul registro, il login non riesce più: parte la riautenticazione descritta qui sotto.
 
-### Cambiare password o anno
+### Cambiare password, anno o server
 
 - **Password cambiata sul registro:** quando il registro rifiuta la password salvata, Home Assistant
   mostra una notifica *Riautenticazione*. Inserisci la password nuova: l'integrazione la prova,
   verifica che l'account sia lo stesso studente e la salva, senza ricreare niente.
-- **Cambiare password o anno di un'istanza esistente:** *Impostazioni → Dispositivi e servizi →
-  CVV Dashboard → Configura*. Lascia la password vuota per tenere quella attuale. Cambiando anno,
+- **Cambiare password, anno o server di un'istanza esistente:** *Impostazioni → Dispositivi e servizi →
+  CVV Dashboard → Configura*. Lascia la password vuota per tenere quella attuale. Cambiando anno o server,
   entità e dispositivo mantengono gli stessi id, quindi dashboard e automazioni continuano a funzionare.
-- La password viene provata sul registro prima di essere salvata. L'integrazione rifiuta un account
+- La password viene provata sul server scelto prima di essere salvata. L'integrazione rifiuta un account
   di un altro studente e un anno già usato da un'altra istanza.
 
 For full installation and configuration steps, see the [user guide](https://sythos.github.io/Classeviva-Dashboard/).
