@@ -25,4 +25,4 @@ Per altra assistenza, usa la [documentazione ufficiale HACS](https://www.hacs.de
 
 ## Continua
 
-Installa [CVV Dashboard da HACS](cvv-dashboard.md). Ti servono l'indirizzo del repository e la categoria **Integration**.
+Installa [CVV Dashboard da HACS](cvv-dashboard.md).

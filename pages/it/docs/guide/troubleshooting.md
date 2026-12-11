@@ -2,7 +2,7 @@
 
 ## CVV Dashboard non appare in HACS
 
-Aggiungi `https://github.com/Sythos/Classeviva-Dashboard` come repository personalizzato. Seleziona la categoria **Integration**. Poi cerca **CVV Dashboard**.
+Apri **HACS** e cerca **CVV Dashboard** nell'elenco standard. Poi segui [Installa CVV Dashboard](../install/cvv-dashboard.md).
 
 ## L'integrazione non si carica
 
