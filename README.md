@@ -120,6 +120,7 @@ Home Assistant e aggiungi l'integrazione come al punto 3.
 | Username | email o codice utente del registro |
 | Password | password del registro (salvata solo in Home Assistant) |
 | Seleziona Anno | `Ultimo` per l'anno più recente con dati, oppure un anno preciso |
+| Server | `web.spaggiari.eu` (predefinito) oppure `web.spaggiari.sm` per una scuola di San Marino. Il server `.sm` non è ancora stato provato con un account reale. Si può cambiare in *Configura* |
 
 L'anno accetta i formati `25/26`, `2025/2026` o `25`, sempre interpretato come anno di
 **inizio**. L'anno scolastico va dal 1° settembre al 31 agosto.
