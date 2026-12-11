@@ -21,6 +21,7 @@ Each section has the version number and the date of the release.
 - A current year with no grade no longer shows the data of the previous year.
 - A request that fails no longer reads the previous year. The integration keeps the last good data.
 - The integration uses the previous year only when the register refuses the new year.
+- A year that already gave data stays the current year when the register refuses it later.
 - The card shows the year of the data when the year menu shows another year.
 
 ### Tests
