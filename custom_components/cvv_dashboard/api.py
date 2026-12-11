@@ -190,13 +190,17 @@ class CvvDashboardApi:
                 json=payload,
             ) as resp:
                 status = resp.status
-                data = await resp.json(content_type=None)
+                try:
+                    data = await resp.json(content_type=None)
+                except ValueError:  # per esempio una pagina HTML di manutenzione
+                    data = None
         except aiohttp.ClientError as err:
             raise CvvDashboardApiError(f"Connessione fallita: {err}") from err
 
+        # Il corpo della risposta non va nei messaggi: finirebbero nei log.
         if status == 422:
             # Password scaduta / va cambiata dal portale
-            raise CvvDashboardAuthError(data.get("message", "Login non processabile (422)."))
+            raise CvvDashboardAuthError("Login non processabile (422).")
         if status == 420:
             # temporaneo: riprovare piu' tardi, non chiedere di riautenticarsi
             raise CvvDashboardApiError(
@@ -204,18 +208,31 @@ class CvvDashboardApi:
             )
         if status in (401, 403):
             raise CvvDashboardAuthError("Credenziali errate.")
-        if status != 200 or not data.get("token"):
-            raise CvvDashboardApiError(f"Login fallito ({status}): {data}")
+        if status != 200 or not isinstance(data, dict):
+            raise CvvDashboardApiError(f"Login fallito ({status}).")
 
-        self.token = data["token"]
-        self.token_ap = data.get("tokenAP")
-        self.first_name = (data.get("firstName") or "Studente").capitalize()
+        token = data.get("token")
+        token_ap = data.get("tokenAP")
+        first_name = data.get("firstName") or "Studente"
+        if (
+            not isinstance(token, str)
+            or not token
+            or not isinstance(token_ap, str | None)
+            or not isinstance(first_name, str)
+        ):
+            raise CvvDashboardApiError("Risposta di login non valida.")
 
-        m = re.search(r"\d+", data.get("ident", ""))
+        ident = data.get("ident")
+        m = re.search(r"\d+", ident) if isinstance(ident, str) else None
         if not m:
             raise CvvDashboardApiError("Impossibile estrarre lo student_id dall'ident.")
+
+        # Lo stato si salva solo a risposta valida: niente sessioni a meta'.
+        self.token = token
+        self.token_ap = token_ap
+        self.first_name = first_name.capitalize()
         self.student_id = m.group()
-        self.ident_prefisso = re.sub(r"[^A-Za-z]", "", data.get("ident", "")[: m.start()]).upper()
+        self.ident_prefisso = re.sub(r"[^A-Za-z]", "", ident[: m.start()]).upper()
 
         await self._resolve_years()
 
