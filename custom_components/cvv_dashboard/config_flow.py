@@ -46,11 +46,14 @@ from homeassistant.helpers.selector import (
 from .api import CvvDashboardApi, CvvDashboardAuthError, CvvDashboardApiError, parse_anno
 from .const import (
     ANNO_ULTIMO,
+    BASE_HOST,
     CONF_ANNO,
     CONF_PASSWORD,
+    CONF_SERVER,
     CONF_SIDEBAR,
     CONF_USERNAME,
     DOMAIN,
+    SERVERS,
 )
 
 # Quanti anni scolastici passati proporre nella tendina.
@@ -71,6 +74,13 @@ def _anni_disponibili() -> list[str]:
     ]
 
 
+def _selettore_server() -> SelectSelector:
+    """Tendina dei server: solo le voci di SERVERS, senza testo libero."""
+    return SelectSelector(
+        SelectSelectorConfig(options=list(SERVERS), mode=SelectSelectorMode.DROPDOWN)
+    )
+
+
 def _schema(valori: dict | None = None) -> vol.Schema:
     valori = valori or {}
     return vol.Schema(
@@ -88,6 +98,9 @@ def _schema(valori: dict | None = None) -> vol.Schema:
                     mode=SelectSelectorMode.DROPDOWN,
                 )
             ),
+            vol.Optional(
+                CONF_SERVER, default=valori.get(CONF_SERVER, BASE_HOST)
+            ): _selettore_server(),
         }
     )
 
@@ -110,9 +123,11 @@ def _studente_della_entry(entry) -> str:
     return str(entry.unique_id or "").split("_")[0]
 
 
-async def _prova_login(hass: HomeAssistant, username, password, anno: int | None):
+async def _prova_login(
+    hass: HomeAssistant, username, password, anno: int | None, server: str
+):
     """Prova il login. Ritorna (api, None) se riesce, (None, codice_errore) se no."""
-    api = CvvDashboardApi(async_get_clientsession(hass), username, password, anno)
+    api = CvvDashboardApi(async_get_clientsession(hass), username, password, anno, server)
     try:
         await api.login()
     except CvvDashboardAuthError:
@@ -160,11 +175,13 @@ class CvvDashboardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             except ValueError:
                 errors[CONF_ANNO] = "anno_non_valido"
             else:
+                server = user_input.get(CONF_SERVER, BASE_HOST)
                 api = CvvDashboardApi(
                     async_get_clientsession(self.hass),
                     user_input[CONF_USERNAME],
                     user_input[CONF_PASSWORD],
                     anno,
+                    server,
                 )
                 try:
                     await api.login()
@@ -191,6 +208,7 @@ class CvvDashboardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                             CONF_USERNAME: user_input[CONF_USERNAME],
                             CONF_PASSWORD: user_input[CONF_PASSWORD],
                             CONF_ANNO: anno,
+                            CONF_SERVER: server,
                         },
                     )
 
@@ -216,7 +234,11 @@ class CvvDashboardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             anno = entry.data.get(CONF_ANNO)
             api, errore = await _prova_login(
-                self.hass, entry.data[CONF_USERNAME], user_input[CONF_PASSWORD], anno
+                self.hass,
+                entry.data[CONF_USERNAME],
+                user_input[CONF_PASSWORD],
+                anno,
+                entry.data.get(CONF_SERVER, BASE_HOST),
             )
             if errore:
                 errors["base"] = errore
@@ -244,7 +266,7 @@ class CvvDashboardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class CvvDashboardOptionsFlow(config_entries.OptionsFlow):
-    """Cambio di password e anno scolastico di un'istanza gia' configurata."""
+    """Cambio di password, anno e server di un'istanza gia' configurata."""
 
     def __init__(self, entry_id: str) -> None:
         self._entry_id = entry_id
@@ -254,6 +276,7 @@ class CvvDashboardOptionsFlow(config_entries.OptionsFlow):
         errors: dict[str, str] = {}
         anno_attuale = entry.data.get(CONF_ANNO)
         sidebar_attuale = bool(entry.options.get(CONF_SIDEBAR, False))
+        server_attuale = entry.data.get(CONF_SERVER, BASE_HOST)
 
         if user_input is not None:
             try:
@@ -266,7 +289,12 @@ class CvvDashboardOptionsFlow(config_entries.OptionsFlow):
                     **entry.options,
                     CONF_SIDEBAR: bool(user_input.get(CONF_SIDEBAR, sidebar_attuale)),
                 }
-                if password == entry.data[CONF_PASSWORD] and anno == anno_attuale:
+                server = user_input.get(CONF_SERVER, server_attuale)
+                if (
+                    password == entry.data[CONF_PASSWORD]
+                    and anno == anno_attuale
+                    and server == server_attuale
+                ):
                     # Cambia al massimo la voce nel menu laterale: niente login.
                     return self.async_create_entry(data=opzioni)
 
@@ -277,7 +305,7 @@ class CvvDashboardOptionsFlow(config_entries.OptionsFlow):
                     errors[CONF_ANNO] = "already_configured"
                 else:
                     api, errore = await _prova_login(
-                        self.hass, entry.data[CONF_USERNAME], password, anno
+                        self.hass, entry.data[CONF_USERNAME], password, anno, server
                     )
                     if errore:
                         errors["base"] = errore
@@ -290,7 +318,12 @@ class CvvDashboardOptionsFlow(config_entries.OptionsFlow):
                             )
                         self.hass.config_entries.async_update_entry(
                             entry,
-                            data={**entry.data, CONF_PASSWORD: password, CONF_ANNO: anno},
+                            data={
+                                **entry.data,
+                                CONF_PASSWORD: password,
+                                CONF_ANNO: anno,
+                                CONF_SERVER: server,
+                            },
                             unique_id=nuova,
                             title=(
                                 f"CVV Dashboard - {api.first_name}"
@@ -318,6 +351,7 @@ class CvvDashboardOptionsFlow(config_entries.OptionsFlow):
                             mode=SelectSelectorMode.DROPDOWN,
                         )
                     ),
+                    vol.Optional(CONF_SERVER, default=server_attuale): _selettore_server(),
                     vol.Optional(CONF_SIDEBAR, default=sidebar_attuale): BooleanSelector(),
                 }
             ),

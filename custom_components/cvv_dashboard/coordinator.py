@@ -58,6 +58,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         password: str,
         anno: int | None = None,
         condiviso: CvvDashboardCoordinator | None = None,
+        server: str = BASE_HOST,
     ) -> None:
         super().__init__(
             hass,
@@ -67,12 +68,16 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         )
         self.anno = anno
         self._condiviso = condiviso
-        self.api = CvvDashboardApi(async_get_clientsession(hass), username, password, anno)
+        if condiviso is not None:
+            server = condiviso.api.server
+        self.api = CvvDashboardApi(
+            async_get_clientsession(hass), username, password, anno, server
+        )
         if condiviso is None:
             # Il portale web va su una sessione DEDICATA: usa i cookie di sessione PHP
             # e non vanno mescolati con quelli condivisi del resto di Home Assistant.
             self.web = CvvDashboardWebApi(
-                async_create_clientsession(hass), username, password
+                async_create_clientsession(hass), username, password, server
             )
             self._lock = asyncio.Lock()
         else:
@@ -232,7 +237,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
     async def _rileggi_note(self, nota: dict) -> list[dict] | None:
         """Elenco delle note dallo stesso server e anno di `nota`, senza effetti."""
         host = nota["host"]
-        piano = (host, nota.get("anno_inizio"), host != BASE_HOST)
+        piano = (host, nota.get("anno_inizio"), host != self.api.server)
         try:
             async with asyncio.timeout(60):
                 web = await self.web.async_fetch_note([piano])

@@ -3,6 +3,20 @@
 All important changes to this project are in this file.
 Each section has the version number and the date of the release.
 
+## Unreleased
+
+### Added
+
+- The setup and the options have a server setting. The default value is `web.spaggiari.eu`.
+- The second value is `web.spaggiari.sm` for a school in San Marino.
+- The login, the data requests, the web portal and the card use the selected server.
+- A configuration from an earlier version continues to use `web.spaggiari.eu`.
+- No test with a real account confirms that the `.sm` server works.
+
+### Tests
+
+- New tests use made-up responses for the server setting, the requests and the card.
+
 ## 0.4.18 - 2026-12-03
 
 ### Added

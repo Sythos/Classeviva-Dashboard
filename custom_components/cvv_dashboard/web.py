@@ -532,7 +532,14 @@ def _forma_lettura(corpo, nota_id: str) -> str:
 class CvvDashboardWebApi:
     """Sessione autenticata sul portale web legacy (voti e agenda)."""
 
-    def __init__(self, session: aiohttp.ClientSession, username: str, password: str) -> None:
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        username: str,
+        password: str,
+        server: str = BASE_HOST,
+    ) -> None:
+        self._server = server
         self._session = session
         self._username = username
         self._password = password
@@ -560,20 +567,20 @@ class CvvDashboardWebApi:
         try:
             # Il portale si aspetta che la sessione esista gia': apri prima il login.
             async with self._session.get(
-                f"https://{BASE_HOST}{LOGIN_PAGE}",
+                f"https://{self._server}{LOGIN_PAGE}",
                 headers=self._headers(Accept="text/html"),
             ) as resp:
                 await resp.read()
 
             async with self._session.post(
-                f"https://{BASE_HOST}{LOGIN_PATH}",
+                f"https://{self._server}{LOGIN_PATH}",
                 data={"cid": "", "uid": self._username, "pwd": self._password,
                       "pin": "", "target": ""},
                 headers=self._headers(
                     Accept="application/json, text/javascript, */*; q=0.01",
                     **{"X-Requested-With": "XMLHttpRequest",
-                       "Origin": f"https://{BASE_HOST}",
-                       "Referer": f"https://{BASE_HOST}{LOGIN_PAGE}"},
+                       "Origin": f"https://{self._server}",
+                       "Referer": f"https://{self._server}{LOGIN_PAGE}"},
                 ),
             ) as resp:
                 data = await resp.json(content_type=None)
@@ -594,12 +601,12 @@ class CvvDashboardWebApi:
         """Estende la sessione al server storico (giro SSO 'lap')."""
         if self._prev_host_attivo == host:
             return
-        url = f"https://{BASE_HOST}{SSO_PREV_PATH.format(host=host)}"
+        url = f"https://{self._server}{SSO_PREV_PATH.format(host=host)}"
         try:
             async with self._session.get(
                 url,
                 headers=self._headers(Accept="text/html",
-                                      Referer=f"https://{BASE_HOST}{MENU_PATH}"),
+                                      Referer=f"https://{self._server}{MENU_PATH}"),
             ) as resp:
                 await resp.read()
                 finale = str(resp.url)
@@ -973,13 +980,13 @@ class CvvDashboardWebApi:
         async def _chiedi():
             try:
                 async with self._session.post(
-                    f"https://{BASE_HOST}{BACHECA_PATH}",
+                    f"https://{self._server}{BACHECA_PATH}",
                     data={"action": "get_comunicazioni", "cerca": "",
                           "ncna": "1", "tipo_com": ""},
                     headers=self._headers(
                         Accept="application/json, text/javascript, */*; q=0.01",
                         **{"X-Requested-With": "XMLHttpRequest",
-                           "Referer": f"https://{BASE_HOST}{BACHECA_PATH}"},
+                           "Referer": f"https://{self._server}{BACHECA_PATH}"},
                     ),
                 ) as resp:
                     if resp.status != 200:
@@ -989,7 +996,7 @@ class CvvDashboardWebApi:
                 _LOGGER.debug("Testi bacheca non scaricati: %s", err)
                 return self._fallita(f"errore ({type(err).__name__})")
 
-        dati = await self._con_sessione(BASE_HOST, False, _chiedi, "bacheca")
+        dati = await self._con_sessione(self._server, False, _chiedi, "bacheca")
         if not isinstance(dati, dict):
             return {}
 
@@ -1044,8 +1051,8 @@ class CvvDashboardWebApi:
         ritrasmesso, non passato al browser come link.
         Ritorna (contenuto, content_type) oppure (None, None).
         """
-        host = documento.get("host") or BASE_HOST
-        storico = host != BASE_HOST
+        host = documento.get("host") or self._server
+        storico = host != self._server
 
         # documento gia' pronto: si scarica direttamente dal suo indirizzo
         diretto = documento.get("url")

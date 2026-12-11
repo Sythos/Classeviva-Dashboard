@@ -91,6 +91,18 @@ test("the talks view shows the subject and an official link for a free slot", ()
   assert.equal(card._linkColloqui("https://web.spaggiari.eu/p?x=1"), "https://web.spaggiari.eu/p?x=1");
 });
 
+test("a free slot opens the page of the configured server", () => {
+  const { card, ent } = nuovaScheda([
+    { data: giorno(1), ora_inizio: "09:00", docente: "Docente A", stato: "disponibile",
+      link: "https://evil.example.org/x" },
+  ]);
+  ent.colloqui.attributes.server = "web.spaggiari.sm";
+  assert.match(card._vistaColloqui(ent), /data-apri-colloquio="https:\/\/web\.spaggiari\.sm\/"/);
+  assert.equal(card._linkColloqui("https://web.spaggiari.sm/p"), "https://web.spaggiari.sm/p");
+  ent.colloqui.attributes.server = "evil.example.org";
+  assert.match(card._vistaColloqui(ent), /data-apri-colloquio="https:\/\/web\.spaggiari\.eu\/"/);
+});
+
 test("the talks view shows a data error state", () => {
   const { card, ent } = nuovaScheda([], "errore_dati");
   assert.match(card._vistaColloqui(ent), /Errore dati/);

@@ -28,7 +28,8 @@ Puoi anche usare il [collegamento My Home Assistant](https://my.home-assistant.i
 3. Cerca **CVV Dashboard**.
 4. Inserisci il nome utente e la password di ClasseViva.
 5. Lascia l'anno su **Ultimo** per usare l'ultimo anno con dati. Potrai cambiarlo dopo.
-6. Invia il modulo e attendi che Home Assistant verifichi l'account.
+6. Lascia il server su **web.spaggiari.eu**. Per una scuola di San Marino, seleziona **web.spaggiari.sm**. Il server `.sm` non è ancora stato provato con un account reale.
+7. Invia il modulo e attendi che Home Assistant verifichi l'account.
 
 Home Assistant salva nome utente e password. CVV Dashboard conserva il token di accesso in memoria e lo rinnova quando scade. I dati si aggiornano ogni 30 minuti.
 

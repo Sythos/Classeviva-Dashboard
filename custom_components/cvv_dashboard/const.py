@@ -29,6 +29,7 @@ DOMAIN = "cvv_dashboard"
 CONF_USERNAME = "Username"
 CONF_PASSWORD = "Password"
 CONF_ANNO = "Anno"
+CONF_SERVER = "Server"
 # Opzione della config entry: mostra la dashboard nel menu laterale.
 CONF_SIDEBAR = "Sidebar"
 
@@ -43,6 +44,9 @@ API_KEY = "Tg1NWEwNGIgIC0K"
 USER_AGENT = "cvvs/5.12.02/android"
 
 BASE_HOST = "web.spaggiari.eu"
+# Server che si possono scegliere nella configurazione. Il primo e' il predefinito.
+# L'elenco e' chiuso: utente e password non vanno mai a un indirizzo scritto a mano.
+SERVERS = (BASE_HOST, "web.spaggiari.sm")
 
 # Il portale WEB legacy (voti) rifiuta gli header dell'app: serve un UA da browser.
 WEB_USER_AGENT = (
