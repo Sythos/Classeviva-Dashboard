@@ -45,8 +45,10 @@ from homeassistant.loader import async_get_integration
 
 from .access import puo_leggere
 from .const import (
+    BASE_HOST,
     CONF_ANNO,
     CONF_PASSWORD,
+    CONF_SERVER,
     CONF_SIDEBAR,
     CONF_USERNAME,
     DOMAIN,
@@ -138,6 +140,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         leggi(entry.data, CONF_USERNAME),
         leggi(entry.data, CONF_PASSWORD),
         leggi(entry.data, CONF_ANNO),
+        # le configurazioni salvate prima della scelta del server usano il predefinito
+        server=leggi(entry.data, CONF_SERVER, BASE_HOST),
     )
     # Primo refresh: se fallisce l'auth, HA mostra l'errore/avvia il reauth.
     await coordinator.async_config_entry_first_refresh()

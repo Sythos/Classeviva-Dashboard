@@ -40,7 +40,7 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 
 from .access import id_istanza, puo_leggere
-from .const import BASE_HOST, DOMAIN
+from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -127,7 +127,7 @@ class CvvDashboardDownloadView(HomeAssistantView):
         if mime == "text/html":
             # I pagellini sono pagine, non PDF: senza un <base> i loro CSS e le
             # immagini (indirizzi relativi al portale) non verrebbero caricati.
-            host = documento.get("host") or BASE_HOST
+            host = documento.get("host") or coordinator.api.server
             base = f'<base href="https://{host}/sol/app/default/">'.encode()
             testo = contenuto
             apertura = re.search(rb"<head[\s>]", testo, re.IGNORECASE)

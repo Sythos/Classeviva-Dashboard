@@ -37,6 +37,10 @@ Scoperte chiave dal reverse engineering (mitmproxy sull'app ufficiale, ago 2026)
 
 * Usare il token "sbagliato" sul dominio "sbagliato" dà 409 "incompatible domain".
 
+* Il server si sceglie nella configurazione (vedi SERVERS in const.py): per San
+  Marino e' web.spaggiari.sm e gli storici sono web{YY}.spaggiari.sm. Il server
+  .sm non e' ancora stato provato con un account reale.
+
 * A fine estate il server corrente risponde 422 "school year not started yet":
   in quel caso si ripiega automaticamente sull'anno concluso.
 
@@ -86,6 +90,12 @@ class CvvDashboardTokenScaduto(CvvDashboardApiError):
     """
 
 
+def host_storico(server: str, anno: int) -> str:
+    """Server di un anno concluso: web.spaggiari.eu, 2025 -> web25.spaggiari.eu."""
+    nome, dominio = server.split(".", 1)
+    return f"{nome}{anno % 100:02d}.{dominio}"
+
+
 class CvvDashboardApi:
     """Gestisce login, scelta del server/anno e download dei dati."""
 
@@ -95,7 +105,10 @@ class CvvDashboardApi:
         username: str,
         password: str,
         anno: int | None = None,
+        server: str = BASE_HOST,
     ) -> None:
+        # Server dell'anno in corso, scelto nella configurazione.
+        self.server = server
         self._session = session
         self._username = username
         self._password = password
@@ -172,7 +185,7 @@ class CvvDashboardApi:
         }
         try:
             async with self._session.post(
-                f"https://{BASE_HOST}{LOGIN_URL}",
+                f"https://{self.server}{LOGIN_URL}",
                 headers=self._headers(),
                 json=payload,
             ) as resp:
@@ -208,7 +221,7 @@ class CvvDashboardApi:
 
     async def _resolve_years(self) -> None:
         """Legge da myportfolio l'anno scolastico più recente e calcola il server storico."""
-        status, data = await self._get(BASE_HOST, "/rest/v1/xauth/myportfolio", self.token)
+        status, data = await self._get(self.server, "/rest/v1/xauth/myportfolio", self.token)
         yy = None
         anni: set[int] = set()
         if status == 200 and isinstance(data, dict):
@@ -227,19 +240,19 @@ class CvvDashboardApi:
         self.anni_portfolio = sorted(anni, reverse=True)
         if yy:
             # 2026 -> web25 (anno concluso 2025/2026). Sottodominio = (anno inizio - 1) % 100.
-            self.prev_host = f"web{(yy - 1) % 100:02d}.spaggiari.eu"
+            self.prev_host = host_storico(self.server, yy - 1)
         _LOGGER.debug("Anno più recente=%s, server storico=%s", yy, self.prev_host)
 
     @staticmethod
-    def host_anno(anno: int, newest: int | None) -> str:
+    def host_anno(anno: int, newest: int | None, server: str = BASE_HOST) -> str:
         """Server che ospita un dato anno scolastico.
 
-        L'anno in corso sta su web.spaggiari.eu, quelli conclusi su web{YY}
-        (2025/26 -> web25.spaggiari.eu).
+        L'anno in corso sta sul server scelto, quelli conclusi su web{YY}
+        (2025/26 -> web25 sullo stesso dominio).
         """
         if newest is None or anno >= newest:
-            return BASE_HOST
-        return f"web{anno % 100:02d}.spaggiari.eu"
+            return server
+        return host_storico(server, anno)
 
     def piani_anno(self) -> list[tuple[str, int | None, bool]]:
         """Server/anno da interrogare, in ordine di preferenza.
@@ -249,10 +262,10 @@ class CvvDashboardApi:
         corso e, se non e' ancora partito, si ripiega su quello appena concluso.
         """
         if self.anno is not None:
-            host = self.host_anno(self.anno, self.newest_yy)
-            return [(host, self.anno, host != BASE_HOST)]
+            host = self.host_anno(self.anno, self.newest_yy, self.server)
+            return [(host, self.anno, host != self.server)]
 
-        piani: list[tuple[str, int | None, bool]] = [(BASE_HOST, self.newest_yy, False)]
+        piani: list[tuple[str, int | None, bool]] = [(self.server, self.newest_yy, False)]
         if self.prev_host:
             piani.append((
                 self.prev_host,
@@ -263,7 +276,7 @@ class CvvDashboardApi:
 
     def _token_per(self, host: str) -> str | None:
         """Sul server dell'anno in corso vale `token`, sugli storici `tokenAP`."""
-        return self.token if host == BASE_HOST else self.token_ap
+        return self.token if host == self.server else self.token_ap
 
     async def _get(self, host: str, path: str, token: str | None):
         """GET che ritorna (status, json|text). Non solleva su status != 200."""
@@ -302,7 +315,7 @@ class CvvDashboardApi:
 
             if status in (401, 403):
                 # Token scaduto: azzeralo e chiedi un nuovo login al ciclo dopo.
-                if host == BASE_HOST:
+                if host == self.server:
                     self.token = None
                 else:
                     self.token_ap = None
@@ -367,7 +380,7 @@ class CvvDashboardApi:
 
         # --- Bacheca (globale: sta sempre sul server corrente) -------------
         nb_status, nb_body = await self._get(
-            BASE_HOST, f"/rest/v1/students/{self.student_id}/noticeboard", self.token
+            self.server, f"/rest/v1/students/{self.student_id}/noticeboard", self.token
         )
         result["noticeboard"] = nb_body.get("items", []) if (nb_status == 200 and isinstance(nb_body, dict)) else []
         await self._aggiungi_testi(result["noticeboard"])
@@ -435,7 +448,7 @@ class CvvDashboardApi:
         for tentativo in (1, 2):
             base = f"/rest/v1/parents/{self.student_id}/talks"
             status, slot = await self._get(
-                BASE_HOST, f"{base}/teachersframes2/{periodo}", self.token
+                self.server, f"{base}/teachersframes2/{periodo}", self.token
             )
             if status in (401, 403) and tentativo == 1:
                 # Puo' essere il token scaduto: rifai il login e riprova una volta.
@@ -452,7 +465,7 @@ class CvvDashboardApi:
 
         # Senza i colloqui prenotati uno slot prenotato sembrerebbe libero: in quel
         # caso l'esito e' un errore e l'aggiornamento tiene l'elenco precedente.
-        status, prenotati = await self._get(BASE_HOST, f"{base}/mytalks/{periodo}", self.token)
+        status, prenotati = await self._get(self.server, f"{base}/mytalks/{periodo}", self.token)
         if status != 200:
             _LOGGER.debug("Colloqui: richiesta dei prenotati fallita (%s)", status)
             return "errore", []
@@ -487,8 +500,8 @@ class CvvDashboardApi:
         # passato i piani hanno solo il server storico, quindi quello corrente va
         # aggiunto in coda (come per gli allegati).
         hosts = [host for host, _a, _s in self.piani_anno()]
-        if BASE_HOST not in hosts:
-            hosts.append(BASE_HOST)
+        if self.server not in hosts:
+            hosts.append(self.server)
         for host in hosts:
             token = self._token_per(host)
             if not token:
@@ -566,8 +579,8 @@ class CvvDashboardApi:
         # pero' sempre in coda: la bacheca e' globale e vive li', quindi con un anno
         # fissato i suoi allegati si troverebbero altrimenti solo sul server storico.
         hosts = [host for host, _a, _s in self.piani_anno()]
-        if BASE_HOST not in hosts:
-            hosts.append(BASE_HOST)
+        if self.server not in hosts:
+            hosts.append(self.server)
         candidates = [(host, self._token_per(host)) for host in hosts]
 
         for host, tok in candidates:
