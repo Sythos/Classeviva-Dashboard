@@ -21,7 +21,7 @@ Al termine della guida:
 5. Segui la schermata di configurazione. Completa il passaggio GitHub quando appare.
 6. Verifica che **HACS** compaia nel menu laterale di Home Assistant.
 
-Per altra assistenza, usa la [documentazione ufficiale HACS](https://www.hacs.dev/docs/).
+Per altra assistenza, usa la [documentazione ufficiale HACS](https://www.hacs.dev/docs/use/).
 
 ## Continua
 
