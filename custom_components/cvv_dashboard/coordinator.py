@@ -136,6 +136,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         except Exception as err:  # noqa: BLE001
             raise UpdateFailed(f"Errore imprevisto ClasseViva: {err}") from err
 
+        data["anno_dati"] = self.api.anno_dati() or (self.data or {}).get("anno_dati")
         await self._aggiungi_voti_web(data)
         await self._aggiungi_agenda_web(data)
         await self._aggiungi_compiti(data)
@@ -154,6 +155,8 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         "agenda", "compiti", "note_web", "scrutini", "noticeboard", "didactics", "notes",
         "colloqui", "assenze", "lezioni",
     )
+    # sezioni che non dipendono dall'anno scolastico
+    _SEZIONI_SENZA_ANNO = ("noticeboard", "colloqui")
 
     def _conserva_precedenti(self, data: dict) -> None:
         """Tiene i dati dell'ultimo aggiornamento riuscito per le sezioni vuote.
@@ -164,7 +167,11 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         il dato precedente, che e' comunque quello vero.
         """
         vecchi = self.data or {}
+        # i dati di un altro anno scolastico non si portano in quello nuovo
+        altro_anno = vecchi.get("anno_dati") not in (None, data.get("anno_dati"))
         for chiave in self._SEZIONI:
+            if altro_anno and chiave not in self._SEZIONI_SENZA_ANNO:
+                continue
             # i colloqui si tengono solo dopo una richiesta fallita: un elenco
             # vuoto ma valido significa che non ci sono piu' slot
             if chiave == "colloqui" and data.get("colloqui_stato") not in ("errore", "errore_dati"):
@@ -410,7 +417,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         """Chiama il portale web senza far fallire l'intero aggiornamento."""
         try:
             async with asyncio.timeout(60):
-                return await metodo(self.api.piani_anno())
+                return await metodo(self.api.piani_dati())
         except CvvDashboardWebError as err:
             _LOGGER.warning("%s dal portale web non disponibili: %s", cosa.capitalize(), err)
         except Exception as err:  # noqa: BLE001

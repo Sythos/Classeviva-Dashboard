@@ -1,0 +1,276 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sythos <sythos@gmail.com>
+# Author: Sythos <sythos@gmail.com>
+#
+# Tests of the school year of the data, with made-up accounts, pages and responses.
+# The real code runs. Home Assistant and aiohttp are replaced by small stubs.
+# Run: python -m unittest discover -s tests
+import asyncio
+import datetime
+import importlib.util
+import pathlib
+import sys
+import types
+import unittest
+from unittest import mock
+
+_DIR = pathlib.Path(__file__).resolve().parent.parent / "custom_components" / "cvv_dashboard"
+_PKG = "cvvyear"
+NOW = "web.spaggiari.eu"
+OLD = "web25.spaggiari.eu"
+
+
+class _Coordinator:
+    """Stands for DataUpdateCoordinator."""
+
+    def __init__(self, hass, logger, **kwargs):
+        self.data = None
+
+
+class _CoordinatorEntity:
+    def __init__(self, coordinator):
+        self.coordinator = coordinator
+
+
+def _modulo(nome, **attributi):
+    modulo = types.ModuleType(nome)
+    modulo.__dict__.update(attributi)
+    return modulo
+
+
+def _carica():
+    dt = _modulo("homeassistant.util.dt", now=lambda: datetime.datetime(2026, 12, 11))
+    stub = {
+        "aiohttp": _modulo("aiohttp", ClientError=OSError, ClientSession=object),
+        "homeassistant": _modulo("homeassistant"),
+        "homeassistant.components": _modulo("homeassistant.components"),
+        "homeassistant.components.sensor": _modulo(
+            "homeassistant.components.sensor", SensorEntity=type("SensorEntity", (), {})
+        ),
+        "homeassistant.components.http": mock.MagicMock(),
+        "homeassistant.components.http.auth": mock.MagicMock(),
+        "homeassistant.core": _modulo("homeassistant.core", HomeAssistant=object),
+        "homeassistant.exceptions": _modulo(
+            "homeassistant.exceptions", ConfigEntryAuthFailed=type("Auth", (Exception,), {})
+        ),
+        "homeassistant.helpers": _modulo("homeassistant.helpers"),
+        "homeassistant.helpers.aiohttp_client": _modulo(
+            "homeassistant.helpers.aiohttp_client",
+            async_create_clientsession=lambda hass: None,
+            async_get_clientsession=lambda hass: None,
+        ),
+        "homeassistant.helpers.update_coordinator": _modulo(
+            "homeassistant.helpers.update_coordinator",
+            DataUpdateCoordinator=_Coordinator,
+            CoordinatorEntity=_CoordinatorEntity,
+            UpdateFailed=type("UpdateFailed", (Exception,), {}),
+        ),
+        "homeassistant.util": _modulo("homeassistant.util", dt=dt),
+        "homeassistant.util.dt": dt,
+        _PKG: _modulo(_PKG),
+        f"{_PKG}.download": _modulo(f"{_PKG}.download", DOWNLOAD_URL="/download"),
+    }
+    stub[_PKG].__path__ = [str(_DIR)]
+    moduli = {}
+    with mock.patch.dict(sys.modules, stub):
+        for nome in ("const", "absences", "lessons", "talks", "homeworks", "notes",
+                     "api", "web", "coordinator", "sensor"):
+            spec = importlib.util.spec_from_file_location(f"{_PKG}.{nome}", _DIR / f"{nome}.py")
+            modulo = importlib.util.module_from_spec(spec)
+            sys.modules[f"{_PKG}.{nome}"] = modulo
+            spec.loader.exec_module(modulo)
+            moduli[nome] = modulo
+    return moduli
+
+
+_MODULI = _carica()
+sensor = _MODULI["sensor"]
+
+
+def _pagina_voti(voto):
+    return (
+        '<tr class="riga_materia_componente" sessione="S1" materia_id="1">'
+        '<div class="materia_desc">Materia</div>'
+        '<td class="registro cella_voto" componente="1" evento_codice="X" evento_id="1">'
+        '<span class="voto_data cella_data">23/10</span>'
+        f'<div class="cella_div" title="Prova"><p>{voto}</p></div></td></tr>'
+    )
+
+
+def _note(testo):
+    return (
+        '<table id="sort_table"><tbody><tr><td>Docente</td><td>10-11-2025</td>'
+        f"<td>{testo}</td><td>Annotazione</td></tr></tbody></table>"
+    )
+
+
+def _assenze(giorno):
+    return {"events": [{"evtCode": "ABA0", "evtDate": giorno, "isJustified": False}]}
+
+
+def _risposte():
+    """Both servers answer. The current year has no grade. The previous year has data."""
+    return {
+        (NOW, "grades"): (200, {"grades": []}),
+        (NOW, "didactics"): (200, {"didacticts": []}),
+        (NOW, "notes/all"): (200, {}),
+        (NOW, "absences/details"): (200, _assenze("2026-10-05")),
+        (NOW, "noticeboard"): (200, {"items": [{
+            "pubDT": "2026-10-05T08:00:00", "cntTitle": "Avviso", "pubId": 1,
+            "readStatus": False,
+        }]}),
+        (NOW, "agenda"): (200, {"agenda": [{"evtDatetimeBegin": "2026-10-06T08:00:00"}]}),
+        (OLD, "grades"): (200, {"grades": []}),
+        (OLD, "didactics"): (200, {"didacticts": [{"teacherName": "Old", "folders": []}]}),
+        (OLD, "notes/all"): (200, {"NTTE": [{"evtDate": "2025-10-05"}]}),
+        (OLD, "absences/details"): (200, _assenze("2025-10-05")),
+    }
+
+
+def _pagine():
+    return {
+        (NOW, "voti"): "<html></html>",
+        (OLD, "voti"): _pagina_voti("7"),
+        (OLD, "note"): _note("old note"),
+        (OLD, "homework"): [{"id": 1}],
+    }
+
+
+class _Account:
+    """Real coordinator and clients. Only the two network methods are fakes."""
+
+    def __init__(self):
+        self.risposte = _risposte()
+        self.pagine = _pagine()
+        self.rest = []
+        self.portale = []
+        c = _MODULI["coordinator"].CvvDashboardCoordinator(None, "user", "password")
+        c.api.token, c.api.token_ap = "t", "ap"
+        c.api.student_id, c.api.ident_prefisso = "1", "S"
+        c.api.newest_yy, c.api.prev_host = 2026, OLD
+
+        async def get(host, path, token):
+            for risorsa in ("grades", "didactics", "notes/all", "absences/details",
+                            "noticeboard", "agenda"):
+                if f"/{risorsa}" in path:
+                    self.rest.append((host, risorsa))
+                    return self.risposte.get((host, risorsa), (404, {}))
+            return 404, {}
+
+        async def sessione(host, storico, azione, label="pagina", *, segna=True):
+            self.portale.append((host, label))
+            return self.pagine.get((host, label))
+
+        c.api._get = get
+        c.web._con_sessione = sessione
+        self.coordinator = c
+
+    def aggiorna(self):
+        self.rest.clear()
+        self.portale.clear()
+        self.coordinator.data = asyncio.run(self.coordinator._scarica_dati())
+        return self.coordinator.data
+
+    def card(self):
+        return sensor.card_data(self.coordinator, "entry")
+
+    def server_chiamati(self):
+        return {host for host, _ in self.rest + self.portale}
+
+
+class NoGradeTests(unittest.TestCase):
+    def test_a_started_year_without_grades_keeps_the_current_year(self):
+        account = _Account()
+        data = account.aggiorna()
+        card = account.card()
+        self.assertEqual(card["anno"], 2026)
+        self.assertEqual(account.server_chiamati(), {NOW})
+        self.assertEqual(card["entita"]["voti"]["state"], 0)
+        self.assertIsNone(card["entita"]["media"]["state"])
+        for nome in ("bacheca", "assenze", "agenda"):
+            self.assertEqual(len(card["entita"][nome]["attributes"]["items"]), 1, nome)
+        self.assertEqual(data["grades_year"], 2026)
+
+
+class FailedRequestTests(unittest.TestCase):
+    RISORSE = ("grades", "didactics", "notes/all", "absences/details")
+
+    def test_a_failed_request_never_reads_the_previous_year(self):
+        for stato in (None, 408, 429, 500, 503):
+            with self.subTest(stato=stato):
+                account = _Account()
+                for risorsa in self.RISORSE:
+                    account.risposte[(NOW, risorsa)] = (stato, "")
+                account.aggiorna()
+                self.assertEqual(account.server_chiamati(), {NOW})
+                self.assertEqual(account.card()["anno"], 2026)
+
+    def test_a_failed_request_keeps_the_last_good_data(self):
+        account = _Account()
+        account.pagine[(NOW, "voti")] = _pagina_voti("8")
+        prima = account.aggiorna()
+        for risorsa in self.RISORSE:
+            account.risposte[(NOW, risorsa)] = (503, "")
+        account.pagine = {}
+        dopo = account.aggiorna()
+        for chiave in ("voti", "grades_year", "assenze", "noticeboard"):
+            self.assertEqual(dopo[chiave], prima[chiave], chiave)
+
+    def test_a_failed_portal_page_does_not_read_the_previous_year(self):
+        account = _Account()
+        account.pagine.pop((NOW, "voti"))
+        data = account.aggiorna()
+        self.assertNotIn(OLD, account.server_chiamati())
+        self.assertFalse(data.get("voti"))
+        self.assertFalse(data.get("note_web"))
+        self.assertFalse(data.get("compiti"))
+
+
+class YearNotStartedTests(unittest.TestCase):
+    def _account(self):
+        account = _Account()
+        for risorsa in FailedRequestTests.RISORSE:
+            account.risposte[(NOW, risorsa)] = (422, {})
+        account.risposte[(NOW, "agenda")] = (422, {})
+        return account
+
+    def test_the_previous_year_is_the_fallback(self):
+        account = self._account()
+        data = account.aggiorna()
+        card = account.card()
+        self.assertEqual(card["anno"], 2025)
+        self.assertEqual(data["grades_year"], "2025/2026")
+        self.assertEqual(card["entita"]["voti"]["state"], 1)
+        self.assertEqual(card["entita"]["voti"]["attributes"]["anno"], "2025/2026")
+
+    def test_data_of_the_previous_year_does_not_stay_after_the_start(self):
+        account = self._account()
+        account.aggiorna()
+        account.risposte = _risposte()
+        data = account.aggiorna()
+        for chiave in ("voti", "media", "note_web", "compiti"):
+            self.assertFalse(data.get(chiave), chiave)
+        self.assertEqual(account.card()["anno"], 2026)
+
+    def test_a_later_failure_keeps_the_previous_year(self):
+        account = self._account()
+        prima = account.aggiorna()
+        for risorsa in FailedRequestTests.RISORSE:
+            account.risposte[(NOW, risorsa)] = (503, "")
+        dopo = account.aggiorna()
+        self.assertEqual(dopo["voti"], prima["voti"])
+        self.assertEqual(account.card()["anno"], 2025)
+
+
+class SelectedYearTests(unittest.TestCase):
+    def test_a_selected_year_uses_only_its_server(self):
+        account = _Account()
+        account.coordinator.anno = account.coordinator.api.anno = 2025
+        account.aggiorna()
+        self.assertEqual(account.card()["anno"], 2025)
+        self.assertIn((OLD, "voti"), account.portale)
+        self.assertNotIn((NOW, "voti"), account.portale)
+
+
+if __name__ == "__main__":
+    unittest.main()
