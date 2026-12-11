@@ -2,20 +2,14 @@
 
 Use HACS to install CVV Dashboard. The integration also installs the Lovelace card. You do not need to add a separate card resource.
 
-## Add the repository to HACS
+## Download CVV Dashboard
 
 1. Open **HACS** in Home Assistant.
-2. Open the menu in the top right and select **Custom repositories**.
-3. Enter this repository address:
+2. Search for **CVV Dashboard**.
+3. Open the item and select **Download**.
+4. Restart Home Assistant.
 
-   `https://github.com/Sythos/Classeviva-Dashboard`
-
-4. Select **Integration** as the category.
-5. Add the repository. Search for **CVV Dashboard**.
-6. Open the item and select **Download**.
-7. Restart Home Assistant.
-
-You can also use the [My Home Assistant link](https://my.home-assistant.io/redirect/hacs_repository/?owner=Sythos&repository=Classeviva-Dashboard&category=integration) to open the repository in HACS.
+You can also use the [My Home Assistant link](https://my.home-assistant.io/redirect/hacs_repository/?owner=Sythos&repository=Classeviva-Dashboard&category=integration) to open CVV Dashboard in HACS.
 
 !!! warning "Login requirement"
 
@@ -49,7 +43,3 @@ Turn this option on for one instance only. The panel can show all configured stu
 Open HACS, select **CVV Dashboard**, and install the offered update. Restart Home Assistant when HACS asks you to do so.
 
 Some releases can show a yellow **!** before a student name when HACS reports an update for this repository. Select the symbol to open the CVV Dashboard item in HACS. The symbol does not install the update.
-
-## If the repository is already listed
-
-If HACS finds CVV Dashboard in its normal list, you can install it from that list. If you cannot find it, use the custom repository steps above.
