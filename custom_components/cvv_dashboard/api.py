@@ -67,6 +67,9 @@ LOGIN_URL = "/rest/v1/auth/login"
 TESTI_COMUNICAZIONI = 30
 TESTI_PER_CICLO = 25
 
+# Stati sotto 500 che indicano un problema temporaneo, non un rifiuto del registro.
+STATI_TEMPORANEI = (408, 420, 429)
+
 # Scritture che valgono "segui l'anno più recente disponibile", confrontate in
 # minuscolo: ANNO_ULTIMO è incluso comunque sia scritto in const.py.
 SENZA_ANNO = {"", "ultimo", "auto", "last", "recente", str(ANNO_ULTIMO).strip().lower()}
@@ -130,6 +133,11 @@ class CvvDashboardApi:
         self.prev_host: str | None = None
         # Anni di inizio elencati nel portfolio, dal piu' recente (vuoto se non letti).
         self.anni_portfolio: list[int] = []
+        # True se il server dell'anno in corso rifiuta i voti: l'anno non e' ancora
+        # partito. Una richiesta fallita non cambia questo stato.
+        self.anno_non_iniziato = False
+        # Anno in corso che ha gia' dato dati, anche se il server rifiuta i voti.
+        self.anno_con_dati: int | None = None
 
     @property
     def credenziali(self) -> tuple[str, str]:
@@ -291,6 +299,15 @@ class CvvDashboardApi:
             ))
         return piani
 
+    def piani_dati(self) -> list[tuple[str, int | None, bool]]:
+        """Piani per i dati della scheda: l'anno concluso solo se il nuovo non e' partito."""
+        piani = self.piani_anno()
+        return piani if self.anno_non_iniziato and not self._anno_provato() else piani[:1]
+
+    def _anno_provato(self) -> bool:
+        """True se l'anno in corso ha gia' dato dati: l'anno concluso non serve piu'."""
+        return self.anno_con_dati is not None and self.anno_con_dati == self.newest_yy
+
     def _token_per(self, host: str) -> str | None:
         """Sul server dell'anno in corso vale `token`, sugli storici `tokenAP`."""
         return self.token if host == self.server else self.token_ap
@@ -311,18 +328,27 @@ class CvvDashboardApi:
             return None, str(err)
 
     async def _get_year_bound(self, resource: str, tollera_negato: bool = False):
-        """Scarica una risorsa legata all'anno seguendo i piani di `piani_anno`.
+        """Scarica una risorsa legata all'anno seguendo i piani di `piani_dati`.
+
+        La richiesta dei voti segue `piani_anno` e decide se l'anno e' partito,
+        finche' l'anno in corso non ha dato dati.
+        Una richiesta fallita (rete, 5xx) non passa mai all'anno concluso.
 
         Ritorna (body, host_usato, anno_inizio) oppure (None, None, None).
         Con `tollera_negato` un 401/403 non azzera il token e non solleva errori.
         """
         base = f"/rest/v1/students/{self.student_id}"
+        voti = resource == "grades"
 
-        for host, anno, _storico in self.piani_anno():
+        piani = self.piani_anno() if voti and not self._anno_provato() else self.piani_dati()
+        for host, anno, storico in piani:
             token = self._token_per(host)
             if not token:
                 continue
             status, body = await self._get(host, f"{base}/{resource}", token)
+            fallita = status is None or status >= 500 or status in STATI_TEMPORANEI
+            if voti and not storico and self.anno is None and not fallita and status not in (401, 403):
+                self.anno_non_iniziato = status != 200
             if status == 200:
                 return body, host, anno
 
@@ -337,6 +363,10 @@ class CvvDashboardApi:
                 else:
                     self.token_ap = None
                 raise CvvDashboardTokenScaduto(f"Token scaduto su {host}.")
+
+            if fallita:
+                _LOGGER.warning("%s su %s: richiesta fallita (%s)", resource, host, status)
+                break
 
             # L'anno in corso non è ancora partito: si passa al piano successivo.
             _LOGGER.debug("%s su %s: %s", resource, host, status)
@@ -387,11 +417,14 @@ class CvvDashboardApi:
         # Un 401 o 403 su questa risorsa facoltativa non azzera il token e non
         # ripete il login: se il token e' scaduto davvero, lo vedono le altre.
         try:
-            abs_body, _, _ = await self._get_year_bound("absences/details", tollera_negato=True)
+            abs_body, _, abs_anno = await self._get_year_bound(
+                "absences/details", tollera_negato=True
+            )
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Assenze non disponibili: %s", err)
-            abs_body = None
+            abs_body = abs_anno = None
         result["assenze"] = normalizza_assenze(abs_body)
+        result["assenze_anno"] = abs_anno
         # elenco vuoto ma valido (ok) o richiesta fallita (errore): vedi il coordinatore
         result["assenze_stato"] = "ok" if abs_body is not None else "errore"
 

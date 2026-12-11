@@ -21,7 +21,7 @@ Puoi anche usare il [collegamento My Home Assistant](https://my.home-assistant.i
 2. Seleziona **Aggiungi integrazione**.
 3. Cerca **CVV Dashboard**.
 4. Inserisci il nome utente e la password di ClasseViva.
-5. Lascia l'anno su **Ultimo** per usare l'ultimo anno con dati. Potrai cambiarlo dopo.
+5. Lascia l'anno su **Ultimo** per usare l'anno scolastico in corso. Potrai cambiarlo dopo.
 6. Lascia il server su **web.spaggiari.eu**. Per una scuola di San Marino, seleziona **web.spaggiari.sm**. Il server `.sm` non è ancora stato provato con un account reale. Potrai cambiare il server dopo.
 7. Invia il modulo e attendi che Home Assistant verifichi l'account.
 

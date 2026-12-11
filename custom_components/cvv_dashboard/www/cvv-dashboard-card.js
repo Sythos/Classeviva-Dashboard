@@ -885,6 +885,9 @@ class CvvDashboardCard extends HTMLElement {
       this._config.titolo !== undefined ? this._config.titolo : this._nomeStudente(ent);
     const anno = this._attr(ent.media, "anno") || this._attr(ent.voti, "anno") || "";
     const selettore = this._htmlSelettore();
+    // Dati dell'anno concluso sotto un menu che indica un altro anno: si scrive l'anno dei dati.
+    const mostrato = annoInizio(anno);
+    const diverso = mostrato !== null && mostrato !== this._annoRichiesto(this._anniMenu);
 
     const corpi = {
       medie: () => this._vistaMedie(ent),
@@ -907,7 +910,7 @@ class CvvDashboardCard extends HTMLElement {
           titolo || selettore
             ? `<div class="testa">
                  <h2 class="titolo">${this._esc(titolo)}</h2>
-                 ${selettore || (anno ? `<span class="anno">${this._esc(anno)}</span>` : "")}
+                 ${selettore}${anno && (!selettore || diverso) ? `<span class="anno">${this._esc(anno)}</span>` : ""}
                </div>`
             : ""
         }

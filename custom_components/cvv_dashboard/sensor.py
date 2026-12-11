@@ -762,6 +762,7 @@ def anno_effettivo(coordinator: CvvDashboardCoordinator) -> int | None:
         return coordinator.anno
     data = coordinator.data or {}
     for source in (
+        data.get("anno_dati"),
         data.get("grades_year"),
         data.get("compiti_anno"),
         data.get("agenda_anno"),
