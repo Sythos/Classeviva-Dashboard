@@ -393,6 +393,15 @@ test("with a fixed year the choice Automatic uses the automatic year", () => {
   assert.equal(annoDelMenu(card).valore, "auto");
 });
 
+test("the card shows the year of the data when the menu shows another year", () => {
+  const dati = (anno) => ({ voti: { attributes: { anno, items: [] } } });
+  const card = cardAnni({});
+  card._disegna(dati("25/26"));
+  assert.match(card.shadowRoot.innerHTML, /<span class="anno">25\/26<\/span>/);
+  card._disegna(dati("26/27"));
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /<span class="anno">/);
+});
+
 test("a saved choice wins over the fixed year", () => {
   const card = cardAnni({ anno_scolastico: "25/26" }, "2026");
   assert.equal(card._annoRichiesto(card._elencoAnni()), 2026);
