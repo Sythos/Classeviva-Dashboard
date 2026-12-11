@@ -136,6 +136,8 @@ class CvvDashboardApi:
         # True se il server dell'anno in corso rifiuta i voti: l'anno non e' ancora
         # partito. Una richiesta fallita non cambia questo stato.
         self.anno_non_iniziato = False
+        # Anno in corso che ha gia' dato dati, anche se il server rifiuta i voti.
+        self.anno_con_dati: int | None = None
 
     @property
     def credenziali(self) -> tuple[str, str]:
@@ -300,15 +302,11 @@ class CvvDashboardApi:
     def piani_dati(self) -> list[tuple[str, int | None, bool]]:
         """Piani per i dati della scheda: l'anno concluso solo se il nuovo non e' partito."""
         piani = self.piani_anno()
-        return piani if self.anno_non_iniziato else piani[:1]
+        return piani if self.anno_non_iniziato and not self._anno_provato() else piani[:1]
 
-    def anno_dati(self) -> int | None:
-        """Anno di inizio dei dati della scheda."""
-        if self.anno is not None:
-            return self.anno
-        if self.anno_non_iniziato and self.newest_yy and self.prev_host:
-            return self.newest_yy - 1
-        return self.newest_yy
+    def _anno_provato(self) -> bool:
+        """True se l'anno in corso ha gia' dato dati: l'anno concluso non serve piu'."""
+        return self.anno_con_dati is not None and self.anno_con_dati == self.newest_yy
 
     def _token_per(self, host: str) -> str | None:
         """Sul server dell'anno in corso vale `token`, sugli storici `tokenAP`."""
@@ -332,7 +330,8 @@ class CvvDashboardApi:
     async def _get_year_bound(self, resource: str, tollera_negato: bool = False):
         """Scarica una risorsa legata all'anno seguendo i piani di `piani_dati`.
 
-        La richiesta dei voti segue `piani_anno` e decide se l'anno e' partito.
+        La richiesta dei voti segue `piani_anno` e decide se l'anno e' partito,
+        finche' l'anno in corso non ha dato dati.
         Una richiesta fallita (rete, 5xx) non passa mai all'anno concluso.
 
         Ritorna (body, host_usato, anno_inizio) oppure (None, None, None).
@@ -341,7 +340,8 @@ class CvvDashboardApi:
         base = f"/rest/v1/students/{self.student_id}"
         voti = resource == "grades"
 
-        for host, anno, storico in self.piani_anno() if voti else self.piani_dati():
+        piani = self.piani_anno() if voti and not self._anno_provato() else self.piani_dati()
+        for host, anno, storico in piani:
             token = self._token_per(host)
             if not token:
                 continue
@@ -417,11 +417,14 @@ class CvvDashboardApi:
         # Un 401 o 403 su questa risorsa facoltativa non azzera il token e non
         # ripete il login: se il token e' scaduto davvero, lo vedono le altre.
         try:
-            abs_body, _, _ = await self._get_year_bound("absences/details", tollera_negato=True)
+            abs_body, _, abs_anno = await self._get_year_bound(
+                "absences/details", tollera_negato=True
+            )
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Assenze non disponibili: %s", err)
-            abs_body = None
+            abs_body = abs_anno = None
         result["assenze"] = normalizza_assenze(abs_body)
+        result["assenze_anno"] = abs_anno
         # elenco vuoto ma valido (ok) o richiesta fallita (errore): vedi il coordinatore
         result["assenze_stato"] = "ok" if abs_body is not None else "errore"
 

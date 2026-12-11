@@ -38,7 +38,7 @@ from homeassistant.helpers.aiohttp_client import (
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import CvvDashboardApi, CvvDashboardAuthError, CvvDashboardApiError
+from .api import CvvDashboardApi, CvvDashboardAuthError, CvvDashboardApiError, parse_anno
 from .const import BASE_HOST, DOMAIN, UPDATE_MINUTES
 from .lessons import intervallo as intervallo_lezioni
 from .notes import stato_nota, stessa_riga, trova
@@ -136,7 +136,6 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         except Exception as err:  # noqa: BLE001
             raise UpdateFailed(f"Errore imprevisto ClasseViva: {err}") from err
 
-        data["anno_dati"] = self.api.anno_dati() or (self.data or {}).get("anno_dati")
         await self._aggiungi_voti_web(data)
         await self._aggiungi_agenda_web(data)
         await self._aggiungi_compiti(data)
@@ -146,8 +145,40 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         await self._aggiungi_lezioni(data)
         # NB: i testi delle comunicazioni non lette NON si scaricano qui.
         # Vedi async_testi_bacheca: si prendono solo su richiesta esplicita.
+        data["anno_dati"] = self._anno_dati(data) or (self.data or {}).get("anno_dati")
         self._conserva_precedenti(data)
         return data
+
+    # sezioni legate a un anno, con il campo che dice quale server ha risposto
+    _SEZIONI_ANNO = (
+        ("voti", "grades_year"), ("agenda", "agenda_anno"), ("compiti", "compiti_anno"),
+        ("note_web", "note_anno"), ("scrutini", "scrutini_anno"), ("assenze", "assenze_anno"),
+    )
+
+    def _anno_dati(self, data: dict) -> int | None:
+        """Anno di inizio dei dati della scheda, in base a chi ha risposto davvero.
+
+        Il rifiuto dei voti non basta per dire che i dati sono dell'anno concluso:
+        se l'anno in corso ha dato dati, anche in un giro precedente, vale quello.
+        """
+        if self.api.anno is not None:
+            return self.api.anno
+        piani = self.api.piani_anno()
+        corrente = piani[0][1]
+        if corrente is None or len(piani) < 2 or not self.api.anno_non_iniziato:
+            return corrente
+        # una risposta vuota non prova niente: contano solo le sezioni con dati
+        anni = {
+            parse_anno(data[campo])
+            for sezione, campo in self._SEZIONI_ANNO
+            if data.get(sezione) and data.get(campo)
+        }
+        # l'agenda REST viene chiesta solo al server dell'anno in corso
+        if data.get("agenda") and data.get("agenda_fonte") == "rest":
+            anni.add(corrente)
+        if corrente in anni:
+            self.api.anno_con_dati = corrente
+        return corrente if self.api.anno_con_dati == corrente else corrente - 1
 
     # sezioni che possono restare vuote se una delle due fonti non risponde
     _SEZIONI = (

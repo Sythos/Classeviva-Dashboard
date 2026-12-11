@@ -261,6 +261,43 @@ class YearNotStartedTests(unittest.TestCase):
         self.assertEqual(dopo["voti"], prima["voti"])
         self.assertEqual(account.card()["anno"], 2025)
 
+    def test_current_portal_grades_set_the_current_year(self):
+        account = self._account()
+        account.pagine[(NOW, "voti")] = _pagina_voti("8")
+        data = account.aggiorna()
+        card = account.card()
+        self.assertEqual(data["anno_dati"], 2026)
+        self.assertEqual(card["anno"], 2026)
+        self.assertEqual(card["entita"]["voti"]["state"], 1)
+
+    def test_current_rest_data_sets_the_current_year(self):
+        for risorsa, nome in (("absences/details", "assenze"), ("agenda", "agenda")):
+            with self.subTest(risorsa=risorsa):
+                account = self._account()
+                account.risposte[(NOW, risorsa)] = _risposte()[(NOW, risorsa)]
+                account.aggiorna()
+                card = account.card()
+                self.assertEqual(card["anno"], 2026)
+                self.assertEqual(len(card["entita"][nome]["attributes"]["items"]), 1)
+
+    def test_an_empty_current_answer_keeps_the_previous_year(self):
+        account = self._account()
+        account.pagine[(NOW, "homework")] = []
+        account.aggiorna()
+        self.assertEqual(account.card()["anno"], 2025)
+
+    def test_a_later_failure_keeps_the_current_data(self):
+        account = self._account()
+        account.pagine[(NOW, "voti")] = _pagina_voti("8")
+        prima = account.aggiorna()
+        account.pagine.pop((NOW, "voti"))
+        dopo = account.aggiorna()
+        self.assertNotIn((OLD, "voti"), account.portale)
+        self.assertNotIn((OLD, "grades"), account.rest)
+        self.assertEqual(dopo["voti"], prima["voti"])
+        self.assertEqual(dopo["grades_year"], "2026/2027")
+        self.assertEqual(account.card()["anno"], 2026)
+
 
 class SelectedYearTests(unittest.TestCase):
     def test_a_selected_year_uses_only_its_server(self):
