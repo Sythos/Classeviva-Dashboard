@@ -15,6 +15,7 @@ Add `https://github.com/Sythos/Classeviva-Dashboard` as a custom repository. Sel
 ## Login fails
 
 - Check the user name and password in the ClasseViva app or website.
+- Check the selected server. Use **web.spaggiari.sm** only for a school in San Marino. For all other schools, use **web.spaggiari.eu**. You can change the server in **Configure**.
 - If the password changed, open the Home Assistant re-authentication prompt and enter the new password.
 - Do not repeat failed logins. Many failed attempts can block the account for about 60 minutes.
 - A connection or API key error can require a newer CVV Dashboard release. Check HACS for an update.
