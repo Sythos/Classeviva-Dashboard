@@ -13,9 +13,15 @@ Each section has the version number and the date of the release.
 - A configuration from an earlier version continues to use `web.spaggiari.eu`.
 - No test with a real account confirms that the `.sm` server works.
 
+### Fixed
+
+- An unexpected login answer now shows a connection error or an authentication error, not "Unknown error".
+- The login error messages do not contain the response body.
+
 ### Tests
 
 - New tests use made-up responses for the server setting, the requests and the card.
+- New tests use made-up unexpected login answers.
 
 ## 0.4.18 - 2026-12-03
 
