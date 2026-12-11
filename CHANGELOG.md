@@ -17,11 +17,17 @@ Each section has the version number and the date of the release.
 
 - An unexpected login answer now shows a connection error or an authentication error, not "Unknown error".
 - The login error messages do not contain the response body.
+- The automatic year setting uses only the current school year after the register starts that year.
+- A current year with no grade no longer shows the data of the previous year.
+- A request that fails no longer reads the previous year. The integration keeps the last good data.
+- The integration uses the previous year only when the register refuses the new year.
+- The card shows the year of the data when the year menu shows another year.
 
 ### Tests
 
 - New tests use made-up responses for the server setting, the requests and the card.
 - New tests use made-up unexpected login answers.
+- New tests use made-up responses for the school year of the data.
 
 ## 0.4.18 - 2026-12-03
 

@@ -21,7 +21,7 @@ You can also use the [My Home Assistant link](https://my.home-assistant.io/redir
 2. Select **Add integration**.
 3. Search for **CVV Dashboard**.
 4. Enter the ClasseViva user name and password.
-5. Keep the year set to **Ultimo** to use the latest year with data. You can change it later.
+5. Keep the year set to **Ultimo** to use the current school year. You can change it later.
 6. Keep the server set to **web.spaggiari.eu**. For a school in San Marino, select **web.spaggiari.sm**. No test with a real account confirms the `.sm` server. You can change the server later.
 7. Submit the form and wait for Home Assistant to check the account.
 
