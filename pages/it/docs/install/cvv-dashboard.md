@@ -23,6 +23,10 @@ Puoi anche usare il [collegamento My Home Assistant](https://my.home-assistant.i
 4. Inserisci il nome utente e la password di ClasseViva.
 5. Lascia l'anno su **Ultimo** per usare l'anno scolastico in corso. Potrai cambiarlo dopo.
 6. Lascia il server su **web.spaggiari.eu**. Per una scuola di San Marino, seleziona **web.spaggiari.sm**. Il server `.sm` non è ancora stato provato con un account reale. Potrai cambiare il server dopo.
+
+Ogni configurazione usa un solo server. Non legge insieme i dati del portale `.eu` e del portale `.sm`. Il server scelto rende disponibili solo i dati di quel portale. La scelta non cambia in base allo studente. I portali non si uniscono.
+
+Se gli studenti usano portali diversi, aggiungi l'integrazione una volta per ogni portale. Usa l'account di quel portale e scegli il server giusto in ogni configurazione.
 7. Invia il modulo e attendi che Home Assistant verifichi l'account.
 
 Home Assistant salva nome utente e password. CVV Dashboard conserva il token di accesso in memoria e lo rinnova quando scade. I dati si aggiornano ogni 30 minuti.
