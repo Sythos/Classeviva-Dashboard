@@ -1314,10 +1314,10 @@ class CvvDashboardCard extends HTMLElement {
       const m = /^\d{4}-(\d{2})-(\d{2})/.exec(d || "");
       return m ? `${m[2]}/${m[1]}` : String(d || "").slice(5);
     };
-    // data di registrazione: solo se valida, altrimenti il testo di ripiego
-    const registrazione = (d) => {
+    // data della prima lettura: solo se valida, altrimenti nessun testo
+    const ricevuto = (d) => {
       const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ""));
-      return m ? `[Registrato il: ${m[3]}/${m[2]}/${m[1]}]` : "[Registrazione precedente]";
+      return m ? ` [Voto ricevuto il: ${m[3]}/${m[2]}/${m[1]}]` : "";
     };
     const recenti = [...voti]
       .sort((a, b) => String(b.data || "").localeCompare(String(a.data || "")))
@@ -1330,8 +1330,8 @@ class CvvDashboardCard extends HTMLElement {
           v.negativo ? 0 : v.valore
         )}">${this._esc(v.voto)}<small>${this._esc(
           dataBreve(v.data)
-        )}</small></span><span class="voto-materia">${materia} ${this._esc(
-          registrazione(v.data_registrazione)
+        )}</small></span><span class="voto-materia">${materia}${this._esc(
+          ricevuto(v.ricevuto_il)
         )}</span></div>`;
       })
       .join("");

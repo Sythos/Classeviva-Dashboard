@@ -2,9 +2,10 @@
 # Copyright (c) 2026 Sythos <sythos@gmail.com>
 # Author: Sythos <sythos@gmail.com>
 #
-# Tests of the registration date of a grade, with made-up pages.
-# The real parser runs. aiohttp is replaced by a small stub.
+# Tests of the first-read date of a grade, with made-up data.
+# The real parser and the real first-read module run. aiohttp is replaced by a small stub.
 # Run: python -m unittest discover -s tests
+import asyncio
 import importlib.util
 import pathlib
 import sys
@@ -25,7 +26,7 @@ def _carica():
     stub = {"aiohttp": aiohttp, _PKG: pacchetto}
     moduli = {}
     with mock.patch.dict(sys.modules, stub):
-        for nome in ("const", "web"):
+        for nome in ("const", "web", "first_read"):
             spec = importlib.util.spec_from_file_location(f"{_PKG}.{nome}", _DIR / f"{nome}.py")
             modulo = importlib.util.module_from_spec(spec)
             sys.modules[f"{_PKG}.{nome}"] = modulo
@@ -34,7 +35,9 @@ def _carica():
     return moduli
 
 
-web = _carica()["web"]
+_moduli = _carica()
+web = _moduli["web"]
+first_read = _moduli["first_read"]
 
 
 def _pagina(extra=""):
@@ -47,24 +50,104 @@ def _pagina(extra=""):
     )
 
 
-class RegistrationDateTest(unittest.TestCase):
-    def _voto(self, extra=""):
-        return web.parse_voti(_pagina(extra), 2026)["voti"][0]
-
-    def test_valid_date_is_kept_apart_from_the_grade_date(self):
-        voto = self._voto('data_registrazione="2026-12-16"')
+class ParserTest(unittest.TestCase):
+    def test_grade_keeps_event_id_and_has_no_registration_date(self):
+        voto = web.parse_voti(_pagina(), 2026)["voti"][0]
+        self.assertEqual(voto["evento_id"], "1")
         self.assertEqual(voto["data"], "2026-12-14")
-        self.assertEqual(voto["data_registrazione"], "2026-12-16")
+        self.assertNotIn("data_registrazione", voto)
 
-    def test_italian_format_is_normalized(self):
-        self.assertEqual(self._voto('data_registrazione="16/12/2026"')["data_registrazione"], "2026-12-16")
 
-    def test_missing_empty_or_invalid_date_gives_none(self):
-        for extra in ("", 'data_registrazione=""', 'data_registrazione="xx"', 'data_registrazione="2026-13-40"'):
-            with self.subTest(extra=extra):
-                voto = self._voto(extra)
-                self.assertIsNone(voto["data_registrazione"])
-                self.assertEqual(voto["data"], "2026-12-14")
+class FakeStore:
+    def __init__(self, content=None, fail_load=False):
+        self.content = content
+        self.fail_load = fail_load
+        self.saves = 0
+
+    async def async_load(self):
+        if self.fail_load:
+            raise OSError("lost")
+        return self.content
+
+    async def async_save(self, data):
+        self.content = data
+        self.saves += 1
+
+
+def _voti(*ids):
+    return [{"evento_id": i, "materia": "m", "voto": "7"} for i in ids]
+
+
+def _esegui(prima, voti, oggi):
+    asyncio.run(prima.async_aggiorna(voti, oggi))
+    return [v.get("ricevuto_il") for v in voti]
+
+
+class FirstReadTest(unittest.TestCase):
+    def setUp(self):
+        self.store = FakeStore()
+        self.scope = first_read.chiave_ambito("1", 2026)
+
+    def _prima(self, store=None):
+        return first_read.PrimaLettura(store or self.store, self.scope)
+
+    def test_first_read_is_a_baseline(self):
+        self.assertEqual(_esegui(self._prima(), _voti("1", "2"), "2026-12-28"), [None, None])
+
+    def test_new_grade_gets_one_date_and_keeps_it(self):
+        prima = self._prima()
+        _esegui(prima, _voti("1"), "2026-12-20")
+        with self.assertLogs(first_read.__name__, "INFO") as log:
+            self.assertEqual(_esegui(prima, _voti("1", "2"), "2026-12-28"), [None, "2026-12-28"])
+        self.assertEqual(len(log.records), 1)
+        # a repeated poll: same date, no new log record, no new save
+        saves = self.store.saves
+        self.assertEqual(_esegui(prima, _voti("1", "2"), "2026-12-30"), [None, "2026-12-28"])
+        self.assertEqual(self.store.saves, saves)
+
+    def test_date_survives_a_restart(self):
+        _esegui(self._prima(), _voti("1"), "2026-12-20")
+        _esegui(self._prima(), _voti("1", "2"), "2026-12-28")
+        self.assertEqual(_esegui(self._prima(), _voti("1", "2"), "2027-01-05"), [None, "2026-12-28"])
+
+    def test_log_has_only_an_opaque_key_and_the_date(self):
+        prima = self._prima()
+        _esegui(prima, _voti("1"), "2026-12-20")
+        voti = [{"evento_id": "2", "materia": "Matematica", "voto": "9"}]
+        voti.append({"evento_id": "1"})
+        with self.assertLogs(first_read.__name__, "INFO") as log:
+            _esegui(prima, voti, "2026-12-28")
+        testo = log.output[0]
+        self.assertNotIn("Matematica", testo)
+        self.assertNotIn("9", testo.split("date=")[0].split("key=")[0])
+        self.assertIn(first_read.chiave_voto(self.scope, "2"), testo)
+
+    def test_empty_answer_changes_nothing(self):
+        prima = self._prima()
+        _esegui(prima, _voti("1"), "2026-12-20")
+        self.assertEqual(_esegui(prima, [], "2026-12-28"), [])
+        # the known grade is still known: it is not new when it comes back
+        self.assertEqual(_esegui(prima, _voti("1"), "2026-12-29"), [None])
+
+    def test_missing_or_repeated_identity_gets_no_date(self):
+        prima = self._prima()
+        _esegui(prima, _voti("1"), "2026-12-20")
+        voti = _voti("", "5", "5", "6")
+        voti[0]["evento_id"] = None
+        self.assertEqual(_esegui(prima, voti, "2026-12-28"), [None, None, None, "2026-12-28"])
+
+    def test_lost_or_invalid_store_is_a_new_baseline(self):
+        for store in (FakeStore(fail_load=True), FakeStore({"v": 9}), FakeStore({"v": 1, "visti": {"a": "xx"}}), FakeStore("text")):
+            with self.subTest(content=store.content):
+                prima = self._prima(store)
+                self.assertEqual(_esegui(prima, _voti("1", "2"), "2026-12-28"), [None, None])
+                self.assertEqual(_esegui(prima, _voti("1", "2", "3"), "2026-12-29"), [None, None, "2026-12-29"])
+
+    def test_scope_changes_the_key(self):
+        a = first_read.chiave_voto(first_read.chiave_ambito("1", 2026), "7")
+        b = first_read.chiave_voto(first_read.chiave_ambito("1", 2025), "7")
+        c = first_read.chiave_voto(first_read.chiave_ambito("2", 2026), "7")
+        self.assertEqual(len({a, b, c}), 3)
 
 
 if __name__ == "__main__":
