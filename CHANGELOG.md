@@ -3,6 +3,15 @@
 All important changes to this project are in this file.
 Each section has the version number and the date of the release.
 
+## Unreleased
+
+### Added
+
+- The list "Ultimi voti" shows the registration date after the subject name.
+- The text is `[Registrato il: gg/mm/aaaa]`. If the date is missing or not valid, the text is `[Registrazione precedente]`.
+- The grade badge keeps the date of the grade, and the order does not change.
+- The known portal page does not show a registration date. The date appears only when the portal gives it.
+
 ## 0.4.19 - 2026-12-11
 
 ### Added
