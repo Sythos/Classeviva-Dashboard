@@ -212,6 +212,7 @@ class GradesSensor(_Base):
             return [
                 {
                     "data": v.get("data") or v.get("data_breve"),
+                    "data_registrazione": v.get("data_registrazione"),
                     "materia": v.get("materia"),
                     "voto": v.get("voto"),
                     "valore": v.get("valore"),
