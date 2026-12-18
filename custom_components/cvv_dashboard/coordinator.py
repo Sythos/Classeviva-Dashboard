@@ -35,11 +35,13 @@ from homeassistant.helpers.aiohttp_client import (
     async_create_clientsession,
     async_get_clientsession,
 )
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .api import CvvDashboardApi, CvvDashboardAuthError, CvvDashboardApiError, parse_anno
 from .const import BASE_HOST, DOMAIN, UPDATE_MINUTES
+from .first_read import STORE_VERSION, PrimaLettura, chiave_ambito
 from .lessons import intervallo as intervallo_lezioni
 from .notes import stato_nota, stessa_riga, trova
 from .talks import intervallo
@@ -68,6 +70,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         )
         self.anno = anno
         self._condiviso = condiviso
+        self._prima_lettura: dict[str, PrimaLettura] = {}
         if condiviso is not None:
             server = condiviso.api.server
         self.api = CvvDashboardApi(
@@ -137,6 +140,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             raise UpdateFailed(f"Errore imprevisto ClasseViva: {err}") from err
 
         await self._aggiungi_voti_web(data)
+        await self._segna_prima_lettura(data)
         await self._aggiungi_agenda_web(data)
         await self._aggiungi_compiti(data)
         await self._aggiungi_note_web(data)
@@ -401,6 +405,27 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         data["media"] = web["media"]
         data["grades_year"] = web.get("anno") or data.get("grades_year")
         data["voti_fonte"] = web.get("fonte") or "web"
+
+    async def _segna_prima_lettura(self, data: dict) -> None:
+        """Add the date of the first read to each grade of a complete web read.
+
+        The REST grades have no safe identity: they get no date.
+        """
+        if data.get("voti_fonte") == "rest" or not data.get("voti"):
+            return
+        try:
+            anno = parse_anno(data.get("grades_year"))
+        except ValueError:
+            return
+        studente = self.api.student_id
+        if anno is None or not studente:
+            return
+        ambito = chiave_ambito(str(studente), anno)
+        prima = self._prima_lettura.get(ambito)
+        if prima is None:
+            archivio = Store(self.hass, STORE_VERSION, f"{DOMAIN}.first_read_{ambito}")
+            prima = self._prima_lettura[ambito] = PrimaLettura(archivio, ambito)
+        await prima.async_aggiorna(data["voti"], dt_util.now().date().isoformat())
 
     async def _aggiungi_agenda_web(self, data: dict) -> None:
         """Integra compiti, annotazioni e prenotazioni d'aula presi dal portale web.

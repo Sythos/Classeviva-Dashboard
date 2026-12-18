@@ -138,9 +138,6 @@ _RE_CELLA = re.compile(
     r'[^>]*evento_codice="(?P<code>[^"]*)"[^>]*evento_id="(?P<eid>[^"]*)"[^>]*>'
     r'(?P<cell>.*?)</td>', re.S)
 _RE_DATA = re.compile(r'class="voto_data cella_data">(?P<d>[^<]*)</span>')
-# Registration date of a grade. The portal page does not show it in the known
-# layout: it is read only when an element of the cell carries this attribute.
-_RE_REGISTRAZIONE = re.compile(r'data_registrazione="(?P<d>[^"]*)"')
 _RE_VALORE = re.compile(
     r'class="(?P<cls>[^"]*cella_div[^"]*)"[^>]*title="(?P<title>[^"]*)"[^>]*>\s*'
     r'<p[^>]*>(?P<val>.*?)</p>', re.S)
@@ -222,17 +219,6 @@ def _data_completa(data: str, anno_inizio: int | None) -> str:
     return f"{anno:04d}-{mese:02d}-{giorno:02d}"
 
 
-def _data_registrazione(testo: str) -> str | None:
-    """Normalize "YYYY-MM-DD" or "DD/MM/YYYY" to "YYYY-MM-DD". Other text gives None."""
-    testo = (testo or "").strip()
-    for formato in ("%Y-%m-%d", "%d/%m/%Y"):
-        try:
-            return datetime.strptime(testo, formato).strftime("%Y-%m-%d")
-        except ValueError:
-            continue
-    return None
-
-
 def parse_voti(pagina: str, anno_inizio: int | None = None) -> dict:
     """Estrae voti e periodi dall'HTML di genitori_voti.php."""
     periodi = {k: _testo(v) for k, v in _RE_SESSIONI.findall(pagina)}
@@ -257,7 +243,6 @@ def parse_voti(pagina: str, anno_inizio: int | None = None) -> dict:
             md = _RE_DATA.search(contenuto)
             data_breve = _testo(md.group("d")) if md else ""
             classi = mv.group("cls")
-            mr = _RE_REGISTRAZIONE.search(contenuto)
 
             voti.append({
                 "sessione": sessione,
@@ -265,7 +250,6 @@ def parse_voti(pagina: str, anno_inizio: int | None = None) -> dict:
                 "materia": materia,
                 "data": _data_completa(data_breve, anno_inizio),
                 "data_breve": data_breve,
-                "data_registrazione": _data_registrazione(mr.group("d")) if mr else None,
                 "voto": valore,
                 "valore": voto_a_numero(valore),
                 "tipo": COMPONENTI.get(cella.group("comp"), cella.group("comp")),

@@ -330,27 +330,29 @@ test("the recent grades are one row each, newest first, with date and subject", 
   const html = card._vistaVoti({ voti: { attributes: { items } } });
   assert.equal((html.match(/class="voto-riga"/g) || []).length, 14);
   assert.ok(html.indexOf("26/10") < html.indexOf("20/10"));
-  assert.match(html, new RegExp(`>8\\+<small>26/10</small></span><span class="voto-materia">${lunga} \\[Registrazione precedente\\]</span>`));
+  assert.match(html, new RegExp(`>8\\+<small>26/10</small></span><span class="voto-materia">${lunga}</span>`));
   assert.match(html, new RegExp(`title="${lunga} · Scritto"`));
-  assert.match(html, /<span class="voto-materia">Storia \[Registrazione precedente\]<\/span>/);
+  assert.match(html, /<span class="voto-materia">Storia<\/span>/);
   assert.match(CODICE, /\.voto-materia \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap/);
   assert.match(CODICE, /\.voti \{ display: flex; flex-direction: column/);
 });
 
-test("the recent grades show the registration date or the fallback text", () => {
+test("the recent grades show the first-read date or no text", () => {
   const { contesto, definiti } = nuovoContesto();
   carica(contesto);
   const card = new (definiti.get("cvv-dashboard-card"))();
   card.setConfig({});
   const items = [
-    { data: "2026-12-14", data_registrazione: "2026-12-16", materia: "matematica", voto: "7½", valore: 7.5 },
-    { data: "2026-12-10", data_registrazione: "", materia: "storia", voto: "6", valore: 6 },
-    { data: "2026-12-09", data_registrazione: "non valida", materia: "latino", voto: "6", valore: 6 },
+    { data: "2026-12-14", ricevuto_il: "2026-12-28", materia: "matematica", voto: "7½", valore: 7.5 },
+    { data: "2026-12-10", ricevuto_il: "", materia: "storia", voto: "6", valore: 6 },
+    { data: "2026-12-09", ricevuto_il: "non valida", materia: "latino", voto: "6", valore: 6 },
     { data: "2026-12-08", materia: "arte", voto: "6", valore: 6 },
   ];
   const html = card._vistaVoti({ voti: { attributes: { items } } });
-  assert.match(html, /<small>14\/12<\/small><\/span><span class="voto-materia">Matematica \[Registrato il: 16\/12\/2026\]<\/span>/);
-  assert.equal((html.match(/\[Registrazione precedente\]/g) || []).length, 3);
+  assert.match(html, /<small>14\/12<\/small><\/span><span class="voto-materia">Matematica \[Voto ricevuto il: 28\/12\/2026\]<\/span>/);
+  assert.equal((html.match(/Voto ricevuto il/g) || []).length, 1);
+  assert.doesNotMatch(html, /Registrazione precedente|\[\]/);
+  assert.match(html, /<span class="voto-materia">Storia<\/span>/);
   assert.ok(html.indexOf("14/12") < html.indexOf("10/12"));
   assert.ok(html.indexOf("10/12") < html.indexOf("08/12"));
 });

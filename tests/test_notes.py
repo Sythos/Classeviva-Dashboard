@@ -6,6 +6,7 @@
 # The real code runs. Home Assistant and aiohttp are replaced by small stubs.
 # Run: python -m unittest discover -s tests
 import asyncio
+import datetime
 import importlib.util
 import pathlib
 import sys
@@ -25,6 +26,7 @@ class _Coordinator:
     """Stands for DataUpdateCoordinator."""
 
     def __init__(self, hass, logger, **kwargs):
+        self.hass = hass
         self.data = None
         self.pubblicazioni = 0
 
@@ -45,7 +47,7 @@ def _modulo(nome, **attributi):
 
 
 def _carica():
-    dt = _modulo("homeassistant.util.dt")
+    dt = _modulo("homeassistant.util.dt", now=lambda: datetime.datetime(2026, 12, 11))
     stub = {
         "aiohttp": _modulo("aiohttp", ClientError=_ClientError, ClientSession=object),
         "homeassistant": _modulo("homeassistant"),
@@ -65,6 +67,9 @@ def _carica():
             async_create_clientsession=lambda hass: None,
             async_get_clientsession=lambda hass: None,
         ),
+        "homeassistant.helpers.storage": _modulo(
+            "homeassistant.helpers.storage", Store=lambda *a, **k: mock.AsyncMock()
+        ),
         "homeassistant.helpers.update_coordinator": _modulo(
             "homeassistant.helpers.update_coordinator",
             DataUpdateCoordinator=_Coordinator,
@@ -80,7 +85,7 @@ def _carica():
     moduli = {}
     with mock.patch.dict(sys.modules, stub):
         for nome in ("const", "absences", "lessons", "talks", "homeworks", "notes",
-                     "api", "web", "coordinator", "sensor"):
+                     "api", "web", "first_read", "coordinator", "sensor"):
             spec = importlib.util.spec_from_file_location(f"{_PKG}.{nome}", _DIR / f"{nome}.py")
             modulo = importlib.util.module_from_spec(spec)
             sys.modules[f"{_PKG}.{nome}"] = modulo

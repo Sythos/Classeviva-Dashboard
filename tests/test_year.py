@@ -24,6 +24,7 @@ class _Coordinator:
     """Stands for DataUpdateCoordinator."""
 
     def __init__(self, hass, logger, **kwargs):
+        self.hass = hass
         self.data = None
 
 
@@ -59,6 +60,9 @@ def _carica():
             async_create_clientsession=lambda hass: None,
             async_get_clientsession=lambda hass: None,
         ),
+        "homeassistant.helpers.storage": _modulo(
+            "homeassistant.helpers.storage", Store=lambda *a, **k: mock.AsyncMock()
+        ),
         "homeassistant.helpers.update_coordinator": _modulo(
             "homeassistant.helpers.update_coordinator",
             DataUpdateCoordinator=_Coordinator,
@@ -74,7 +78,7 @@ def _carica():
     moduli = {}
     with mock.patch.dict(sys.modules, stub):
         for nome in ("const", "absences", "lessons", "talks", "homeworks", "notes",
-                     "api", "web", "coordinator", "sensor"):
+                     "api", "web", "first_read", "coordinator", "sensor"):
             spec = importlib.util.spec_from_file_location(f"{_PKG}.{nome}", _DIR / f"{nome}.py")
             modulo = importlib.util.module_from_spec(spec)
             sys.modules[f"{_PKG}.{nome}"] = modulo
