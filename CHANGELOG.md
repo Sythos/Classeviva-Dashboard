@@ -3,6 +3,20 @@
 All important changes to this project are in this file.
 Each section has the version number and the date of the release.
 
+## Unreleased
+
+### Changed
+
+- The list "Ultimi voti" shows the date of the first read of a grade, not a registration date.
+- The text is `[Voto ricevuto il: gg/mm/aaaa]`. If the integration has no date, the card shows no text.
+- The integration records the date when a new grade first appears in a complete web update.
+- The first complete update of a student and school year is a baseline. Its grades get no date.
+- The date is not a date of ClasseViva. The date is not the time when the teacher saved the grade.
+- The integration saves only opaque keys and dates in a Home Assistant store. It saves no grade.
+- A grade without a unique identity gets no date. A REST grade gets no date.
+- The integration writes one log record for each new grade. The record has no name, subject or grade value.
+- The parser does not read the `data_registrazione` attribute any more.
+
 ## 0.4.20 - 2026-12-18
 
 ### Added
