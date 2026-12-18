@@ -77,6 +77,7 @@ mostrano le sole icone.
 - **0.4.17, colloqui.** Un colloquio prenotato ha un ID proprio e le righe ripetute dello stesso colloquio sono rimosse. Docenti diversi restano distinti anche se manca l'ID del docente. Il conteggio dei prenotati segue le righe mostrate.
 - **0.4.18, annotazioni.** Il pulsante **da leggere** scarica una nota non letta e registra la presa visione su ClasseViva. La richiesta usa una rotta non ufficiale, non ancora verificata su un account famiglia reale. Il manifest dichiara la categoria `productivity_information`.
 - **0.4.19, server e anno.** Nella configurazione e nelle opzioni puoi scegliere il server `web.spaggiari.eu` o `web.spaggiari.sm`. Il server `.sm` non è ancora verificato con un account reale. Un anno corrente senza voti non mostra più i dati dell'anno precedente. Una risposta di accesso inattesa mostra un errore di connessione o di autenticazione.
+- **0.4.20, voti.** L'elenco "Ultimi voti" mostra la data di registrazione dopo il nome della materia, nel formato `[Registrato il: gg/mm/aaaa]`. Se la data manca o non è valida, mostra `[Registrazione precedente]`.
 
 Il dettaglio di ogni versione, in inglese, è nel [changelog](CHANGELOG.md).
 
@@ -245,7 +246,7 @@ panel_custom:
     url_path: cvv-dashboard
     sidebar_title: CVV Dashboard
     sidebar_icon: mdi:school
-    module_url: /cvv_dashboard_static/cvv-dashboard-card.js?v=0.4.19
+    module_url: /cvv_dashboard_static/cvv-dashboard-card.js?v=0.4.20
     config:
       vista: combo
       anno_scolastico: "26/27"
