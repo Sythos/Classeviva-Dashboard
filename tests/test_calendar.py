@@ -11,6 +11,7 @@ import types
 import unittest
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+from unittest import mock
 
 _DIR = pathlib.Path(__file__).resolve().parent.parent / "custom_components" / "cvv_dashboard"
 UTC = timezone.utc
@@ -114,6 +115,15 @@ class CalendarRangeTest(unittest.TestCase):
         self.assertIs(risultato[0], evento)
         self.assertEqual(risultato[0].start, date(2026, 12, 12))
         self.assertEqual(risultato[0].end - risultato[0].start, timedelta(days=1))
+
+    def test_all_day_events_use_the_home_assistant_time_zone(self):
+        fuso = timezone(timedelta(hours=1))
+        evento = _Evento(date(2026, 12, 20), date(2026, 12, 21), "x")
+        with mock.patch.object(
+            calendario.dt_util, "now", return_value=datetime(2026, 12, 15, tzinfo=fuso)
+        ):
+            # Midnight of 20 December in this zone is 23:00 UTC on 19 December.
+            self.assertEqual(_eventi(evento), [evento])
 
 
 if __name__ == "__main__":
