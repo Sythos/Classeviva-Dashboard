@@ -247,26 +247,34 @@ class CvvDashboardApi:
     async def _resolve_years(self) -> None:
         """Legge da myportfolio l'anno scolastico più recente e calcola il server storico."""
         status, data = await self._get(self.server, "/rest/v1/xauth/myportfolio", self.token)
-        yy = None
         anni: set[int] = set()
-        if status == 200 and isinstance(data, dict):
-            for item in data.get("portfolio", {}).get("items", []):
-                info = item.get("personalInfo", {})
-                if info.get("schoolYY"):
-                    try:
-                        valore = int(info["schoolYY"])
-                    except (TypeError, ValueError):
-                        continue
-                    if yy is None:
-                        yy = valore
-                    if 2000 <= valore <= 2099:
-                        anni.add(valore)
+        riuscita = status == 200 and isinstance(data, dict)
+        if riuscita:
+            portfolio = data.get("portfolio")
+            voci = portfolio.get("items") if isinstance(portfolio, dict) else None
+            for item in voci if isinstance(voci, list) else []:
+                info = item.get("personalInfo") if isinstance(item, dict) else None
+                grezzo = info.get("schoolYY") if isinstance(info, dict) else None
+                if not grezzo:
+                    continue
+                try:
+                    valore = int(grezzo)
+                except (TypeError, ValueError):
+                    continue
+                if 2000 <= valore <= 2099:
+                    anni.add(valore)
+        # Un solo stato coerente: anno piu' recente tra i validi, elenco e server storico.
+        yy = max(anni) if anni else None
         self.newest_yy = yy
         self.anni_portfolio = sorted(anni, reverse=True)
-        if yy:
-            # 2026 -> web25 (anno concluso 2025/2026). Sottodominio = (anno inizio - 1) % 100.
-            self.prev_host = host_storico(self.server, yy - 1)
-        _LOGGER.debug("Anno più recente=%s, server storico=%s", yy, self.prev_host)
+        # 2026 -> web25 (anno concluso 2025/2026). Sottodominio = (anno inizio - 1) % 100.
+        self.prev_host = host_storico(self.server, yy - 1) if yy else None
+        _LOGGER.debug(
+            "Anno più recente=%s, server storico=%s (portfolio %s)",
+            yy,
+            self.prev_host,
+            "letto" if riuscita else "non disponibile",
+        )
 
     @staticmethod
     def host_anno(anno: int, newest: int | None, server: str = BASE_HOST) -> str:
