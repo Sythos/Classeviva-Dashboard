@@ -200,16 +200,20 @@ class CvvDashboardCalendar(CoordinatorEntity, CalendarEntity):
         return upcoming[0][0]
 
     async def async_get_events(self, hass, start_date, end_date) -> list[CalendarEvent]:
-        def _as_dt(v):
-            return v if isinstance(v, datetime) else datetime.combine(v, datetime.min.time(), start_date.tzinfo)
+        fuso = dt_util.now().tzinfo
 
+        def _as_dt(v):
+            return v if isinstance(v, datetime) else datetime.combine(v, datetime.min.time(), fuso)
+
+        # I limiti dell'intervallo sono esclusivi; il risultato e' ordinato per inizio.
         out = []
         for ev in self._all_events():
             e_start = _as_dt(ev.start)
             e_end = _as_dt(ev.end)
-            if e_end >= start_date and e_start <= end_date:
-                out.append(ev)
-        return out
+            if e_end > start_date and e_start < end_date:
+                out.append((e_start, ev))
+        out.sort(key=lambda coppia: coppia[0])
+        return [ev for _, ev in out]
 
 
 def _lesson_event(item: dict) -> CalendarEvent | None:
