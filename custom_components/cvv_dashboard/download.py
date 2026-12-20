@@ -42,6 +42,7 @@ from homeassistant.core import HomeAssistant
 
 from .access import id_istanza, puo_leggere
 from .const import DOMAIN
+from .web import impronta_scrutinio
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -85,7 +86,7 @@ class CvvDashboardDownloadView(HomeAssistantView):
             elif kind == "didactics":
                 real = await api.get_download_url("didactics", content_id=q.get("cid"))
             elif kind == "scrutinio":
-                return await self._scrutinio(coordinator, q.get("indice"))
+                return await self._scrutinio(coordinator, entry_id, q.get("ref"))
             else:
                 return web.Response(status=400, text="Tipo allegato non valido")
         except Exception as err:  # noqa: BLE001
@@ -97,21 +98,22 @@ class CvvDashboardDownloadView(HomeAssistantView):
         # 302 verso il file reale (cdndoc si autentica da solo con la query AUTH)
         raise web.HTTPFound(real)
 
-    async def _scrutinio(self, coordinator, indice) -> web.StreamResponse:
+    async def _scrutinio(self, coordinator, entry_id, ref) -> web.StreamResponse:
         """Return a report document with a safe response type."""
         headers = {"X-Content-Type-Options": "nosniff"}
-        try:
-            documenti = (coordinator.data or {}).get("scrutini", [])
-            posizione = int(indice)
-            if posizione < 0:
-                raise IndexError(posizione)
-            documento = documenti[posizione]
-        except (TypeError, ValueError, IndexError):
+        documenti = (coordinator.data or {}).get("scrutini", [])
+        # Match the stable reference. Do not use the list position.
+        trovati = [
+            d for d in documenti
+            if isinstance(ref, str) and ref and impronta_scrutinio(entry_id, d) == ref
+        ]
+        if len(trovati) != 1:
             return web.Response(
                 status=404,
                 text="Documento non trovato",
                 headers=headers,
             )
+        documento = trovati[0]
 
         contenuto, tipo = await coordinator.web.async_scarica_scrutinio(documento)
         if not contenuto:

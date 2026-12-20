@@ -61,7 +61,8 @@ def _load_download_module():
         id_istanza=lambda entry_id: entry_id,
         puo_leggere=lambda hass, user, entry_id: True,
     )
-    const = _module("cvvdownload.const", DOMAIN="cvv_dashboard")
+    const = _module("cvvdownload.const", DOMAIN="cvv_dashboard",
+                    BASE_HOST="web.spaggiari.eu", WEB_USER_AGENT="test")
     stubs = {
         "aiohttp": aiohttp,
         "aiohttp.web": web,
@@ -104,10 +105,12 @@ class _Coordinator:
 
 
 class ReportDownloadTests(unittest.TestCase):
-    def _response(self, content, content_type, index="0"):
+    def _response(self, content, content_type, ref=None):
         coordinator = _Coordinator(content, content_type)
         view = download.CvvDashboardDownloadView(None)
-        return asyncio.run(view._scrutinio(coordinator, index))
+        if ref is None:
+            ref = download.impronta_scrutinio("entry", coordinator.data["scrutini"][0])
+        return asyncio.run(view._scrutinio(coordinator, "entry", ref))
 
     def test_html_mime_is_case_insensitive_and_sandboxed(self):
         response = self._response(
@@ -117,8 +120,10 @@ class ReportDownloadTests(unittest.TestCase):
         self.assertEqual(response.content_type, "text/html")
         self.assertEqual(response.headers["Content-Security-Policy"], "sandbox")
         self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
-        self.assertIn(b"<base href="https://web.spaggiari.eu/sol/app/default/">",
-                      response.body)
+        self.assertIn(
+            b'<base href="https://web.spaggiari.eu/sol/app/default/">',
+            response.body,
+        )
 
     def test_xhtml_and_svg_are_attachments(self):
         for content_type in ("application/xhtml+xml", "image/svg+xml"):
@@ -169,7 +174,7 @@ class ReportDownloadTests(unittest.TestCase):
                 self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
 
     def test_error_responses_have_nosniff(self):
-        missing = self._response(b"content", "application/pdf", index="9")
+        missing = self._response(b"content", "application/pdf", ref="missing")
         empty = self._response(None, "application/pdf")
         self.assertEqual(missing.status, 404)
         self.assertEqual(empty.status, 502)
