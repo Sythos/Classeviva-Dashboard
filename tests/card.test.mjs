@@ -357,6 +357,34 @@ test("the recent grades show the first-read date or no text", () => {
   assert.ok(html.indexOf("10/12") < html.indexOf("08/12"));
 });
 
+test("the noticeboard actions carry the entry and the year of the displayed notices", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({});
+  const vista = (chiave) => card._vistaBacheca({
+    bacheca: {
+      attributes: {
+        entry_id: chiave,
+        items: [{ pub_id: "1", titolo: "T", attiva: true, letto: false, testo: "" }],
+      },
+    },
+  });
+  for (const chiave of ["entry_b", "entry_b:2025"]) {
+    const html = vista(chiave);
+    assert.match(html, new RegExp(`data-azione="testi" data-entry="${chiave}"`));
+    assert.match(html, new RegExp(`data-azione="aggiorna" data-entry="${chiave}"`));
+  }
+  // the click handler splits the internal key: the service gets the entry and the year apart
+  const inizio = CODICE.indexOf("function bersaglioAzione");
+  const fine = CODICE.indexOf("function annoEtichetta");
+  const bersaglio = vm.runInNewContext(`${CODICE.slice(inizio, fine)}\nbersaglioAzione`);
+  assert.deepEqual({ ...bersaglio("entry_b") }, { entry_id: "entry_b" });
+  assert.deepEqual({ ...bersaglio("entry_b:2025") }, { entry_id: "entry_b", anno: 2025 });
+  assert.deepEqual({ ...bersaglio("") }, {});
+  assert.match(CODICE, /"aggiorna",\s*bersaglioAzione\(b\.dataset\.entry\)/);
+});
+
 function cardAnni(config, salvato = null) {
   const { contesto, definiti } = nuovoContesto();
   contesto.localStorage.getItem = () => salvato;

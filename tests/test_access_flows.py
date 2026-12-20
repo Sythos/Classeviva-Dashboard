@@ -356,6 +356,63 @@ class ServiceTests(unittest.TestCase):
         self.hass.coord_b.async_request_refresh.assert_awaited_once()
         self.hass.coord_a.async_request_refresh.assert_not_called()
 
+    def test_action_with_entry_id_acts_only_on_that_student(self):
+        self.assertEqual(self._chiama("carica_testi_bacheca", {"entry_id": "entry_a"}, "admin"), {"completate": 1})
+        self.hass.coord_a.async_testi_bacheca.assert_awaited_once()
+        self.hass.coord_b.async_testi_bacheca.assert_not_called()
+        self._chiama("aggiorna", {"entry_id": "entry_b"}, None)
+        self.hass.coord_b.async_request_refresh.assert_awaited_once()
+        self.hass.coord_a.async_request_refresh.assert_not_called()
+
+    def test_action_with_year_uses_the_coordinator_of_that_entry_and_year(self):
+        modulo = _MODULI["__init__"]
+        cercati = []
+
+        async def anno(hass, entry_id, base, anno_scelto):
+            cercati.append((entry_id, base, anno_scelto))
+            return f"{entry_id}:{anno_scelto}", self.hass.coord_b_anno
+
+        with mock.patch.object(modulo, "anno_effettivo", return_value=2026), \
+                mock.patch.object(modulo, "_coordinatore_anno", anno):
+            self._chiama("aggiorna", {"entry_id": "entry_b", "anno": 2025}, "lettore_b")
+        self.assertEqual(cercati, [("entry_b", self.hass.coord_b, 2025)])
+        self.hass.coord_b_anno.async_request_refresh.assert_awaited_once()
+        self.hass.coord_b.async_request_refresh.assert_not_called()
+        self.hass.coord_a.async_request_refresh.assert_not_called()
+
+    def test_action_with_current_year_uses_the_configured_coordinator(self):
+        modulo = _MODULI["__init__"]
+        with mock.patch.object(modulo, "anno_effettivo", return_value=2026):
+            self._chiama("aggiorna", {"entry_id": "entry_b", "anno": 2026}, "lettore_b")
+        self.hass.coord_b.async_request_refresh.assert_awaited_once()
+        self.hass.coord_b_anno.async_request_refresh.assert_not_called()
+
+    def test_action_with_unknown_or_internal_key_is_an_error_without_fallback(self):
+        for entry_id in ("entry_x", "entry_b:2025"):
+            with self.subTest(entry_id=entry_id):
+                with self.assertRaises(_HAError):
+                    self._chiama("aggiorna", {"entry_id": entry_id}, "admin")
+        self.hass.coord_a.async_request_refresh.assert_not_called()
+        self.hass.coord_b.async_request_refresh.assert_not_called()
+        self.hass.coord_b_anno.async_request_refresh.assert_not_called()
+
+    def test_action_with_denied_entry_is_refused_without_fallback(self):
+        with self.assertRaises(_Unauthorized):
+            self._chiama("carica_testi_bacheca", {"entry_id": "entry_b", "anno": 2025}, "lettore_a")
+        self.hass.coord_a.async_testi_bacheca.assert_not_called()
+        self.hass.coord_b.async_testi_bacheca.assert_not_called()
+        self.hass.coord_b_anno.async_testi_bacheca.assert_not_called()
+
+    def test_year_without_entry_id_is_an_error(self):
+        with self.assertRaises(_HAError):
+            self._chiama("aggiorna", {"anno": 2025}, "admin")
+        self.hass.coord_a.async_request_refresh.assert_not_called()
+
+    def test_loading_texts_does_not_mark_a_notice_as_read(self):
+        self._chiama("carica_testi_bacheca", {"entry_id": "entry_a"}, "admin")
+        self.hass.coord_a.api.leggi_comunicazione.assert_not_called()
+        self.assertNotIn("readStatus", self.hass.coord_a.data["noticeboard"][0])
+
     def test_admin_and_calls_without_user_keep_full_access(self):
         self.assertEqual(self._chiama("carica_testi_bacheca", {}, "admin"), {"completate": 2})
         self.assertEqual(self._chiama("carica_testi_bacheca", {}, None), {"completate": 2})

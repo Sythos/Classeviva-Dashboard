@@ -96,6 +96,19 @@ function annoInizio(valore) {
   return anno >= 2000 && anno <= 2099 ? anno : null;
 }
 
+// "entry_id" della bacheca: per un anno caricato su richiesta e' la chiave interna
+// "<entry_id>:<anno>". Il servizio vuole l'entry configurata e l'anno separati.
+function bersaglioAzione(chiave) {
+  const testo = String(chiave || "");
+  if (!testo) return {};
+  const i = testo.lastIndexOf(":");
+  if (i < 0) return { entry_id: testo };
+  const anno = parseInt(testo.slice(i + 1), 10);
+  return Number.isInteger(anno)
+    ? { entry_id: testo.slice(0, i), anno }
+    : { entry_id: testo };
+}
+
 function annoEtichetta(anno) {
   return `${String(anno % 100).padStart(2, "0")}/${String((anno + 1) % 100).padStart(2, "0")}`;
 }
@@ -1014,7 +1027,7 @@ class CvvDashboardCard extends HTMLElement {
           await this._hass.callService(
             "cvv_dashboard",
             azione === "testi" ? "carica_testi_bacheca" : "aggiorna",
-            {}
+            bersaglioAzione(b.dataset.entry)
           );
         } catch (err) {
           esito = "Errore.";
@@ -1359,12 +1372,12 @@ class CvvDashboardCard extends HTMLElement {
       </button>
       ${
         senzaTesto
-          ? `<button class="chip" data-azione="testi" title="Scarica i testi mancanti senza segnarli come letti">
+          ? `<button class="chip" data-azione="testi" data-entry="${this._esc(entryId)}" title="Scarica i testi mancanti senza segnarli come letti">
                Carica ${senzaTesto} testi
              </button>`
           : ""
       }
-      <button class="chip" data-azione="aggiorna" title="Rileggi subito i dati da ClasseViva">↻ Aggiorna</button>
+      <button class="chip" data-azione="aggiorna" data-entry="${this._esc(entryId)}" title="Rileggi subito i dati da ClasseViva">↻ Aggiorna</button>
     </div>`;
 
     const riga = (c, i) => {
