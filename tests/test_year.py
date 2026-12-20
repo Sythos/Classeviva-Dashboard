@@ -230,6 +230,78 @@ class FailedRequestTests(unittest.TestCase):
         self.assertFalse(data.get("compiti"))
 
 
+class NoticeboardStateTests(unittest.TestCase):
+    def _bacheca(self, account):
+        return account.card()["entita"]["bacheca"]
+
+    def test_a_valid_answer_shows_the_notices_and_the_unread_count(self):
+        account = _Account()
+        account.aggiorna()
+        bacheca = self._bacheca(account)
+        self.assertEqual(len(bacheca["attributes"]["items"]), 1)
+        self.assertEqual(bacheca["state"], 1)
+        self.assertEqual(bacheca["attributes"]["stato_dati"], "ok")
+        self.assertFalse(bacheca["attributes"]["obsoleto"])
+
+    def test_a_valid_empty_answer_clears_the_old_notices(self):
+        account = _Account()
+        account.aggiorna()
+        account.risposte[(NOW, "noticeboard")] = (200, {"items": []})
+        data = account.aggiorna()
+        bacheca = self._bacheca(account)
+        self.assertEqual(data["noticeboard"], [])
+        self.assertEqual(bacheca["attributes"]["items"], [])
+        self.assertEqual(bacheca["state"], 0)
+        self.assertFalse(bacheca["attributes"]["obsoleto"])
+
+    def test_a_failed_or_invalid_answer_keeps_the_last_good_list_as_stale(self):
+        for risposta in ((503, ""), (None, ""), (200, "testo"), (200, {"items": "x"})):
+            with self.subTest(risposta=risposta):
+                account = _Account()
+                account.aggiorna()
+                account.risposte[(NOW, "noticeboard")] = risposta
+                data = account.aggiorna()
+                bacheca = self._bacheca(account)
+                self.assertEqual(data["noticeboard_stato"], "errore")
+                self.assertEqual(len(bacheca["attributes"]["items"]), 1)
+                self.assertEqual(bacheca["state"], 1)
+                self.assertTrue(bacheca["attributes"]["obsoleto"])
+                self.assertEqual(bacheca["attributes"]["stato_dati"], "errore")
+
+    def test_a_later_valid_answer_replaces_the_retained_list(self):
+        account = _Account()
+        account.aggiorna()
+        account.risposte[(NOW, "noticeboard")] = (503, "")
+        account.aggiorna()
+        account.risposte[(NOW, "noticeboard")] = (200, {"items": [{
+            "pubDT": "2026-10-07T08:00:00", "cntTitle": "Nuovo", "pubId": 2,
+            "readStatus": False,
+        }, {
+            "pubDT": "2026-10-08T08:00:00", "cntTitle": "Altro", "pubId": 3,
+            "readStatus": False,
+        }]})
+        account.aggiorna()
+        bacheca = self._bacheca(account)
+        self.assertEqual(
+            sorted(i["pub_id"] for i in bacheca["attributes"]["items"]), [2, 3]
+        )
+        self.assertEqual(bacheca["state"], 2)
+        self.assertFalse(bacheca["attributes"]["obsoleto"])
+
+    def test_an_answer_of_one_student_does_not_change_another_student(self):
+        a, b = _Account(), _Account()
+        a.aggiorna()
+        b.aggiorna()
+        a.risposte[(NOW, "noticeboard")] = (200, {"items": []})
+        a.aggiorna()
+        self.assertEqual(self._bacheca(a)["attributes"]["items"], [])
+        self.assertEqual(len(self._bacheca(b)["attributes"]["items"]), 1)
+        b.risposte[(NOW, "noticeboard")] = (503, "")
+        b.aggiorna()
+        self.assertEqual(self._bacheca(a)["attributes"]["items"], [])
+        self.assertFalse(self._bacheca(a)["attributes"]["obsoleto"])
+
+
 class YearNotStartedTests(unittest.TestCase):
     def _account(self):
         account = _Account()
