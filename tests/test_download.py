@@ -117,7 +117,7 @@ class ReportDownloadTests(unittest.TestCase):
         self.assertEqual(response.content_type, "text/html")
         self.assertEqual(response.headers["Content-Security-Policy"], "sandbox")
         self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
-        self.assertIn(b"<base href="https://web.spaggiari.eu/sol/app/default/">",
+        self.assertIn(b'<base href="https://web.spaggiari.eu/sol/app/default/">',
                       response.body)
 
     def test_xhtml_and_svg_are_attachments(self):
