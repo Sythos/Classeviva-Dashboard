@@ -8,6 +8,9 @@ Each section has the version number and the date of the release.
 ### Fixed
 
 - Report downloads use safe content types, response headers, and file names.
+- An absence answer that is text or has an unsupported shape is an error. It is not an empty list.
+- After a failed read, the card keeps the last good absence list of the same school year and shows a warning.
+- The absence sensor shows the data status and the year of the absence list.
 
 ## 0.4.21 - 2026-12-18
 
