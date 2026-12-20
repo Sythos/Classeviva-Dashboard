@@ -8,6 +8,9 @@ Each section has the version number and the date of the release.
 ### Fixed
 
 - Report downloads use safe content types, response headers, and file names.
+- The newest school year is the greatest valid year of the portfolio, in any order.
+- A portfolio year outside 2000 to 2099 is ignored.
+- An empty or failed portfolio answer clears the year and the historical server together.
 
 ## 0.4.21 - 2026-12-18
 
