@@ -8,6 +8,8 @@ Each section has the version number and the date of the release.
 ### Fixed
 
 - Report downloads use safe content types, response headers, and file names.
+- The calendar excludes events that only touch the start or the end of the requested range.
+- The calendar returns events in order of start time.
 
 ## 0.4.21 - 2026-12-18
 
