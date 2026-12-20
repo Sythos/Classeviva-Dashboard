@@ -74,6 +74,26 @@ test("the view shows the empty and error states", () => {
   assert.match(errore.card._vistaAssenze(errore.ent), /Assenze non disponibili/);
 });
 
+test("a failed read is never shown as a confirmed empty list", () => {
+  const { card, ent } = nuovaScheda([]);
+  ent.assenze.attributes.stato_dati = "errore";
+  const html = card._vistaAssenze(ent);
+  assert.match(html, /Assenze non disponibili/);
+  assert.doesNotMatch(html, /Nessuna assenza/);
+  ent.assenze.attributes.stato_dati = "ok";
+  assert.match(card._vistaAssenze(ent), /Nessuna assenza/);
+});
+
+test("the view warns when it shows the last good list after a failed read", () => {
+  const { card, ent } = nuovaScheda([{ data: "2026-10-01", tipo: "assenza", giustificata: true }]);
+  ent.assenze.attributes.stato_dati = "errore";
+  const html = card._vistaAssenze(ent);
+  assert.match(html, /non riuscito/);
+  assert.match(html, /Assenza/);
+  ent.assenze.attributes.stato_dati = "ok";
+  assert.doesNotMatch(card._vistaAssenze(ent), /non riuscito/);
+});
+
 test("the tab counter shows the records that need justification and hides zero", () => {
   const { card, ent } = nuovaScheda([{ data: "2026-10-01", tipo: "assenza", giustificata: false }]);
   assert.match(card._contatore("assenze", ent), /tag nuovo">1</);

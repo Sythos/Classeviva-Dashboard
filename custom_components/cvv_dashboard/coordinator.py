@@ -226,6 +226,9 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 continue
             if not data.get(chiave) and vecchi.get(chiave):
                 data[chiave] = vecchi[chiave]
+                if chiave == "assenze":
+                    # l'anno dell'elenco tenuto resta quello della lettura buona
+                    data["assenze_anno"] = vecchi.get("assenze_anno")
                 _LOGGER.debug("Sezione '%s' non aggiornata: tengo il dato precedente", chiave)
 
     async def _aggiungi_note_web(self, data: dict) -> None:

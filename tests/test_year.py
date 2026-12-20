@@ -316,6 +316,66 @@ class YearNotStartedTests(unittest.TestCase):
         self.assertEqual(account.card()["anno"], 2026)
 
 
+class AbsenceStateTests(unittest.TestCase):
+    CHIAVE = (NOW, "absences/details")
+
+    def _attributi(self, account):
+        return account.card()["entita"]["assenze"]["attributes"]
+
+    def test_a_valid_list_and_a_valid_empty_list_are_ok(self):
+        account = _Account()
+        data = account.aggiorna()
+        self.assertEqual(data["assenze_stato"], "ok")
+        attributi = self._attributi(account)
+        self.assertEqual(attributi["stato_dati"], "ok")
+        self.assertEqual(attributi["anno"], 2026)
+        self.assertEqual(len(attributi["items"]), 1)
+        account.risposte[self.CHIAVE] = (200, {"events": []})
+        data = account.aggiorna()
+        self.assertEqual(data["assenze_stato"], "ok")
+        self.assertEqual(data["assenze"], [])
+
+    def test_an_invalid_answer_is_an_error_and_not_an_empty_list(self):
+        for corpo in ("<html>login</html>", {}, {"error": "x"}, {"events": "x"}, 5):
+            with self.subTest(corpo=corpo):
+                account = _Account()
+                account.risposte[self.CHIAVE] = (200, corpo)
+                data = account.aggiorna()
+                self.assertEqual(data["assenze_stato"], "errore")
+                self.assertEqual(self._attributi(account)["stato_dati"], "errore")
+
+    def test_a_failed_request_is_an_error(self):
+        for stato in (None, 500, 401):
+            with self.subTest(stato=stato):
+                account = _Account()
+                account.risposte[self.CHIAVE] = (stato, "")
+                self.assertEqual(account.aggiorna()["assenze_stato"], "errore")
+
+    def test_an_invalid_answer_keeps_the_last_good_list_of_the_same_year(self):
+        account = _Account()
+        prima = account.aggiorna()
+        account.risposte[self.CHIAVE] = (200, "<html></html>")
+        dopo = account.aggiorna()
+        self.assertEqual(dopo["assenze"], prima["assenze"])
+        self.assertEqual(dopo["assenze_anno"], 2026)
+        attributi = self._attributi(account)
+        self.assertEqual(attributi["stato_dati"], "errore")
+        self.assertEqual(len(attributi["items"]), 1)
+        # a later valid answer replaces the stale list
+        account.risposte[self.CHIAVE] = (200, {"events": []})
+        ripreso = account.aggiorna()
+        self.assertEqual(ripreso["assenze"], [])
+        self.assertEqual(self._attributi(account)["stato_dati"], "ok")
+
+    def test_a_list_of_another_year_is_not_kept(self):
+        account = _Account()
+        account.aggiorna()
+        account.coordinator.data["anno_dati"] = 2025
+        account.risposte[self.CHIAVE] = (200, "<html></html>")
+        dopo = account.aggiorna()
+        self.assertEqual(dopo["assenze"], [])
+
+
 class SelectedYearTests(unittest.TestCase):
     def test_a_selected_year_uses_only_its_server(self):
         account = _Account()
