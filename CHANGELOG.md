@@ -8,6 +8,7 @@ Each section has the version number and the date of the release.
 ### Fixed
 
 - Report downloads use safe content types, response headers, and file names.
+- Report download links use a stable reference of the report. A list change does not select another report.
 
 ## 0.4.21 - 2026-12-18
 
