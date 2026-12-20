@@ -8,6 +8,8 @@ Each section has the version number and the date of the release.
 ### Fixed
 
 - Report downloads use safe content types, response headers, and file names.
+- A valid empty noticeboard answer clears the old notices and the unread count.
+- After a failed or invalid noticeboard answer, the sensor keeps the last good list and sets `obsoleto` to true.
 
 ## 0.4.21 - 2026-12-18
 
