@@ -203,13 +203,15 @@ class CvvDashboardCalendar(CoordinatorEntity, CalendarEntity):
         def _as_dt(v):
             return v if isinstance(v, datetime) else datetime.combine(v, datetime.min.time(), start_date.tzinfo)
 
+        # I limiti dell'intervallo sono esclusivi; il risultato e' ordinato per inizio.
         out = []
         for ev in self._all_events():
             e_start = _as_dt(ev.start)
             e_end = _as_dt(ev.end)
-            if e_end >= start_date and e_start <= end_date:
-                out.append(ev)
-        return out
+            if e_end > start_date and e_start < end_date:
+                out.append((e_start, ev))
+        out.sort(key=lambda coppia: coppia[0])
+        return [ev for _, ev in out]
 
 
 def _lesson_event(item: dict) -> CalendarEvent | None:

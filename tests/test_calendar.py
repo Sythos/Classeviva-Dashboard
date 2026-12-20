@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sythos <sythos@gmail.com>
+# Author: Sythos <sythos@gmail.com>
+#
+# Tests of the range limits and the order of calendar events. Run: python -m unittest discover -s tests
+import asyncio
+import importlib.util
+import pathlib
+import sys
+import types
+import unittest
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+
+_DIR = pathlib.Path(__file__).resolve().parent.parent / "custom_components" / "cvv_dashboard"
+UTC = timezone.utc
+
+
+@dataclass
+class _Evento:
+    start: object
+    end: object
+    summary: str = ""
+    description: object = None
+    location: object = None
+
+
+def _modulo(nome, **attributi):
+    modulo = types.ModuleType(nome)
+    modulo.__dict__.update(attributi)
+    sys.modules[nome] = modulo
+    return modulo
+
+
+def _carica_calendario():
+    """Load calendar.py as part of a small package, with stubs of Home Assistant."""
+    _modulo("homeassistant")
+    _modulo("homeassistant.components")
+    _modulo(
+        "homeassistant.components.calendar",
+        CalendarEntity=type("CalendarEntity", (), {}), CalendarEvent=_Evento,
+    )
+    _modulo("homeassistant.helpers")
+    _modulo(
+        "homeassistant.helpers.update_coordinator",
+        CoordinatorEntity=type("CoordinatorEntity", (), {}),
+    )
+    _modulo("homeassistant.util")
+    dt_util = _modulo("homeassistant.util.dt", as_local=lambda v: v, now=lambda: datetime.now(UTC))
+    sys.modules["homeassistant.util"].dt = dt_util
+    pacchetto = types.ModuleType("cvv_cal_pkg")
+    pacchetto.__path__ = [str(_DIR)]
+    sys.modules["cvv_cal_pkg"] = pacchetto
+    _modulo("cvv_cal_pkg.const", DOMAIN="cvv_dashboard")
+    _modulo("cvv_cal_pkg.coordinator", CvvDashboardCoordinator=object)
+    _modulo("cvv_cal_pkg.homeworks", normalizza=lambda *a: [])
+    _modulo(
+        "cvv_cal_pkg.web",
+        TIPI_RUMOROSI=set(), TIPO_AULA_VIRTUALE="aula", TIPO_COMPITI="compiti",
+        TIPO_NOTA="nota", TIPO_PRENOTAZIONE="prenotazione",
+    )
+    spec = importlib.util.spec_from_file_location("cvv_cal_pkg.calendar", _DIR / "calendar.py")
+    modulo = importlib.util.module_from_spec(spec)
+    sys.modules["cvv_cal_pkg.calendar"] = modulo
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+calendario = _carica_calendario()
+
+INIZIO = datetime(2026, 12, 10, 0, 0, tzinfo=UTC)
+FINE = datetime(2026, 12, 20, 0, 0, tzinfo=UTC)
+
+
+def _ora(giorno, ore):
+    return datetime(2026, 12, giorno, ore, 0, tzinfo=UTC)
+
+
+def _eventi(*eventi):
+    entita = calendario.CvvDashboardCalendar.__new__(calendario.CvvDashboardCalendar)
+    entita._all_events = lambda: list(eventi)
+    return asyncio.run(entita.async_get_events(None, INIZIO, FINE))
+
+
+class CalendarRangeTest(unittest.TestCase):
+    def test_event_ending_at_start_is_excluded(self):
+        evento = _Evento(_ora(9, 23), INIZIO, "a")
+        self.assertEqual(_eventi(evento), [])
+
+    def test_event_starting_at_end_is_excluded(self):
+        evento = _Evento(FINE, _ora(20, 1), "b")
+        self.assertEqual(_eventi(evento), [])
+
+    def test_crossing_events_are_included(self):
+        dentro_inizio = _Evento(_ora(9, 23), _ora(10, 1), "a")
+        dentro_fine = _Evento(_ora(19, 23), _ora(20, 1), "b")
+        self.assertEqual(_eventi(dentro_inizio, dentro_fine), [dentro_inizio, dentro_fine])
+
+    def test_events_are_sorted_by_start(self):
+        tardi = _Evento(_ora(15, 10), _ora(15, 11), "tardi")
+        giorno = _Evento(date(2026, 12, 15), date(2026, 12, 16), "giorno")
+        presto = _Evento(_ora(14, 8), _ora(14, 9), "presto")
+        self.assertEqual(_eventi(tardi, giorno, presto), [presto, giorno, tardi])
+
+    def test_adjacent_all_day_events_do_not_overlap_the_range(self):
+        prima = _Evento(date(2026, 12, 9), date(2026, 12, 10), "prima")
+        dopo = _Evento(date(2026, 12, 20), date(2026, 12, 21), "dopo")
+        centro = _Evento(date(2026, 12, 10), date(2026, 12, 11), "centro")
+        self.assertEqual(_eventi(dopo, centro, prima), [centro])
+
+    def test_values_stay_unchanged(self):
+        evento = _Evento(date(2026, 12, 12), date(2026, 12, 13), "x")
+        risultato = _eventi(evento)
+        self.assertIs(risultato[0], evento)
+        self.assertEqual(risultato[0].start, date(2026, 12, 12))
+        self.assertEqual(risultato[0].end - risultato[0].start, timedelta(days=1))
+
+
+if __name__ == "__main__":
+    unittest.main()
