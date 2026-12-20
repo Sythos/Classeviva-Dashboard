@@ -799,6 +799,32 @@ class DuplicateBookedTests(unittest.TestCase):
         voci = talks.unisci(SLOT_ID, {"talks": [riga, dict(riga)]})
         self.assertEqual(talks.conta_prenotati(voci), 1)
 
+    def test_later_duplicate_fills_missing_message_and_link(self):
+        a = _prenotato(1, talkId=5)
+        b = _prenotato(1, talkId=5, teacherMsg="Testo", live_link="https://meet.example.org/x")
+        for righe in ((a, b), (b, a)):
+            voci = self._lista(*righe)
+            self.assertEqual(len(voci), 1)
+            self.assertTrue(voci[0]["ha_messaggi"])
+            self.assertTrue(voci[0]["ha_link"])
+            self.assertEqual(talks.messaggi_prenotato(voci, 5)[0]["testo"], "Testo")
+            self.assertEqual(talks.link_prenotato(voci, 5), "https://meet.example.org/x")
+
+    def test_conflicting_duplicate_does_not_merge(self):
+        a = _prenotato(1, talkId=5, teacherMsg="Uno")
+        b = _prenotato(1, talkId=5, teacherMsg="Due", live_link="https://meet.example.org/x")
+        voci = self._lista(a, b)
+        self.assertEqual(len(voci), 1)
+        self.assertEqual(talks.messaggi_prenotato(voci, 5)[0]["testo"], "Uno")
+        self.assertFalse(voci[0]["ha_link"])
+
+    def test_other_talk_ids_do_not_share_details(self):
+        a = _prenotato(1, talkId=5)
+        b = _prenotato(1, talkId=6, teacherMsg="Testo")
+        voci = self._lista(a, b)
+        self.assertEqual(len(voci), 2)
+        self.assertEqual(talks.messaggi_prenotato(voci, 5), [])
+
     def test_lookup_by_talk_id_in_a_shared_frame(self):
         a = _prenotato(1, frameId=7, talkId=1, teacherMsg="uno")
         b = _prenotato(1, frameId=7, talkId=2, teacherMsg="due")
