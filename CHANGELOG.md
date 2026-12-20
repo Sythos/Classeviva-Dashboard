@@ -7,6 +7,7 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- Two entries of the same student and school year share one first-read tracker. A grade keeps its first-read date.
 - Report downloads use safe content types, response headers, and file names.
 
 ## 0.4.21 - 2026-12-18
