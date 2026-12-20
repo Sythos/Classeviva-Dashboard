@@ -22,6 +22,7 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
+
 """Vista HTTP che permette di scaricare gli allegati di ClasseViva dal browser.
 
 Gli allegati (bacheca, file dei docenti) richiedono il token Z-Auth-Token, quindi
@@ -97,13 +98,8 @@ class CvvDashboardDownloadView(HomeAssistantView):
         raise web.HTTPFound(real)
 
     async def _scrutinio(self, coordinator, indice) -> web.StreamResponse:
-        """Consegna il PDF di una pagella.
-
-        Qui non basta un redirect: l'URL del documento vale solo con il cookie di
-        sessione del portale, quindi il file va scaricato e ritrasmesso.
-        Scaricarlo NON registra la presa visione, che sul portale è un passaggio
-        distinto e volutamente non automatizzato.
-        """
+        """Return a report document with a safe response type."""
+        headers = {"X-Content-Type-Options": "nosniff"}
         try:
             documenti = (coordinator.data or {}).get("scrutini", [])
             posizione = int(indice)
@@ -111,22 +107,40 @@ class CvvDashboardDownloadView(HomeAssistantView):
                 raise IndexError(posizione)
             documento = documenti[posizione]
         except (TypeError, ValueError, IndexError):
-            return web.Response(status=404, text="Documento non trovato")
+            return web.Response(
+                status=404,
+                text="Documento non trovato",
+                headers=headers,
+            )
 
         contenuto, tipo = await coordinator.web.async_scarica_scrutinio(documento)
         if not contenuto:
-            return web.Response(status=502, text="Documento non disponibile da ClasseViva")
+            return web.Response(
+                status=502,
+                text="Documento non disponibile da ClasseViva",
+                headers=headers,
+            )
 
-        # Nell'intestazione solo caratteri ASCII stampabili, senza virgolette.
+        # Use printable ASCII in the file name. Do not include quote characters.
         nome = "".join(
             c for c in (documento.get("descrizione") or "documento")
             if c.isascii() and c.isprintable() and c != '"'
         ).strip() or "documento"
-        mime = (tipo or "application/pdf").split(";")[0].strip()
+        mime = (tipo or "").split(";", 1)[0].strip().lower()
+        if isinstance(contenuto, (bytes, bytearray)) and contenuto.startswith(b"%PDF-"):
+            mime = "application/pdf"
+
+        tipi_inline = {"application/pdf", "image/png", "image/jpeg", "text/html"}
+        if mime not in tipi_inline:
+            headers["Content-Disposition"] = f'attachment; filename="{nome}"'
+            return web.Response(
+                body=contenuto,
+                content_type="application/octet-stream",
+                headers=headers,
+            )
 
         if mime == "text/html":
-            # I pagellini sono pagine, non PDF: senza un <base> i loro CSS e le
-            # immagini (indirizzi relativi al portale) non verrebbero caricati.
+            # Keep relative portal links in their original context.
             host = documento.get("host") or coordinator.api.server
             base = f'<base href="https://{host}/sol/app/default/">'.encode()
             testo = contenuto
@@ -136,20 +150,23 @@ class CvvDashboardDownloadView(HomeAssistantView):
                 testo = testo[: chiusura + 1] + base + testo[chiusura + 1 :]
             else:
                 testo = base + testo
-            # La pagina viene dal portale ma e' servita dall'indirizzo di Home
-            # Assistant: "sandbox" le toglie script e accesso alla sessione di HA.
+            headers["Content-Security-Policy"] = "sandbox"
             return web.Response(
                 body=testo,
                 content_type="text/html",
                 charset="utf-8",
-                headers={
-                    "Content-Security-Policy": "sandbox",
-                    "X-Content-Type-Options": "nosniff",
-                },
+                headers=headers,
             )
 
+        estensioni = {
+            "application/pdf": ".pdf",
+            "image/png": ".png",
+            "image/jpeg": ".jpg",
+        }
+        estensione = estensioni[mime]
+        headers["Content-Disposition"] = f'inline; filename="{nome}{estensione}"'
         return web.Response(
             body=contenuto,
             content_type=mime,
-            headers={"Content-Disposition": f'inline; filename="{nome}.pdf"'},
+            headers=headers,
         )

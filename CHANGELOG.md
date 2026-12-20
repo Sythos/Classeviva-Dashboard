@@ -3,6 +3,12 @@
 All important changes to this project are in this file.
 Each section has the version number and the date of the release.
 
+## Unreleased
+
+### Fixed
+
+- Report downloads use safe content types, response headers, and file names.
+
 ## 0.4.21 - 2026-12-18
 
 ### Changed
