@@ -376,9 +376,20 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             _LOGGER.warning("Testi bacheca dal portale non disponibili: %s", err)
             return 0
 
+        # Il testo si aggancia solo se la chiave indica una sola comunicazione per
+        # parte; si contano anche le comunicazioni REST che hanno già il testo.
+        conteggio: dict[str, int] = {}
+        for c in comunicazioni:
+            chiave = chiave_titolo(c.get("cntTitle"))
+            conteggio[chiave] = conteggio.get(chiave, 0) + 1
+
         completate = 0
         for c in mancanti:
-            testo = testi.get(chiave_titolo(c.get("cntTitle")))
+            chiave = chiave_titolo(c.get("cntTitle"))
+            righe = testi.get(chiave) or []
+            if conteggio.get(chiave) != 1 or len(righe) != 1:
+                continue
+            testo = righe[0]
             if testo:
                 c["text"] = testo
                 c["testo_da_portale"] = True
