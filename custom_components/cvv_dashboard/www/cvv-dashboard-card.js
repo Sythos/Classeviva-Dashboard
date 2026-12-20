@@ -676,7 +676,11 @@ class CvvDashboardCard extends HTMLElement {
         if (this._config[chiave] && esplicite[chiave] &&
             annoInizio(esplicite[chiave].attributes && esplicite[chiave].attributes.anno) === scelto.anno) {
           const entita = esplicite[chiave];
-          this._datiEntita[chiave] = { ...entita, attributes: { ...entita.attributes } };
+          const completa = this._datiEntita[chiave];
+          // I dati completi del server restano; il sensore esplicito da' solo l'entity_id per le azioni.
+          this._datiEntita[chiave] = completa
+            ? { ...completa, entity_id: entita.entity_id, attributes: { ...completa.attributes } }
+            : { ...entita, attributes: { ...entita.attributes } };
         }
       }
       const etichetta = risposta.anno ? annoEtichetta(risposta.anno) : "";

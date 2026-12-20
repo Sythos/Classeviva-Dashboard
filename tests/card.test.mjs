@@ -561,3 +561,22 @@ for (const ordine of [["giovanna", "anna"], ["anna", "giovanna"]]) {
     verificaPannello(pannello, "anna");
   });
 }
+
+test("an explicit sensor keeps the complete WebSocket list and gives the entity ID", async () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const sensore = sensoreVoti();
+  sensore.attributes.items = [{ id: 0 }];
+  const completi = Array.from({ length: 150 }, (_, i) => ({ id: i }));
+  const risposta = {
+    nome: "Mario", anno: 2026, anni: [2026],
+    entita: { voti: { state: 150, attributes: { anno: "26/27", items: completi } } },
+  };
+  card.setConfig({ voti: sensore.entity_id });
+  card.hass = { states: { [sensore.entity_id]: sensore }, callWS: () => Promise.resolve(risposta) };
+  await new Promise((r) => setImmediate(r));
+  const voti = card._datiEntita.voti;
+  assert.equal(voti.attributes.items.length, 150);
+  assert.equal(voti.entity_id, sensore.entity_id);
+});
