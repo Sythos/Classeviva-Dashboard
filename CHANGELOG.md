@@ -8,6 +8,7 @@ Each section has the version number and the date of the release.
 ### Fixed
 
 - Report downloads use safe content types, response headers, and file names.
+- A duplicate booked talk row can add a missing message or meeting link to the first row.
 
 ## 0.4.21 - 2026-12-18
 
