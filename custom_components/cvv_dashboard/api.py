@@ -55,6 +55,7 @@ import aiohttp
 
 from .const import ANNO_ULTIMO, API_KEY, USER_AGENT, BASE_HOST
 from .absences import normalizza as normalizza_assenze
+from .absences import valido as assenze_valide
 from .lessons import normalizza as normalizza_lezioni
 from .talks import RispostaNonRiconosciuta, descrivi, formato_richiesta, unisci
 
@@ -247,26 +248,34 @@ class CvvDashboardApi:
     async def _resolve_years(self) -> None:
         """Legge da myportfolio l'anno scolastico più recente e calcola il server storico."""
         status, data = await self._get(self.server, "/rest/v1/xauth/myportfolio", self.token)
-        yy = None
         anni: set[int] = set()
-        if status == 200 and isinstance(data, dict):
-            for item in data.get("portfolio", {}).get("items", []):
-                info = item.get("personalInfo", {})
-                if info.get("schoolYY"):
-                    try:
-                        valore = int(info["schoolYY"])
-                    except (TypeError, ValueError):
-                        continue
-                    if yy is None:
-                        yy = valore
-                    if 2000 <= valore <= 2099:
-                        anni.add(valore)
+        riuscita = status == 200 and isinstance(data, dict)
+        if riuscita:
+            portfolio = data.get("portfolio")
+            voci = portfolio.get("items") if isinstance(portfolio, dict) else None
+            for item in voci if isinstance(voci, list) else []:
+                info = item.get("personalInfo") if isinstance(item, dict) else None
+                grezzo = info.get("schoolYY") if isinstance(info, dict) else None
+                if not grezzo:
+                    continue
+                try:
+                    valore = int(grezzo)
+                except (TypeError, ValueError):
+                    continue
+                if 2000 <= valore <= 2099:
+                    anni.add(valore)
+        # Un solo stato coerente: anno piu' recente tra i validi, elenco e server storico.
+        yy = max(anni) if anni else None
         self.newest_yy = yy
         self.anni_portfolio = sorted(anni, reverse=True)
-        if yy:
-            # 2026 -> web25 (anno concluso 2025/2026). Sottodominio = (anno inizio - 1) % 100.
-            self.prev_host = host_storico(self.server, yy - 1)
-        _LOGGER.debug("Anno più recente=%s, server storico=%s", yy, self.prev_host)
+        # 2026 -> web25 (anno concluso 2025/2026). Sottodominio = (anno inizio - 1) % 100.
+        self.prev_host = host_storico(self.server, yy - 1) if yy else None
+        _LOGGER.debug(
+            "Anno più recente=%s, server storico=%s (portfolio %s)",
+            yy,
+            self.prev_host,
+            "letto" if riuscita else "non disponibile",
+        )
 
     @staticmethod
     def host_anno(anno: int, newest: int | None, server: str = BASE_HOST) -> str:
@@ -423,10 +432,12 @@ class CvvDashboardApi:
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Assenze non disponibili: %s", err)
             abs_body = abs_anno = None
-        result["assenze"] = normalizza_assenze(abs_body)
-        result["assenze_anno"] = abs_anno
-        # elenco vuoto ma valido (ok) o richiesta fallita (errore): vedi il coordinatore
-        result["assenze_stato"] = "ok" if abs_body is not None else "errore"
+        # elenco vuoto ma valido (ok) o risposta fallita o non valida (errore):
+        # vedi il coordinatore
+        valide = assenze_valide(abs_body)
+        result["assenze"] = normalizza_assenze(abs_body) if valide else []
+        result["assenze_anno"] = abs_anno if valide else None
+        result["assenze_stato"] = "ok" if valide else "errore"
 
         # --- Bacheca (globale: sta sempre sul server corrente) -------------
         nb_status, nb_body = await self._get(

@@ -284,7 +284,9 @@ class _Web:
 
 
 def _coordinatore(portale, note):
-    c = _MODULI["coordinator"].CvvDashboardCoordinator(None, "utente", "password")
+    c = _MODULI["coordinator"].CvvDashboardCoordinator(
+        types.SimpleNamespace(data={}), "utente", "password"
+    )
     c.api.student_id = "1"
     c.web = portale
     c.data = {"note_web": note}

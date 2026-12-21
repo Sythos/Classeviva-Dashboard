@@ -11,6 +11,7 @@ The store keeps only opaque keys and dates. It keeps no copy of a grade.
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import re
@@ -63,9 +64,18 @@ class PrimaLettura:
         self._ambito = ambito
         self._visti: dict[str, str | None] | None = None
         self._caricato = False
+        self._blocco = asyncio.Lock()
 
     async def async_aggiorna(self, voti: list[dict], oggi: str) -> None:
-        """Set "ricevuto_il" on each grade. Call it only after a complete web read."""
+        """Set "ricevuto_il" on each grade. Call it only after a complete web read.
+
+        One tracker serves every coordinator of the scope. The lock makes
+        load, update and save run one at a time.
+        """
+        async with self._blocco:
+            await self._aggiorna(voti, oggi)
+
+    async def _aggiorna(self, voti: list[dict], oggi: str) -> None:
         if not voti:
             return  # an empty answer proves nothing: no identity is deleted
         if not self._caricato:
