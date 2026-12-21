@@ -7,6 +7,8 @@ Each section has the version number and the date of the release.
 
 ### Changed
 
+- The card requests the configured school year from the server at startup when no local sensor has that year.
+- This also works when `selettore_anno` is `false`. The server still validates the year.
 - An absence answer that is text or has an unsupported shape is an error. It is not an empty list.
 - After a failed read, the card keeps the last good absence list of the same school year and shows a warning.
 - The absence sensor shows the data status and the year of the absence list.
@@ -19,6 +21,7 @@ Each section has the version number and the date of the release.
 - The services `carica_testi_bacheca` and `aggiorna` accept the optional field `anno`. It needs `entry_id`.
 - The card shows the new data after "Carica testi" or "Aggiorna" on a year that is loaded on demand.
 - "Carica testi" reads the notice texts from the server of the selected school year.
+- Report download links use a stable reference of the report. A list change does not select another report.
 - A duplicate booked talk row can add a missing message or meeting link to the first row.
 - The newest school year is the greatest valid year of the portfolio, in any order.
 - A portfolio year outside 2000 to 2099 is ignored.

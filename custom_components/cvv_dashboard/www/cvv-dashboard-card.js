@@ -776,8 +776,12 @@ class CvvDashboardCard extends HTMLElement {
     const nelRegistro = target !== null && elenco.some((item) => item.anno === target);
     // Anno scelto dall'utente ma elenco del registro non ancora noto: si prova lo stesso,
     // e' il server a dire se l'anno esiste.
-    const provaRemota = target !== null && !nelRegistro && this._annoUtente === target &&
-      this._anniServer.length === 0 && config.selettore_anno !== false;
+    // Same for the configured starting year, also when the menu is off. The server validates it.
+    const sceltaUtente = config.selettore_anno !== false && this._annoUtente === target;
+    const annoFisso = target !== null && target === annoInizio(config.anno_scolastico) &&
+      (config.selettore_anno === false || this._annoUtente === null);
+    const provaRemota = target !== null && !nelRegistro && (sceltaUtente || annoFisso) &&
+      this._anniServer.length === 0;
     if (target !== null && !daIstanza && !nelRegistro && !provaRemota) {
       return { anno: target, nonDisponibile: true };
     }
