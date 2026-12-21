@@ -15,6 +15,7 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The integration adds portal text to a notice only when the title identifies one notice in the REST list and one in the portal list.
 - Two entries of the same student and school year share one first-read tracker. A grade keeps its first-read date.
 - Report downloads use safe content types, response headers, and file names.
 - The noticeboard buttons "Carica testi" and "Aggiorna" act only on the selected student and school year.
