@@ -7,11 +7,14 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- Two entries of the same student and school year share one first-read tracker. A grade keeps its first-read date.
 - Report downloads use safe content types, response headers, and file names.
 - The noticeboard buttons "Carica testi" and "Aggiorna" act only on the selected student and school year.
 - The services `carica_testi_bacheca` and `aggiorna` accept the optional field `anno`. It needs `entry_id`.
 - The card shows the new data after "Carica testi" or "Aggiorna" on a year that is loaded on demand.
 - "Carica testi" reads the notice texts from the server of the selected school year.
+- The calendar excludes events that only touch the start or the end of the requested range.
+- The calendar returns events in order of start time.
 
 ## 0.4.21 - 2026-12-18
 

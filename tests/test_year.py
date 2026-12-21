@@ -148,7 +148,9 @@ class _Account:
         self.pagine = _pagine()
         self.rest = []
         self.portale = []
-        c = _MODULI["coordinator"].CvvDashboardCoordinator(None, "user", "password")
+        c = _MODULI["coordinator"].CvvDashboardCoordinator(
+            types.SimpleNamespace(data={}), "user", "password"
+        )
         c.api.token, c.api.token_ap = "t", "ap"
         c.api.student_id, c.api.ident_prefisso = "1", "S"
         c.api.newest_yy, c.api.prev_host = 2026, OLD
@@ -180,6 +182,33 @@ class _Account:
 
     def server_chiamati(self):
         return {host for host, _ in self.rest + self.portale}
+
+
+class SharedFirstReadTests(unittest.TestCase):
+    """Every coordinator of one student and year uses the same tracker."""
+
+    def _coordinator(self, hass, studente="1"):
+        c = _MODULI["coordinator"].CvvDashboardCoordinator(hass, "user", "password")
+        c.api.student_id = studente
+        return c
+
+    def _tracker(self, c, anno):
+        data = {"voti": [{"evento_id": "1"}], "voti_fonte": "web", "grades_year": anno}
+        asyncio.run(c._segna_prima_lettura(data))
+        registro = c.hass.data["cvv_dashboard_prima_lettura"]
+        return registro[_MODULI["first_read"].chiave_ambito(c.api.student_id, anno)]
+
+    def test_two_coordinators_share_one_tracker(self):
+        hass = types.SimpleNamespace(data={})
+        a = self._tracker(self._coordinator(hass), 2026)
+        b = self._tracker(self._coordinator(hass), 2026)
+        self.assertIs(a, b)
+
+    def test_students_and_years_use_separate_trackers(self):
+        hass = types.SimpleNamespace(data={})
+        base = self._tracker(self._coordinator(hass), 2026)
+        self.assertIsNot(base, self._tracker(self._coordinator(hass), 2025))
+        self.assertIsNot(base, self._tracker(self._coordinator(hass, "2"), 2026))
 
 
 class NoGradeTests(unittest.TestCase):
