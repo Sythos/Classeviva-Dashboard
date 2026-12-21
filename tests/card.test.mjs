@@ -618,3 +618,102 @@ for (const ordine of [["giovanna", "anna"], ["anna", "giovanna"]]) {
     verificaPannello(pannello, "anna");
   });
 }
+
+test("an explicit sensor keeps the complete WebSocket list and gives the entity ID", async () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const sensore = sensoreVoti();
+  sensore.attributes.items = [{ id: 0 }];
+  const completi = Array.from({ length: 150 }, (_, i) => ({ id: i }));
+  const risposta = {
+    nome: "Mario", anno: 2026, anni: [2026],
+    entita: { voti: { state: 150, attributes: { anno: "26/27", items: completi } } },
+  };
+  card.setConfig({ voti: sensore.entity_id });
+  card.hass = { states: { [sensore.entity_id]: sensore }, callWS: () => Promise.resolve(risposta) };
+  await new Promise((r) => setImmediate(r));
+  const voti = card._datiEntita.voti;
+  assert.equal(voti.attributes.items.length, 150);
+  assert.equal(voti.entity_id, sensore.entity_id);
+});
+
+for (const [caso, idNote, entities] of [
+  ["by its ID", "sensor.cvv_dashboard_anna_note", undefined],
+  ["by its device", "sensor.note_rinominate", {
+    "sensor.cvv_dashboard_mario_voti": { device_id: "mario" },
+    "sensor.note_rinominate": { device_id: "anna" },
+  }],
+]) {
+  test(`an explicit sensor of another student (${caso}) keeps its own data and entity ID`, async () => {
+    const { contesto, definiti } = nuovoContesto();
+    carica(contesto);
+    const card = new (definiti.get("cvv-dashboard-card"))();
+    const voti = sensoreVoti();
+    const note = { ...sensoreVoti(), entity_id: idNote, attributes: { anno: "26/27", items: [{ id: "anna" }] } };
+    const risposta = {
+      nome: "Mario", anno: 2026, anni: [2026],
+      entita: { note: { state: 1, attributes: { anno: "26/27", items: [{ id: "mario" }] } } },
+    };
+    card.setConfig({ voti: voti.entity_id, note: note.entity_id });
+    card.hass = {
+      states: { [voti.entity_id]: voti, [note.entity_id]: note },
+      entities,
+      callWS: () => Promise.resolve(risposta),
+    };
+    await new Promise((r) => setImmediate(r));
+    assert.equal(card._datiEntita.note.entity_id, idNote);
+    assert.equal(card._datiEntita.note.attributes.items[0].id, "anna");
+  });
+}
+
+test("an explicit sensor of another year does not change the displayed data", async () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const voti = sensoreVoti();
+  const note = {
+    ...sensoreVoti(), entity_id: "sensor.cvv_dashboard_mario_25_26_note",
+    attributes: { anno: "25/26", items: [{ id: "old" }] },
+  };
+  const risposta = {
+    nome: "Mario", anno: 2026, anni: [2026],
+    entita: { note: { state: 1, attributes: { anno: "26/27", items: [{ id: "new" }] } } },
+  };
+  card.setConfig({ voti: voti.entity_id, note: note.entity_id });
+  card.hass = {
+    states: { [voti.entity_id]: voti, [note.entity_id]: note },
+    callWS: () => Promise.resolve(risposta),
+  };
+  await new Promise((r) => setImmediate(r));
+  assert.equal(card._datiEntita.note.entity_id, undefined);
+  assert.equal(card._datiEntita.note.attributes.items[0].id, "new");
+});
+
+test("automatic selection shows the complete WebSocket list", async () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const items = Array.from({ length: 150 }, (_, i) => ({ id: i }));
+  card.setConfig({});
+  card.hass = hassCon(() => Promise.resolve({
+    ...RISPOSTA, entita: { voti: { state: 150, attributes: { anno: "26/27", items } } },
+  }));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(card._datiEntita.voti.attributes.items.length, 150);
+});
+
+test("an explicit sensor gives the data when the WebSocket command is not available", async () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const sensore = sensoreVoti();
+  sensore.attributes.items = [{ id: 0 }];
+  card.setConfig({ voti: sensore.entity_id });
+  card.hass = {
+    states: { [sensore.entity_id]: sensore },
+    callWS: () => Promise.reject({ code: "unknown_command" }),
+  };
+  await new Promise((r) => setImmediate(r));
+  assert.equal(card._datiEntita.voti, sensore);
+});

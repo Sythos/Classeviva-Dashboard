@@ -145,6 +145,17 @@ function stessoStudente(id, account) {
   return !filtro || studenteDaId(id) === filtro;
 }
 
+/** Vero se i due sensori sono di studenti diversi. Con un id rinominato decide il dispositivo. */
+function studentiDiversi(hass, idA, idB) {
+  const a = studenteDaId(idA);
+  const b = studenteDaId(idB);
+  if (a && b) return a !== b;
+  const dispositivo = (id) => ((hass.entities || {})[id] || {}).device_id;
+  const dispA = dispositivo(idA);
+  const dispB = dispositivo(idB);
+  return Boolean(dispA && dispB && dispA !== dispB);
+}
+
 function anniCard(hass, account, voti) {
   if (!hass || !hass.states) return [];
   const anni = new Map();
@@ -676,7 +687,12 @@ class CvvDashboardCard extends HTMLElement {
         if (this._config[chiave] && esplicite[chiave] &&
             annoInizio(esplicite[chiave].attributes && esplicite[chiave].attributes.anno) === scelto.anno) {
           const entita = esplicite[chiave];
-          this._datiEntita[chiave] = { ...entita, attributes: { ...entita.attributes } };
+          const completa = this._datiEntita[chiave];
+          // I dati completi del server restano; il sensore esplicito da' solo l'entity_id per le azioni.
+          // Un sensore di un altro studente porta invece i propri dati, insieme al proprio id.
+          this._datiEntita[chiave] = completa && !studentiDiversi(hass, entita.entity_id, scelto.entity.entity_id)
+            ? { ...completa, entity_id: entita.entity_id, attributes: { ...completa.attributes } }
+            : { ...entita, attributes: { ...entita.attributes } };
         }
       }
       const etichetta = risposta.anno ? annoEtichetta(risposta.anno) : "";
