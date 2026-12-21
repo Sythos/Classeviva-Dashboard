@@ -15,15 +15,26 @@ def _data_iso(valore) -> str:
     return testo
 
 
-def normalizza(body) -> list[dict]:
-    """Porta gli eventi a un elenco uniforme, senza fermarsi sui campi mancanti."""
+def _eventi(body):
+    """L'elenco di eventi di una risposta, o None se la forma non e' supportata."""
     if isinstance(body, dict):
         eventi = body.get("events")
         if eventi is None:
             eventi = body.get("absences")
     else:
         eventi = body
-    if not isinstance(eventi, list):
+    return eventi if isinstance(eventi, list) else None
+
+
+def valido(body) -> bool:
+    """True solo per una forma supportata: un elenco vuoto ma valido conta."""
+    return _eventi(body) is not None
+
+
+def normalizza(body) -> list[dict]:
+    """Porta gli eventi a un elenco uniforme, senza fermarsi sui campi mancanti."""
+    eventi = _eventi(body)
+    if eventi is None:
         return []
     out = []
     for e in eventi:
