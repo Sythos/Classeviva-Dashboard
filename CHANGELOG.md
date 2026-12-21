@@ -19,6 +19,8 @@ Each section has the version number and the date of the release.
 - The integration adds portal text to a notice only when the title identifies one notice in the REST list and one in the portal list.
 - Two entries of the same student and school year share one first-read tracker. A grade keeps its first-read date.
 - Report downloads use safe content types, response headers, and file names.
+- A valid empty noticeboard answer clears the old notices and the unread count.
+- After a failed or invalid noticeboard answer, the sensor keeps the last good list and sets `obsoleto` to true.
 - Report download links use a stable reference of the report. A list change does not select another report.
 - A duplicate booked talk row can add a missing message or meeting link to the first row.
 - The newest school year is the greatest valid year of the portfolio, in any order.

@@ -443,7 +443,11 @@ class CvvDashboardApi:
         nb_status, nb_body = await self._get(
             self.server, f"/rest/v1/students/{self.student_id}/noticeboard", self.token
         )
-        result["noticeboard"] = nb_body.get("items", []) if (nb_status == 200 and isinstance(nb_body, dict)) else []
+        nb_items = nb_body.get("items") if (nb_status == 200 and isinstance(nb_body, dict)) else None
+        nb_valida = isinstance(nb_items, list)
+        result["noticeboard"] = nb_items if nb_valida else []
+        # elenco vuoto ma valido (ok) o richiesta fallita (errore): vedi il coordinatore
+        result["noticeboard_stato"] = "ok" if nb_valida else "errore"
         await self._aggiungi_testi(result["noticeboard"])
 
         # --- Agenda: gli endpoint a intervallo di date accettano solo le date
