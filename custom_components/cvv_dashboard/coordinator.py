@@ -373,15 +373,16 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         # stessa sessione del portale e stessi dati di un aggiornamento in corso
         async with self._lock:
             comunicazioni = (self.data or {}).get("noticeboard") or []
-            mancanti = [c for c in comunicazioni if not c.get("text")]
             anno = self.api.anno
             if anno is not None:
                 # L'elenco REST contiene tutti gli anni e l'aggancio e' solo il titolo:
                 # il testo di un anno non deve finire su una comunicazione di un altro.
-                mancanti = [
-                    c for c in mancanti
+                # Anche il conteggio dei titoli usa solo le comunicazioni dell'anno.
+                comunicazioni = [
+                    c for c in comunicazioni
                     if f"{anno}-09-01" <= (c.get("pubDT") or "")[:10] < f"{anno + 1}-09-01"
                 ]
+            mancanti = [c for c in comunicazioni if not c.get("text")]
             if not mancanti:
                 return 0
             try:

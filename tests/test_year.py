@@ -511,12 +511,12 @@ class _RispostaPortale:
 class NoticeTextYearTests(unittest.TestCase):
     """Two years have a notice with the same title. Each server has its own text."""
 
-    def _carica_testi(self, anno, server_attivi=(NOW, OLD)):
+    def _carica_testi(self, anno, server_attivi=(NOW, OLD), date=("2025-10-05", "2026-10-05")):
         coordinator = _Account().coordinator
         coordinator.anno = coordinator.api.anno = anno
         coordinator.data = {"noticeboard": [
-            {"pubId": 1, "cntTitle": "Avviso", "pubDT": "2025-10-05T08:00:00", "readStatus": False},
-            {"pubId": 2, "cntTitle": "Avviso", "pubDT": "2026-10-05T08:00:00", "readStatus": False},
+            {"pubId": numero, "cntTitle": "Avviso", "pubDT": f"{data}T08:00:00", "readStatus": False}
+            for numero, data in enumerate(date, 1)
         ]}
         coordinator.async_set_updated_data = mock.Mock()
         richieste = []
@@ -551,11 +551,19 @@ class NoticeTextYearTests(unittest.TestCase):
         completate, testi, richieste = self._carica_testi(2025, server_attivi=(NOW,))
         self.assertEqual((completate, testi, richieste), (0, [None, None], []))
 
-    def test_no_selected_year_uses_the_current_server(self):
+    def test_no_selected_year_uses_only_the_current_server(self):
         completate, testi, richieste = self._carica_testi(None)
-        self.assertEqual(completate, 2)
-        self.assertEqual(testi, [f"text of {NOW}"] * 2)
+        # The title is in two notices, so the match is ambiguous.
+        self.assertEqual(completate, 0)
+        self.assertEqual(testi, [None, None])
         self.assertEqual(richieste, [self._richiesta(NOW)])
+
+    def test_a_repeated_title_in_the_selected_year_gets_no_text(self):
+        completate, testi, richieste = self._carica_testi(
+            2025, date=("2025-10-05", "2025-11-05")
+        )
+        self.assertEqual((completate, testi), (0, [None, None]))
+        self.assertEqual(richieste, [self._richiesta(OLD)])
 
 
 if __name__ == "__main__":
