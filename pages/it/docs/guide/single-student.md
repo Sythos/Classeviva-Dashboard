@@ -26,7 +26,7 @@ Usa **Automatico** per seguire l'anno in corso. Usa il menu dell'anno per aprire
 
 - Consulta medie, voti, comunicazioni, compiti, eventi e note dei docenti.
 - Scarica pagelle e pagellini pubblicati.
-- Usa i quattro calendari Home Assistant dello studente.
+- Usa i cinque calendari Home Assistant dello studente.
 - Aggiorna i dati o carica il testo delle comunicazioni senza segnarle come lette.
 
 La pagina [Viste e simboli](features.md) spiega ogni vista e comando.

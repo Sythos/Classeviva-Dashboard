@@ -1,6 +1,6 @@
 # Calendari, sensori e servizi
 
-CVV Dashboard aggiunge sensori e quattro calendari per ogni studente configurato.
+CVV Dashboard aggiunge sensori e cinque calendari per ogni studente configurato.
 
 ## Calendari
 
@@ -10,6 +10,7 @@ CVV Dashboard aggiunge sensori e quattro calendari per ogni studente configurato
 | Compiti | Compiti assegnati. |
 | Note dei docenti | Note dei docenti, comunicazioni ed eventi delle aule virtuali. |
 | Prenotazioni aula | Prenotazioni delle aule. |
+| Lezioni | Lezioni dell'ultima settimana. Il calendario è in sola lettura. |
 
 Attiva i calendari in **Calendario** in Home Assistant. Puoi usare i loro ID anche in una card Calendario Lovelace. Trova gli ID esatti in **Strumenti per sviluppatori > Stati**.
 
@@ -29,6 +30,9 @@ Attiva i calendari in **Calendario** in Home Assistant. Puoi usare i loro ID anc
 | Note | Annotazioni dei docenti e note disciplinari. |
 | Scrutini | Pagelle pubblicate e link di download. |
 | File Docenti | File condivisi dai docenti. |
+| Colloqui | Slot di ricevimento dei docenti e colloqui prenotati. Lo stato è il numero di colloqui prenotati. |
+| Assenze e ritardi | Assenze, ritardi e uscite. Lo stato è il numero di quelle da giustificare. |
+| Lezioni | Lezioni dell'ultima settimana. Lo stato è il numero di lezioni di oggi. |
 
 Gli attributi possono contenere dati scolastici personali. Non pubblicarli in una issue.
 

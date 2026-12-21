@@ -26,7 +26,7 @@ Use **Automatico** to follow the current year. Use the year menu to open another
 
 - Review averages, marks, notices, homework, events, and teacher notes.
 - Download published report cards.
-- Use the four Home Assistant calendars for this student.
+- Use the five Home Assistant calendars for this student.
 - Refresh data or load notice text without marking it as read.
 
 The [Views and symbols](features.md) page explains each view and control.

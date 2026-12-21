@@ -4,11 +4,11 @@ Aggiungi una voce di integrazione per ogni studente. Ogni voce ha i propri senso
 
 ## Trova il valore dell'account
 
-L'opzione `account` usa la parte dell'account nell'ID di un'entità CVV Dashboard. Per trovarla:
+L'opzione `account` usa la parte studente nell'ID di un'entità CVV Dashboard. La card sceglie solo i sensori con esattamente questa parte studente. Una parte del nome non basta. Per trovarla:
 
 1. Apri **Strumenti per sviluppatori > Stati**.
 2. Trova un sensore che inizia con `sensor.cvv_dashboard_`.
-3. Usa come valore di `account` la parte dell'account mostrata nell'ID.
+3. Usa come valore di `account` la parte studente mostrata nell'ID.
 
 L'editor visuale della card può proporre gli anni scolastici dei sensori Voti configurati. Non seleziona l'account. Imposta il valore dell'account in YAML.
 
