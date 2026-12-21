@@ -17,6 +17,7 @@ Each section has the version number and the date of the release.
 - Report downloads use safe content types, response headers, and file names.
 - A valid empty noticeboard answer clears the old notices and the unread count.
 - After a failed or invalid noticeboard answer, the sensor keeps the last good list and sets `obsoleto` to true.
+- A duplicate booked talk row can add a missing message or meeting link to the first row.
 - The newest school year is the greatest valid year of the portfolio, in any order.
 - A portfolio year outside 2000 to 2099 is ignored.
 - An empty or failed portfolio answer clears the year and the historical server together.
