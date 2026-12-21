@@ -79,6 +79,7 @@ mostrano le sole icone.
 - **0.4.19, server e anno.** Nella configurazione e nelle opzioni puoi scegliere il server `web.spaggiari.eu` o `web.spaggiari.sm`. Il server `.sm` non è ancora verificato con un account reale. Un anno corrente senza voti non mostra più i dati dell'anno precedente. Una risposta di accesso inattesa mostra un errore di connessione o di autenticazione.
 - **0.4.20, voti.** L'elenco "Ultimi voti" mostra la data di registrazione dopo il nome della materia, nel formato `[Registrato il: gg/mm/aaaa]`. Se la data manca o non è valida, mostra `[Registrazione precedente]`.
 - **0.4.21, voti.** L'elenco "Ultimi voti" mostra la data in cui l'integrazione legge per la prima volta un voto, nel formato `[Voto ricevuto il: gg/mm/aaaa]`. Se la data manca, il testo non compare. Non è la data di ClasseViva.
+- **0.4.22, correzioni.** La card mantiene i dati completi quando scegli un sensore e chiede al server l'anno scolastico configurato. Un errore sulle assenze non mostra più un elenco vuoto: la card tiene l'ultimo elenco valido e avvisa. I pulsanti "Carica testi" e "Aggiorna" della bacheca agiscono solo sullo studente e sull'anno scelti. I download delle pagelle usano un riferimento stabile e tipi di contenuto sicuri.
 
 Il dettaglio di ogni versione, in inglese, è nel [changelog](CHANGELOG.md).
 
@@ -247,7 +248,7 @@ panel_custom:
     url_path: cvv-dashboard
     sidebar_title: CVV Dashboard
     sidebar_icon: mdi:school
-    module_url: /cvv_dashboard_static/cvv-dashboard-card.js?v=0.4.21
+    module_url: /cvv_dashboard_static/cvv-dashboard-card.js?v=0.4.22
     config:
       vista: combo
       anno_scolastico: "26/27"
