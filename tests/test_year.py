@@ -255,7 +255,10 @@ class NoticeboardStateTests(unittest.TestCase):
         self.assertFalse(bacheca["attributes"]["obsoleto"])
 
     def test_a_failed_or_invalid_answer_keeps_the_last_good_list_as_stale(self):
-        for risposta in ((503, ""), (None, ""), (200, "testo"), (200, {"items": "x"})):
+        for risposta in (
+            (503, ""), (None, ""), (200, "testo"), (200, {"items": "x"}),
+            (200, {"items": None}), (200, {}), (200, {"error": "x"}),
+        ):
             with self.subTest(risposta=risposta):
                 account = _Account()
                 account.aggiorna()
