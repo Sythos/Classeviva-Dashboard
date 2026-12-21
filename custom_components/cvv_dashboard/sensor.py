@@ -344,6 +344,9 @@ class NoticeboardSensor(_Base):
             "entry_id": self._entry_id,
             # la card risolve i link relativi dei testi su questo server
             "server": self.coordinator.api.server,
+            # "errore": la lista e' l'ultima buona, non aggiornata
+            "stato_dati": self._data.get("noticeboard_stato"),
+            "obsoleto": self._data.get("noticeboard_stato") == "errore",
             "totale": len(tutte_le_com),
             "attive": sum(1 for c in tutte_le_com if c.get("cntValidInRange")),
             "mostrate": 0,

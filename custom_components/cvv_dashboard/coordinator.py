@@ -217,6 +217,9 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             # le assenze si tengono solo dopo una richiesta fallita, non per un elenco vuoto valido
             if chiave == "assenze" and data.get("assenze_stato") != "errore":
                 continue
+            # la bacheca si tiene solo dopo una richiesta fallita o non valida
+            if chiave == "noticeboard" and data.get("noticeboard_stato") != "errore":
+                continue
             if chiave == "lezioni" and data.get("lezioni_stato") != "errore":
                 continue
             if chiave == "compiti" and data.get("compiti_stato") != "errore":
