@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sythos <sythos@gmail.com>
+# Author: Sythos <sythos@gmail.com>
+#
+# Tests of the match between portal notice text and REST notices.
+# All titles, texts and responses are made up.
+# Run: python -m unittest discover -s tests
+import asyncio
+import unittest
+from unittest import mock
+
+from test_year import _MODULI
+
+web = _MODULI["web"]
+coordinator_mod = _MODULI["coordinator"]
+
+
+def _riga(titolo, testo):
+    return {"titolo": titolo, "testo": testo}
+
+
+def _portale(righe):
+    """Run the real portal reader on a made-up answer."""
+    client = web.CvvDashboardWebApi.__new__(web.CvvDashboardWebApi)
+    client._server = "web.example.test"
+
+    async def sessione(host, storico, azione, label="pagina", *, segna=True):
+        return {"gruppo": righe}
+
+    client._con_sessione = sessione
+    return asyncio.run(client.async_fetch_testi_bacheca())
+
+
+def _coordinatore(comunicazioni, testi):
+    c = coordinator_mod.CvvDashboardCoordinator(None, "user", "password")
+    c.data = {"noticeboard": comunicazioni}
+    c.web.async_fetch_testi_bacheca = mock.AsyncMock(return_value=testi)
+    c.async_set_updated_data = mock.Mock()
+    return c
+
+
+def _rest(titolo, testo=""):
+    return {"cntTitle": titolo, "text": testo, "readStatus": False}
+
+
+class PortalReaderTests(unittest.TestCase):
+    def test_every_row_is_kept_for_a_repeated_title(self):
+        testi = _portale([_riga("Gita", "uno"), _riga("Gita", "due")])
+        self.assertEqual(testi, {"gita": ["uno", "due"]})
+
+    def test_row_order_does_not_change_the_rows(self):
+        a = _portale([_riga("Gita", "uno"), _riga("Gita", "due")])
+        b = _portale([_riga("Gita", "due"), _riga("Gita", "uno")])
+        self.assertEqual(sorted(a["gita"]), sorted(b["gita"]))
+
+
+class MatchTests(unittest.TestCase):
+    def _esegui(self, c):
+        return asyncio.run(c.async_testi_bacheca())
+
+    def test_a_unique_title_adds_the_text(self):
+        c = _coordinatore([_rest("Gita")], {"gita": ["testo"]})
+        self.assertEqual(self._esegui(c), 1)
+        self.assertEqual(c.data["noticeboard"][0]["text"], "testo")
+
+    def test_a_repeated_title_gets_no_text(self):
+        c = _coordinatore([_rest("Gita"), _rest("Gita")], {"gita": ["uno", "due"]})
+        self.assertEqual(self._esegui(c), 0)
+        self.assertFalse(any(n["text"] for n in c.data["noticeboard"]))
+
+    def test_a_repeated_portal_title_gets_no_text(self):
+        c = _coordinatore([_rest("Gita")], {"gita": ["uno", "due"]})
+        self.assertEqual(self._esegui(c), 0)
+        self.assertEqual(c.data["noticeboard"][0]["text"], "")
+
+    def test_a_repeated_rest_title_with_one_text_is_still_ambiguous(self):
+        c = _coordinatore([_rest("Gita", "gia"), _rest("Gita")], {"gita": ["uno"]})
+        self.assertEqual(self._esegui(c), 0)
+        self.assertEqual(c.data["noticeboard"][1]["text"], "")
+
+    def test_titles_equal_after_punctuation_removal_are_ambiguous(self):
+        c = _coordinatore([_rest("Gita, Roma"), _rest("Gita Roma!")],
+                          {"gita roma": ["uno"]})
+        self.assertEqual(self._esegui(c), 0)
+
+    def test_titles_equal_after_the_60_character_cut_are_ambiguous(self):
+        base = "a" * 60
+        c = _coordinatore([_rest(base + " uno"), _rest(base + " due")],
+                          {base: ["uno"]})
+        self.assertEqual(self._esegui(c), 0)
+
+    def test_portal_row_order_does_not_change_the_result(self):
+        for righe in (["uno", "due"], ["due", "uno"]):
+            c = _coordinatore([_rest("Gita")], {"gita": righe})
+            self.assertEqual(self._esegui(c), 0)
+
+    def test_the_read_state_does_not_change(self):
+        c = _coordinatore([_rest("Gita")], {"gita": ["testo"]})
+        self._esegui(c)
+        self.assertFalse(c.data["noticeboard"][0]["readStatus"])
+
+
+if __name__ == "__main__":
+    unittest.main()

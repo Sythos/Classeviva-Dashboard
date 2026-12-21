@@ -981,7 +981,7 @@ class CvvDashboardWebApi:
 
     # --------------------------------------------------------- testi bacheca
 
-    async def async_fetch_testi_bacheca(self) -> dict[str, str]:
+    async def async_fetch_testi_bacheca(self) -> dict[str, list[str]]:
         """Testo delle comunicazioni in bacheca, SENZA segnarle come lette.
 
         L'API REST espone il testo solo con `noticeboard/read/...`, che però
@@ -990,8 +990,10 @@ class CvvDashboardWebApi:
         che qui non viene mai chiamata. Vale per le comunicazioni ancora in
         corso di validità, non lette comprese.
 
-        Ritorna {titolo normalizzato: testo}: gli id del portale non coincidono
-        con i `pubId` del REST, il titolo è l'unico aggancio comune.
+        Ritorna {titolo normalizzato: [testo, ...]}, con una voce per ogni riga
+        del portale (anche senza testo): gli id del portale non coincidono con i
+        `pubId` del REST, il titolo è l'unico aggancio comune. Con più voci per la
+        stessa chiave l'aggancio è ambiguo e chi usa il risultato non sceglie.
         """
 
         async def _chiedi():
@@ -1017,7 +1019,7 @@ class CvvDashboardWebApi:
         if not isinstance(dati, dict):
             return {}
 
-        testi: dict[str, str] = {}
+        testi: dict[str, list[str]] = {}
         for gruppo in dati.values():
             if not isinstance(gruppo, list):
                 continue
@@ -1026,8 +1028,8 @@ class CvvDashboardWebApi:
                     continue
                 titolo = chiave_titolo(com.get("titolo"))
                 testo = _riga_singola(com.get("testo") or "")
-                if titolo and testo:
-                    testi[titolo] = testo
+                if titolo:
+                    testi.setdefault(titolo, []).append(testo)
         return testi
 
     # -------------------------------------------------------------- scrutini
