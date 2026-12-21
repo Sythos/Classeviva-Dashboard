@@ -55,6 +55,7 @@ from .web import (
     CATEGORIA_DISCIPLINARE,
     TIPI_RUMOROSI,
     calcola_medie,
+    impronta_scrutinio,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -550,7 +551,7 @@ class ScrutiniSensor(_Base):
         documenti = self._data.get("scrutini", [])
         if limit is not None:
             documenti = documenti[:limit]
-        for i, d in enumerate(documenti):
+        for d in documenti:
             items.append(
                 {
                     "descrizione": d.get("descrizione"),
@@ -559,7 +560,10 @@ class ScrutiniSensor(_Base):
                     "presa_visione_richiesta": d.get("richiede_presa_visione"),
                     "tipo": d.get("tipo"),
                     # il PDF vive dietro la sessione del portale: passa dal proxy
-                    "download_url": self._download_url(kind="scrutinio", indice=i),
+                    "download_url": self._download_url(
+                        kind="scrutinio",
+                        ref=impronta_scrutinio(self._entry_id, d),
+                    ),
                 }
             )
         return {

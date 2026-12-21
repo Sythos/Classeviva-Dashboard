@@ -69,6 +69,7 @@ cosi' come le celle con evento_id vuoto (segnaposto della griglia).
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import html as htmllib
 import json
 import logging
@@ -440,6 +441,22 @@ def parse_scrutini(pagina: str) -> list[dict]:
         })
 
     return fuori
+
+
+def impronta_scrutinio(entry_id: str, documento: dict) -> str:
+    """Return an opaque stable reference for one report of one entry.
+
+    The portal gives no document ID, so the reference is a hash of the
+    stable metadata. The list position is not part of it.
+    """
+    campi = [
+        str(entry_id),
+        *(
+            json.dumps(documento.get(c), sort_keys=True, default=str)
+            for c in ("descrizione", "sessione", "doctype", "params", "anno", "tipo", "url")
+        ),
+    ]
+    return hashlib.sha256("\x1f".join(campi).encode()).hexdigest()[:32]
 
 
 def _maschera(testo: str) -> str:
