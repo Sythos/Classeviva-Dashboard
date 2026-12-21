@@ -7,6 +7,7 @@ Each section has the version number and the date of the release.
 
 ### Changed
 
+- The card keeps the complete data of the integration when a sensor is selected in the card configuration.
 - The card requests the configured school year from the server at startup when no local sensor has that year.
 - This also works when `selettore_anno` is `false`. The server still validates the year.
 - An absence answer that is text or has an unsupported shape is an error. It is not an empty list.
