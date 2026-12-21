@@ -80,7 +80,12 @@ SCHEMA_LEGGI = vol.Schema(
         vol.Optional("entry_id"): cv.string,
     }
 )
-SCHEMA_ISTANZA = vol.Schema({vol.Optional("entry_id"): cv.string})
+SCHEMA_ISTANZA = vol.Schema(
+    {
+        vol.Optional("entry_id"): cv.string,
+        vol.Optional("anno"): vol.All(int, vol.Range(min=2000, max=2099)),
+    }
+)
 WS_CARD_DATA = f"{DOMAIN}/card_data"
 WS_TALK_LINK = f"{DOMAIN}/talk_link"
 WS_READ_NOTE = f"{DOMAIN}/read_note"
@@ -489,6 +494,8 @@ def _registra_servizi(hass: HomeAssistant) -> None:
 
         Se la chiamata ha un utente, restano solo le istanze che l'utente puo'
         leggere. Senza utente (automazioni, script) non c'e' nessun filtro.
+        Con "anno" serve "entry_id": il risultato e' solo il coordinatore di
+        quell'anno per quella istanza, mai un'altra istanza.
         """
         istanze = _coordinatori(hass)
         entry_id = call.data.get("entry_id")
@@ -506,6 +513,14 @@ def _registra_servizi(hass: HomeAssistant) -> None:
                     context=call.context,
                     permission=POLICY_READ,
                 )
+        anno = call.data.get("anno")
+        if anno is not None:
+            if not entry_id:
+                raise HomeAssistantError("Indica entry_id insieme all'anno.")
+            base = scelte[entry_id]
+            if anno != anno_effettivo(base):
+                chiave, coordinatore = await _coordinatore_anno(hass, entry_id, base, anno)
+                return {chiave: coordinatore}
         return scelte
 
     async def leggi_comunicazione(call: ServiceCall) -> dict:

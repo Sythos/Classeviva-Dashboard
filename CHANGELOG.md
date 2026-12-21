@@ -19,6 +19,10 @@ Each section has the version number and the date of the release.
 - The integration adds portal text to a notice only when the title identifies one notice in the REST list and one in the portal list.
 - Two entries of the same student and school year share one first-read tracker. A grade keeps its first-read date.
 - Report downloads use safe content types, response headers, and file names.
+- The noticeboard buttons "Carica testi" and "Aggiorna" act only on the selected student and school year.
+- The services `carica_testi_bacheca` and `aggiorna` accept the optional field `anno`. It needs `entry_id`.
+- The card shows the new data after "Carica testi" or "Aggiorna" on a year that is loaded on demand.
+- "Carica testi" reads the notice texts from the server of the selected school year.
 - A valid empty noticeboard answer clears the old notices and the unread count.
 - After a failed or invalid noticeboard answer, the sensor keeps the last good list and sets `obsoleto` to true.
 - Report download links use a stable reference of the report. A list change does not select another report.

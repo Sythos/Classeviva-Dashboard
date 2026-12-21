@@ -28,7 +28,9 @@ def _portale(righe):
         return {"gruppo": righe}
 
     client._con_sessione = sessione
-    return asyncio.run(client.async_fetch_testi_bacheca())
+    return asyncio.run(
+        client.async_fetch_testi_bacheca([("web.example.test", None, False)])
+    )
 
 
 def _coordinatore(comunicazioni, testi):

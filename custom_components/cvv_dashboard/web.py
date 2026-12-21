@@ -981,7 +981,29 @@ class CvvDashboardWebApi:
 
     # --------------------------------------------------------- testi bacheca
 
-    async def async_fetch_testi_bacheca(self) -> dict[str, list[str]]:
+    async def _scarica_bacheca(self, host: str):
+        """Elenco delle comunicazioni con il testo; None se la richiesta fallisce."""
+        try:
+            async with self._session.post(
+                f"https://{host}{BACHECA_PATH}",
+                data={"action": "get_comunicazioni", "cerca": "",
+                      "ncna": "1", "tipo_com": ""},
+                headers=self._headers(
+                    Accept="application/json, text/javascript, */*; q=0.01",
+                    **{"X-Requested-With": "XMLHttpRequest",
+                       "Referer": f"https://{host}{BACHECA_PATH}"},
+                ),
+            ) as resp:
+                if resp.status != 200:
+                    return self._fallita(f"stato HTTP {resp.status}")
+                return await resp.json(content_type=None)
+        except (aiohttp.ClientError, ValueError) as err:
+            _LOGGER.debug("Testi bacheca non scaricati da %s: %s", host, err)
+            return self._fallita(f"errore ({type(err).__name__})")
+
+    async def async_fetch_testi_bacheca(
+        self, piani: list[tuple[str, int | None, bool]]
+    ) -> dict[str, list[str]]:
         """Testo delle comunicazioni in bacheca, SENZA segnarle come lette.
 
         L'API REST espone il testo solo con `noticeboard/read/...`, che però
@@ -990,47 +1012,33 @@ class CvvDashboardWebApi:
         che qui non viene mai chiamata. Vale per le comunicazioni ancora in
         corso di validità, non lette comprese.
 
+        Usa il primo piano (host, anno_di_inizio, e_anno_concluso) che risponde.
         Ritorna {titolo normalizzato: [testo, ...]}, con una voce per ogni riga
         del portale (anche senza testo): gli id del portale non coincidono con i
         `pubId` del REST, il titolo è l'unico aggancio comune. Con più voci per la
         stessa chiave l'aggancio è ambiguo e chi usa il risultato non sceglie.
         """
-
-        async def _chiedi():
-            try:
-                async with self._session.post(
-                    f"https://{self._server}{BACHECA_PATH}",
-                    data={"action": "get_comunicazioni", "cerca": "",
-                          "ncna": "1", "tipo_com": ""},
-                    headers=self._headers(
-                        Accept="application/json, text/javascript, */*; q=0.01",
-                        **{"X-Requested-With": "XMLHttpRequest",
-                           "Referer": f"https://{self._server}{BACHECA_PATH}"},
-                    ),
-                ) as resp:
-                    if resp.status != 200:
-                        return self._fallita(f"stato HTTP {resp.status}")
-                    return await resp.json(content_type=None)
-            except (aiohttp.ClientError, ValueError) as err:
-                _LOGGER.debug("Testi bacheca non scaricati: %s", err)
-                return self._fallita(f"errore ({type(err).__name__})")
-
-        dati = await self._con_sessione(self._server, False, _chiedi, "bacheca")
-        if not isinstance(dati, dict):
-            return {}
-
-        testi: dict[str, list[str]] = {}
-        for gruppo in dati.values():
-            if not isinstance(gruppo, list):
+        for host, _anno, storico in piani:
+            dati = await self._con_sessione(
+                host, storico, lambda: self._scarica_bacheca(host), "bacheca"
+            )
+            if not isinstance(dati, dict):
                 continue
-            for com in gruppo:
-                if not isinstance(com, dict):
+
+            testi: dict[str, list[str]] = {}
+            for gruppo in dati.values():
+                if not isinstance(gruppo, list):
                     continue
-                titolo = chiave_titolo(com.get("titolo"))
-                testo = _riga_singola(com.get("testo") or "")
-                if titolo:
-                    testi.setdefault(titolo, []).append(testo)
-        return testi
+                for com in gruppo:
+                    if not isinstance(com, dict):
+                        continue
+                    titolo = chiave_titolo(com.get("titolo"))
+                    testo = _riga_singola(com.get("testo") or "")
+                    if titolo:
+                        testi.setdefault(titolo, []).append(testo)
+            return testi
+
+        return {}
 
     # -------------------------------------------------------------- scrutini
 

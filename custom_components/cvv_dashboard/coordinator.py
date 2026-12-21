@@ -370,38 +370,51 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
 
         Ritorna quante comunicazioni sono state completate.
         """
-        comunicazioni = (self.data or {}).get("noticeboard") or []
-        mancanti = [c for c in comunicazioni if not c.get("text")]
-        if not mancanti:
-            return 0
-        try:
-            async with asyncio.timeout(30):
-                testi = await self.web.async_fetch_testi_bacheca()
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.warning("Testi bacheca dal portale non disponibili: %s", err)
-            return 0
+        # stessa sessione del portale e stessi dati di un aggiornamento in corso
+        async with self._lock:
+            comunicazioni = (self.data or {}).get("noticeboard") or []
+            anno = self.api.anno
+            if anno is not None:
+                # L'elenco REST contiene tutti gli anni e l'aggancio e' solo il titolo:
+                # il testo di un anno non deve finire su una comunicazione di un altro.
+                # Anche il conteggio dei titoli usa solo le comunicazioni dell'anno.
+                comunicazioni = [
+                    c for c in comunicazioni
+                    if f"{anno}-09-01" <= (c.get("pubDT") or "")[:10] < f"{anno + 1}-09-01"
+                ]
+            mancanti = [c for c in comunicazioni if not c.get("text")]
+            if not mancanti:
+                return 0
+            try:
+                async with asyncio.timeout(30):
+                    testi = await self.web.async_fetch_testi_bacheca(
+                        self.api.piani_anno()[:1]
+                    )
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.warning("Testi bacheca dal portale non disponibili: %s", err)
+                return 0
 
-        # Il testo si aggancia solo se la chiave indica una sola comunicazione per
-        # parte; si contano anche le comunicazioni REST che hanno già il testo.
-        conteggio: dict[str, int] = {}
-        for c in comunicazioni:
-            chiave = chiave_titolo(c.get("cntTitle"))
-            conteggio[chiave] = conteggio.get(chiave, 0) + 1
+            # Il testo si aggancia solo se la chiave indica una sola comunicazione
+            # per parte; si contano anche le comunicazioni REST che hanno già il testo.
+            conteggio: dict[str, int] = {}
+            for c in comunicazioni:
+                chiave = chiave_titolo(c.get("cntTitle"))
+                conteggio[chiave] = conteggio.get(chiave, 0) + 1
 
-        completate = 0
-        for c in mancanti:
-            chiave = chiave_titolo(c.get("cntTitle"))
-            righe = testi.get(chiave) or []
-            if conteggio.get(chiave) != 1 or len(righe) != 1:
-                continue
-            testo = righe[0]
-            if testo:
-                c["text"] = testo
-                c["testo_da_portale"] = True
-                completate += 1
-        if completate:
-            self.async_set_updated_data(self.data)
-        return completate
+            completate = 0
+            for c in mancanti:
+                chiave = chiave_titolo(c.get("cntTitle"))
+                righe = testi.get(chiave) or []
+                if conteggio.get(chiave) != 1 or len(righe) != 1:
+                    continue
+                testo = righe[0]
+                if testo:
+                    c["text"] = testo
+                    c["testo_da_portale"] = True
+                    completate += 1
+            if completate:
+                self.async_set_updated_data(self.data)
+            return completate
 
     async def _aggiungi_voti_web(self, data: dict) -> None:
         """Integra i voti presi dal portale web (l'API REST non li espone).
