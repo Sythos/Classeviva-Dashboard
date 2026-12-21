@@ -1020,6 +1020,7 @@ class CvvDashboardCard extends HTMLElement {
       b.addEventListener("click", async () => {
         const azione = b.dataset.azione;
         const originale = b.textContent;
+        const bersaglio = bersaglioAzione(b.dataset.entry);
         b.disabled = true;
         b.textContent = "Attendere…";
         let esito = "Fatto.";
@@ -1027,8 +1028,15 @@ class CvvDashboardCard extends HTMLElement {
           await this._hass.callService(
             "cvv_dashboard",
             azione === "testi" ? "carica_testi_bacheca" : "aggiorna",
-            bersaglioAzione(b.dataset.entry)
+            bersaglio
           );
+          if (bersaglio.anno !== undefined && this._annoLink === bersaglio.anno) {
+            // un anno caricato su richiesta non ha sensori: nessun cambio di stato
+            // avvisa la card, quindi i dati si richiedono qui
+            this._impronta = null;
+            this._richiesta = null;
+            this.hass = this._hass;
+          }
         } catch (err) {
           esito = "Errore.";
           console.error("cvv-dashboard-card:", err);

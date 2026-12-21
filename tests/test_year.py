@@ -326,5 +326,73 @@ class SelectedYearTests(unittest.TestCase):
         self.assertNotIn((NOW, "voti"), account.portale)
 
 
+class _RispostaPortale:
+    """One noticeboard answer of the portal."""
+
+    status = 200
+
+    def __init__(self, testo):
+        self.testo = testo
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *errore):
+        return False
+
+    async def json(self, content_type=None):
+        return {"msg_new": [{"titolo": "Avviso", "testo": self.testo}]}
+
+
+class NoticeTextYearTests(unittest.TestCase):
+    """Two years have a notice with the same title. Each server has its own text."""
+
+    def _carica_testi(self, anno, server_attivi=(NOW, OLD)):
+        coordinator = _Account().coordinator
+        coordinator.anno = coordinator.api.anno = anno
+        coordinator.data = {"noticeboard": [
+            {"pubId": 1, "cntTitle": "Avviso", "pubDT": "2025-10-05T08:00:00", "readStatus": False},
+            {"pubId": 2, "cntTitle": "Avviso", "pubDT": "2026-10-05T08:00:00", "readStatus": False},
+        ]}
+        coordinator.async_set_updated_data = mock.Mock()
+        richieste = []
+
+        def post(url, data, headers):
+            richieste.append((url, data["action"], headers["Referer"]))
+            return _RispostaPortale(f"text of {url.split('/')[2]}")
+
+        async def sessione(host, storico, azione, label="pagina", *, segna=True):
+            self.assertEqual(storico, host == OLD)
+            self.assertTrue(coordinator._lock.locked())
+            return await azione() if host in server_attivi else None
+
+        coordinator.web._session = types.SimpleNamespace(post=post)
+        coordinator.web._con_sessione = sessione
+        completate = asyncio.run(coordinator.async_testi_bacheca())
+        comunicazioni = coordinator.data["noticeboard"]
+        self.assertEqual([c["readStatus"] for c in comunicazioni], [False, False])
+        return completate, [c.get("text") for c in comunicazioni], richieste
+
+    def _richiesta(self, host):
+        url = f"https://{host}/sif/app/default/bacheca_personale.php"
+        return (url, "get_comunicazioni", url)
+
+    def test_a_past_year_gets_only_its_own_texts(self):
+        completate, testi, richieste = self._carica_testi(2025)
+        self.assertEqual(completate, 1)
+        self.assertEqual(testi, [f"text of {OLD}", None])
+        self.assertEqual(richieste, [self._richiesta(OLD)])
+
+    def test_a_past_year_without_answer_does_not_use_the_current_server(self):
+        completate, testi, richieste = self._carica_testi(2025, server_attivi=(NOW,))
+        self.assertEqual((completate, testi, richieste), (0, [None, None], []))
+
+    def test_no_selected_year_uses_the_current_server(self):
+        completate, testi, richieste = self._carica_testi(None)
+        self.assertEqual(completate, 2)
+        self.assertEqual(testi, [f"text of {NOW}"] * 2)
+        self.assertEqual(richieste, [self._richiesta(NOW)])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -382,7 +382,74 @@ test("the noticeboard actions carry the entry and the year of the displayed noti
   assert.deepEqual({ ...bersaglio("entry_b") }, { entry_id: "entry_b" });
   assert.deepEqual({ ...bersaglio("entry_b:2025") }, { entry_id: "entry_b", anno: 2025 });
   assert.deepEqual({ ...bersaglio("") }, {});
-  assert.match(CODICE, /"aggiorna",\s*bersaglioAzione\(b\.dataset\.entry\)/);
+});
+
+/** Clicks one noticeboard button on the given year. Gives the calls that follow the click. */
+async function clicBacheca({ anno, azione = "aggiorna", servizio = () => Promise.resolve() }) {
+  const { contesto, definiti } = nuovoContesto();
+  contesto.localStorage.getItem = () => String(anno);
+  contesto.setTimeout = () => 0;
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const pulsante = {
+    dataset: { azione, entry: anno === 2026 ? "entry_a" : `entry_a:${anno}` },
+    textContent: "",
+    addEventListener(tipo, funzione) { this.clic = funzione; },
+  };
+  card.shadowRoot.querySelectorAll = (s) => (s === "[data-azione]" ? [pulsante] : []);
+  const richieste = [];
+  const servizi = [];
+  const hass = hassCon((msg) => {
+    richieste.push({ ...msg });
+    return Promise.resolve({ ...RISPOSTA, anno: msg.anno || 2026, anni: [2026, 2025, 2024] });
+  });
+  hass.callService = (dominio, nome, dati) => {
+    servizi.push({ nome, dati: { ...dati } });
+    return servizio(card);
+  };
+  card.setConfig({ vista: "bacheca" });
+  card.hass = hass;
+  await new Promise((r) => setImmediate(r));
+  assert.equal(richieste.length, 1);
+  await pulsante.clic();
+  await new Promise((r) => setImmediate(r));
+  return { servizi, richieste: richieste.slice(1), pulsante };
+}
+
+test("a noticeboard action on an on-demand year loads the data of that year again", async () => {
+  for (const [azione, nome] of [["testi", "carica_testi_bacheca"], ["aggiorna", "aggiorna"]]) {
+    const { servizi, richieste } = await clicBacheca({ anno: 2025, azione });
+    assert.deepEqual(servizi, [{ nome, dati: { entry_id: "entry_a", anno: 2025 } }]);
+    assert.deepEqual(richieste, [{
+      type: "cvv_dashboard/card_data", entity_id: "sensor.cvv_dashboard_mario_voti", anno: 2025,
+    }]);
+  }
+});
+
+test("a noticeboard action on a configured year sends no extra data request", async () => {
+  const { servizi, richieste } = await clicBacheca({ anno: 2026 });
+  assert.deepEqual(servizi, [{ nome: "aggiorna", dati: { entry_id: "entry_a" } }]);
+  assert.deepEqual(richieste, []);
+});
+
+test("a failed noticeboard action sends no extra data request", async () => {
+  const { richieste, pulsante } = await clicBacheca({
+    anno: 2025, servizio: () => Promise.reject(new Error("refused")),
+  });
+  assert.deepEqual(richieste, []);
+  assert.equal(pulsante.textContent, "Errore.");
+});
+
+test("a noticeboard action does not load its year again after a change of the year", async () => {
+  const { richieste } = await clicBacheca({
+    anno: 2025,
+    servizio: async (card) => {
+      // the user selects another year while the service runs
+      card._annoUtente = 2024;
+      card.hass = card._hass;
+    },
+  });
+  assert.deepEqual(richieste.map((m) => m.anno), [2024]);
 });
 
 function cardAnni(config, salvato = null) {

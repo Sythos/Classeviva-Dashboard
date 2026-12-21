@@ -10,6 +10,8 @@ Each section has the version number and the date of the release.
 - Report downloads use safe content types, response headers, and file names.
 - The noticeboard buttons "Carica testi" and "Aggiorna" act only on the selected student and school year.
 - The services `carica_testi_bacheca` and `aggiorna` accept the optional field `anno`. It needs `entry_id`.
+- The card shows the new data after "Carica testi" or "Aggiorna" on a year that is loaded on demand.
+- "Carica testi" reads the notice texts from the server of the selected school year.
 
 ## 0.4.21 - 2026-12-18
 
