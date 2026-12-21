@@ -19,6 +19,7 @@ Each section has the version number and the date of the release.
 - The services `carica_testi_bacheca` and `aggiorna` accept the optional field `anno`. It needs `entry_id`.
 - The card shows the new data after "Carica testi" or "Aggiorna" on a year that is loaded on demand.
 - "Carica testi" reads the notice texts from the server of the selected school year.
+- A duplicate booked talk row can add a missing message or meeting link to the first row.
 - The newest school year is the greatest valid year of the portfolio, in any order.
 - A portfolio year outside 2000 to 2099 is ignored.
 - An empty or failed portfolio answer clears the year and the historical server together.
