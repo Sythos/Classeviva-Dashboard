@@ -5,10 +5,13 @@ Each section has the version number and the date of the release.
 
 ## Unreleased
 
+### Changed
+
+- The card keeps the complete data of the integration when a sensor is selected in the card configuration.
+
 ### Fixed
 
 - Report downloads use safe content types, response headers, and file names.
-- The card keeps the complete data of the integration when a sensor is selected in the card configuration.
 
 ## 0.4.21 - 2026-12-18
 
