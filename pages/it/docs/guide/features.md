@@ -14,7 +14,7 @@ CVV Dashboard usa etichette in italiano, come nella card. I simboli restano acca
 | ★ | Scrutini | Pagelle e pagellini pubblicati. Puoi scaricarli dalla card. |
 | 📝 | Compiti | Compiti assegnati, per data. |
 | ⏱ | Assenze e Ritardi | Assenze, ritardi e uscite dell'anno, dalla più recente. Verde indica giustificata, rosso indica da giustificare. La vista è in sola lettura. |
-| ☎ | Colloqui | Slot di ricevimento dei docenti per oggi e i 27 giorni dopo. La vista è in sola lettura e per gli account genitore. I colloqui prenotati mostrano solo lo stato **Prenotato**, senza dettagli. Per consultarli, apri il sito o l'app ufficiale ClasseViva. |
+| ☎ | Colloqui | Slot di ricevimento dei docenti per oggi e i 27 giorni dopo. La vista è in sola lettura e per gli account genitore. Un colloquio prenotato mostra lo stato **Prenotato**. Apri la riga per vedere i dettagli che il registro restituisce, come docente, materia, data, orario, luogo e modalità. Un link di riunione e i messaggi compaiono solo se il registro li restituisce. |
 
 ## Esempi
 
@@ -60,7 +60,7 @@ Seleziona il simbolo per aprire la pagina Aggiornamenti di Home Assistant. Insta
 | Opzione | Valori | Predefinito |
 |---|---|---|
 | `vista` | `medie`, `voti`, `bacheca`, `agenda`, `note`, `scrutini`, `compiti`, `assenze`, `colloqui`, `combo` | `combo` |
-| `account` | Parte dell'account nell'ID dell'entità | Account rilevato |
+| `account` | Parte studente nell'ID dell'entità. La card usa solo i sensori con esattamente questa parte studente. | Account rilevato |
 | `anno_scolastico` | Un anno, per esempio `25/26` | Ultimo anno |
 | `titolo` | Testo dell'intestazione; un valore vuoto la nasconde | Nome dello studente |
 | `animazioni` | `true` o `false` | `true` |

@@ -4,11 +4,11 @@ Add one integration entry for each student. Each entry has its own sensors and c
 
 ## Find the account value
 
-The `account` option uses the account part of a CVV Dashboard entity ID. To find it:
+The `account` option uses the student part of a CVV Dashboard entity ID. The card selects only the sensors with exactly this student part. A part of the name does not match. To find it:
 
 1. Open **Developer tools > States**.
 2. Find a sensor that starts with `sensor.cvv_dashboard_`.
-3. Use the account part shown in that entity ID as the `account` value.
+3. Use the student part shown in that entity ID as the `account` value.
 
 The visual card editor can offer school years from configured Voti sensors. It does not select the account. Set the account value in YAML.
 

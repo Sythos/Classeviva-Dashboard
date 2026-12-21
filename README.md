@@ -35,7 +35,7 @@ più pagine. La card trova da sola le entità dell'integrazione: non serve indic
 | **Scrutini** | Pagelle e pagellini pubblicati, scaricabili |
 | **Compiti** | Compiti assegnati, raggruppati per giorno |
 | **Assenze e Ritardi** | Assenze, ritardi e uscite dell'anno, dalla più recente; verde se giustificate, rosso se da giustificare (in sola lettura) |
-| **Colloqui** | Slot di ricevimento dei docenti per oggi e i 27 giorni dopo, in sola lettura (account genitore). I colloqui prenotati mostrano solo lo stato **Prenotato**, senza dettagli; per consultarli, apri il sito o l'app ufficiale ClasseViva. |
+| **Colloqui** | Slot di ricevimento dei docenti per oggi e i 27 giorni dopo, in sola lettura (account genitore). Un colloquio prenotato mostra lo stato **Prenotato**; aprendo la riga compaiono i dettagli che il registro restituisce (docente, materia, data, orario, luogo, modalità). Link della riunione e messaggi compaiono solo se il registro li restituisce. |
 
 Il colore va in modo continuo dal rosso al verde in base al voto, con animazioni di
 ingresso e un layout che si adatta alla larghezza della card. Sotto i 460 px le schede
@@ -172,7 +172,7 @@ Opzioni comuni:
 | Opzione | Valori | Default |
 |---|---|---|
 | `vista` | `medie`, `voti`, `bacheca`, `agenda`, `note`, `scrutini`, `compiti`, `assenze`, `colloqui`, `combo` | `combo` |
-| `account` | parte dell'entity_id, se hai più studenti | — |
+| `account` | parte studente dell'entity_id, se hai più studenti; la card usa solo i sensori con esattamente questa parte | — |
 | `anno_scolastico` | anno configurato, ad esempio `"26/27"` | più recente |
 | `titolo` | testo dell'intestazione (`""` per nasconderla) | nome dello studente |
 | `animazioni` | `true` / `false` | `true` |
@@ -299,13 +299,14 @@ grid_options:
 
 ## Integrazione con il calendario di Home Assistant
 
-L'integrazione crea **quattro calendari per studente**, così nel calendario di Home
+L'integrazione crea **cinque calendari per studente**, così nel calendario di Home
 Assistant ognuno ha il suo colore:
 
 - **Agenda**: riepilogo di compiti e annotazioni
 - **Compiti**: solo i compiti assegnati
 - **Note dei docenti**: annotazioni, avvisi, aule virtuali
 - **Prenotazioni aula**: solo le prenotazioni d'aula
+- **Lezioni**: lezioni dell'ultima settimana, in sola lettura
 
 Si attivano dalle caselle a sinistra nella pagina *Calendario* e si possono usare in
 qualunque card `calendar`:
@@ -335,6 +336,9 @@ Controlla i nomi esatti delle entità in *Strumenti per sviluppatori → Stati*.
 | Note | note e annotazioni | `items`, `da_leggere` |
 | Scrutini | documenti pubblicati | `items` con `download_url` |
 | File Docenti | file condivisi | `items` per docente |
+| Colloqui | colloqui prenotati | `items`, `dal`, `al`, `stato_dati` |
+| Assenze e ritardi | assenze da giustificare | `items` |
+| Lezioni | lezioni di oggi | `items` |
 
 | Servizio | Cosa fa |
 |---|---|

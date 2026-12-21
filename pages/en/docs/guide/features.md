@@ -14,7 +14,7 @@ CVV Dashboard uses Italian labels because these are the labels in the card. The 
 | ★ | Scrutini | Published report cards. Download a report card from the card. |
 | 📝 | Compiti | Homework by date. |
 | ⏱ | Assenze e Ritardi | Absences, late arrivals, and early exits of the school year, newest first. Green means justified. Red means it needs justification. The view is read-only. |
-| ☎ | Colloqui | Teacher meeting slots for today and the next 27 days. The view is read-only and is for parent accounts. A booked talk shows only the **Prenotato** status, with no details. Open the official ClasseViva website or app to see booking details. |
+| ☎ | Colloqui | Teacher meeting slots for today and the next 27 days. The view is read-only and is for parent accounts. A booked talk shows the **Prenotato** status. Open the row to see the details that the register returns, such as teacher, subject, date, time, place, and mode. A meeting link and messages appear only when the register returns them. |
 
 ## Examples
 
@@ -60,7 +60,7 @@ Select the symbol to open the Home Assistant Updates page. Install the update th
 | Option | Values | Default |
 |---|---|---|
 | `vista` | `medie`, `voti`, `bacheca`, `agenda`, `note`, `scrutini`, `compiti`, `assenze`, `colloqui`, `combo` | `combo` |
-| `account` | Account suffix from the entity ID | Detected account |
+| `account` | Student part of the entity ID. The card uses only the sensors with exactly this student part. | Detected account |
 | `anno_scolastico` | A year, for example `25/26` | Latest year |
 | `titolo` | Heading text; an empty value hides the heading | Student name |
 | `animazioni` | `true` or `false` | `true` |

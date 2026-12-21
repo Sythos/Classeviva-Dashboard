@@ -1,6 +1,6 @@
 # Calendars, sensors, and services
 
-CVV Dashboard adds sensors and four calendars for each configured student.
+CVV Dashboard adds sensors and five calendars for each configured student.
 
 ## Calendars
 
@@ -10,6 +10,7 @@ CVV Dashboard adds sensors and four calendars for each configured student.
 | Compiti | Assigned homework. |
 | Note dei docenti | Teacher notes, notices, and virtual classroom events. |
 | Prenotazioni aula | Room bookings. |
+| Lezioni | Lessons of the last week. The calendar is read-only. |
 
 Enable calendars in **Calendar** in Home Assistant. You can also use their entity IDs in a Lovelace Calendar card. Find the exact IDs in **Developer tools > States**.
 
@@ -29,6 +30,9 @@ Enable calendars in **Calendar** in Home Assistant. You can also use their entit
 | Note | Teacher comments and disciplinary notes. |
 | Scrutini | Published report cards and download links. |
 | File Docenti | Files that teachers shared. |
+| Colloqui | Teacher meeting slots and booked talks. The state is the number of booked talks. |
+| Assenze e ritardi | Absences, late arrivals, and early exits. The state is the number that need justification. |
+| Lezioni | Lessons of the last week. The state is the number of lessons today. |
 
 Attributes can include personal school data. Do not post them in a public issue.
 
