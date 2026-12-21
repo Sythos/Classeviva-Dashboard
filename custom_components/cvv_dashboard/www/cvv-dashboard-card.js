@@ -1604,10 +1604,17 @@ class CvvDashboardCard extends HTMLElement {
       const c = String(b.data || "").localeCompare(String(a.data || ""));
       return c || (parseInt(b.ora, 10) || 0) - (parseInt(a.ora, 10) || 0);
     });
+    // a failed read never counts as a confirmed empty list
+    const errore = this._attr(ent.assenze, "stato_dati", "ok") === "errore";
     if (!items.length)
-      return `<div class="vuoto">Nessuna assenza, ritardo o uscita per questo anno scolastico.</div>`;
+      return errore
+        ? `<div class="vuoto">Assenze non disponibili.</div>`
+        : `<div class="vuoto">Nessuna assenza, ritardo o uscita per questo anno scolastico.</div>`;
     const tipi = { assenza: "Assenza", ritardo: "Ritardo", uscita: "Uscita" };
-    return items
+    const avviso = errore
+      ? `<div class="avviso">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
+      : "";
+    return avviso + items
       .map((a, i) => {
         const d = new Date((a.data || "") + "T00:00:00");
         const giorno = isNaN(d)
