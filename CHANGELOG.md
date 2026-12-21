@@ -15,6 +15,7 @@ Each section has the version number and the date of the release.
 
 - Two entries of the same student and school year share one first-read tracker. A grade keeps its first-read date.
 - Report downloads use safe content types, response headers, and file names.
+- A duplicate booked talk row can add a missing message or meeting link to the first row.
 - The newest school year is the greatest valid year of the portfolio, in any order.
 - A portfolio year outside 2000 to 2099 is ignored.
 - An empty or failed portfolio answer clears the year and the historical server together.

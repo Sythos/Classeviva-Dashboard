@@ -407,16 +407,42 @@ def prenotati(corpo, corpo_slot=None) -> list[dict]:
     """
     materie = _materie_per_docente(corpo_slot)
     righe = []
-    viste = set()
+    viste = {}
     for voce in _elenco(corpo, _LISTE_PRENOTATI):
         riga = _prenotato(voce, materie)
         chiave = _chiave_prenotato(riga, voce)
         if chiave is not None:
             if chiave in viste:
+                _completa(viste[chiave], riga)
                 continue
-            viste.add(chiave)
+            viste[chiave] = riga
         righe.append(riga)
     return righe
+
+
+_CAMPI_UNIONE = (
+    "frame_id", "docente_id", "data", "ora_inizio", "ora_fine",
+    "docente", "materia", "modalita", "aula", "link", "messaggi",
+)
+
+
+def _completa(base: dict, altra: dict) -> None:
+    """Riempie i campi vuoti di `base` con quelli di `altra`, stessa prenotazione.
+
+    Se un campo ha valori diversi in tutte e due le righe, non si unisce nulla:
+    `base` resta com'e'. `ha_link`, `ha_messaggi` e `dati` si ricalcolano.
+    """
+    for campo in _CAMPI_UNIONE:
+        a, b = base.get(campo), altra.get(campo)
+        if a and b and a != b:
+            return
+    for campo in _CAMPI_UNIONE:
+        if not base.get(campo) and altra.get(campo):
+            base[campo] = altra[campo]
+    base["ha_link"] = bool(base["link"])
+    base["ha_messaggi"] = bool(base["messaggi"])
+    if base["data"] and base["ora_inizio"] and base["docente"]:
+        base["dati"] = ""
 
 
 def _chiave_prenotato(riga: dict, voce) -> tuple | None:
