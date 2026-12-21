@@ -143,6 +143,31 @@ class FirstReadTest(unittest.TestCase):
                 self.assertEqual(_esegui(prima, _voti("1", "2"), "2026-12-28"), [None, None])
                 self.assertEqual(_esegui(prima, _voti("1", "2", "3"), "2026-12-29"), [None, None, "2026-12-29"])
 
+    def test_concurrent_updates_keep_the_first_date(self):
+        prima = self._prima()
+        _esegui(prima, _voti("1"), "2026-12-20")
+
+        async def due():
+            a, b = _voti("1", "2"), _voti("1", "2")
+            await asyncio.gather(
+                prima.async_aggiorna(a, "2026-12-28"),
+                prima.async_aggiorna(b, "2026-12-29"),
+            )
+            return a, b
+
+        a, b = asyncio.run(due())
+        self.assertEqual([v["ricevuto_il"] for v in a], [None, "2026-12-28"])
+        self.assertEqual([v["ricevuto_il"] for v in b], [None, "2026-12-28"])
+        self.assertEqual(self.store.content["visti"][first_read.chiave_voto(self.scope, "2")], "2026-12-28")
+
+    def test_shared_tracker_keeps_the_date_of_the_first_reader(self):
+        prima = self._prima()
+        _esegui(prima, _voti("1"), "2026-12-20")
+        _esegui(prima, _voti("1", "2"), "2026-12-28")
+        self.assertEqual(_esegui(prima, _voti("1", "2"), "2026-12-29"), [None, "2026-12-28"])
+        # a restart loads the saved dates
+        self.assertEqual(_esegui(self._prima(), _voti("1", "2"), "2027-01-05"), [None, "2026-12-28"])
+
     def test_scope_changes_the_key(self):
         a = first_read.chiave_voto(first_read.chiave_ambito("1", 2026), "7")
         b = first_read.chiave_voto(first_read.chiave_ambito("1", 2025), "7")

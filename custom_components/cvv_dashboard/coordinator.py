@@ -70,7 +70,6 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         )
         self.anno = anno
         self._condiviso = condiviso
-        self._prima_lettura: dict[str, PrimaLettura] = {}
         if condiviso is not None:
             server = condiviso.api.server
         self.api = CvvDashboardApi(
@@ -226,6 +225,9 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 continue
             if not data.get(chiave) and vecchi.get(chiave):
                 data[chiave] = vecchi[chiave]
+                if chiave == "assenze":
+                    # l'anno dell'elenco tenuto resta quello della lettura buona
+                    data["assenze_anno"] = vecchi.get("assenze_anno")
                 _LOGGER.debug("Sezione '%s' non aggiornata: tengo il dato precedente", chiave)
 
     async def _aggiungi_note_web(self, data: dict) -> None:
@@ -432,10 +434,15 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         if anno is None or not studente:
             return
         ambito = chiave_ambito(str(studente), anno)
-        prima = self._prima_lettura.get(ambito)
+        # One tracker for each scope in hass.data: every coordinator of the
+        # scope shares it, so no coordinator keeps a stale copy of the store.
+        registro: dict[str, PrimaLettura] = self.hass.data.setdefault(
+            f"{DOMAIN}_prima_lettura", {}
+        )
+        prima = registro.get(ambito)
         if prima is None:
             archivio = Store(self.hass, STORE_VERSION, f"{DOMAIN}.first_read_{ambito}")
-            prima = self._prima_lettura[ambito] = PrimaLettura(archivio, ambito)
+            prima = registro[ambito] = PrimaLettura(archivio, ambito)
         await prima.async_aggiorna(data["voti"], dt_util.now().date().isoformat())
 
     async def _aggiungi_agenda_web(self, data: dict) -> None:
