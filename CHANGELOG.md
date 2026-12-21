@@ -5,6 +5,12 @@ Each section has the version number and the date of the release.
 
 ## Unreleased
 
+### Changed
+
+- An absence answer that is text or has an unsupported shape is an error. It is not an empty list.
+- After a failed read, the card keeps the last good absence list of the same school year and shows a warning.
+- The absence sensor shows the data status and the year of the absence list.
+
 ### Fixed
 
 - Two entries of the same student and school year share one first-read tracker. A grade keeps its first-read date.

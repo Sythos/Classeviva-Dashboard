@@ -54,6 +54,12 @@ class NormalizeTests(unittest.TestCase):
     def test_compact_date(self):
         self.assertEqual(absences.normalizza([_evento("ABA0", "20261001")])[0]["data"], "2026-10-01")
 
+    def test_valid_shapes(self):
+        for body in ([], {"events": []}, {"absences": []}, {"events": [{}]}, [_evento("ABA0", "2026-10-01")]):
+            self.assertTrue(absences.valido(body), body)
+        for body in (None, "x", {}, {"events": "x"}, {"other": []}, 5):
+            self.assertFalse(absences.valido(body), body)
+
     def test_empty_list(self):
         self.assertEqual(absences.normalizza({"events": []}), [])
 

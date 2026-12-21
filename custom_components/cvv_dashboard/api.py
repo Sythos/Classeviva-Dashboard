@@ -55,6 +55,7 @@ import aiohttp
 
 from .const import ANNO_ULTIMO, API_KEY, USER_AGENT, BASE_HOST
 from .absences import normalizza as normalizza_assenze
+from .absences import valido as assenze_valide
 from .lessons import normalizza as normalizza_lezioni
 from .talks import RispostaNonRiconosciuta, descrivi, formato_richiesta, unisci
 
@@ -423,10 +424,12 @@ class CvvDashboardApi:
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Assenze non disponibili: %s", err)
             abs_body = abs_anno = None
-        result["assenze"] = normalizza_assenze(abs_body)
-        result["assenze_anno"] = abs_anno
-        # elenco vuoto ma valido (ok) o richiesta fallita (errore): vedi il coordinatore
-        result["assenze_stato"] = "ok" if abs_body is not None else "errore"
+        # elenco vuoto ma valido (ok) o risposta fallita o non valida (errore):
+        # vedi il coordinatore
+        valide = assenze_valide(abs_body)
+        result["assenze"] = normalizza_assenze(abs_body) if valide else []
+        result["assenze_anno"] = abs_anno if valide else None
+        result["assenze_stato"] = "ok" if valide else "errore"
 
         # --- Bacheca (globale: sta sempre sul server corrente) -------------
         nb_status, nb_body = await self._get(
