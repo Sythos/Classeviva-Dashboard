@@ -5,11 +5,14 @@ Each section has the version number and the date of the release.
 
 ## Unreleased
 
+### Changed
+
+- The card requests the configured school year from the server at startup when no local sensor has that year.
+- This also works when `selettore_anno` is `false`. The server still validates the year.
+
 ### Fixed
 
 - Report downloads use safe content types, response headers, and file names.
-- The card requests the configured school year from the server at startup when no local sensor has that year.
-- This also works when `selettore_anno` is `false`. The server still validates the year.
 
 ## 0.4.21 - 2026-12-18
 
