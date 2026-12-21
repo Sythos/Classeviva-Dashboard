@@ -428,6 +428,63 @@ test("a saved choice wins over the fixed year", () => {
   assert.equal(annoDelMenu(card).valore, "2026");
 });
 
+function cardAvvio(config, salvato, callWS) {
+  const { contesto, definiti } = nuovoContesto();
+  contesto.localStorage.getItem = () => salvato;
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const hass = hassCon(callWS);
+  card.setConfig(config);
+  return { card, hass };
+}
+
+test("a configured year with a local sensor loads from that sensor", () => {
+  const { card, hass } = cardAvvio({ anno_scolastico: "26/27" }, null, () => Promise.resolve(RISPOSTA));
+  card._hass = hass;
+  const scelto = card._selezionaAnno();
+  assert.equal(scelto.anno, 2026);
+  assert.equal(scelto.remoto, false);
+  assert.ok(!scelto.nonDisponibile);
+});
+
+for (const selettore of [true, false]) {
+  test(`a configured year without a sensor is requested at cold start (selector ${selettore})`, () => {
+    const chiamate = [];
+    const { card, hass } = cardAvvio({ anno_scolastico: "25/26", selettore_anno: selettore }, null, (msg) => {
+      chiamate.push(msg);
+      return Promise.resolve({ ...RISPOSTA, anno: 2025, anni: [2026, 2025] });
+    });
+    assert.equal(card._anniServer.length, 0);
+    card.hass = hass;
+    assert.equal(chiamate.length, 1);
+    assert.equal(chiamate[0].type, "cvv_dashboard/card_data");
+    assert.equal(chiamate[0].anno, 2025);
+    assert.equal(chiamate[0].entity_id, "sensor.cvv_dashboard_mario_voti");
+  });
+}
+
+test("a saved choice wins over the configured year at cold start", () => {
+  const chiamate = [];
+  const { card, hass } = cardAvvio({ anno_scolastico: "24/25" }, "2025", (msg) => {
+    chiamate.push(msg);
+    return Promise.resolve(RISPOSTA);
+  });
+  card.hass = hass;
+  assert.equal(chiamate.length, 1);
+  assert.equal(chiamate[0].anno, 2025);
+});
+
+test("the card shows the server message when the configured year is rejected", async () => {
+  const errore = Object.assign(new Error("Anno 2025 non disponibile per questo account."), {
+    code: "anno_non_disponibile",
+  });
+  const { card, hass } = cardAvvio({ anno_scolastico: "25/26", selettore_anno: false }, null,
+    () => Promise.reject(errore));
+  card.hass = hass;
+  await new Promise((risolvi) => setTimeout(risolvi, 0));
+  assert.match(card.shadowRoot.innerHTML, /Anno 2025 non disponibile per questo account\./);
+});
+
 test("the Agenda view shows a clear error when the portal data failed", () => {
   const { contesto, definiti } = nuovoContesto();
   carica(contesto);

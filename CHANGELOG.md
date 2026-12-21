@@ -7,6 +7,8 @@ Each section has the version number and the date of the release.
 
 ### Changed
 
+- The card requests the configured school year from the server at startup when no local sensor has that year.
+- This also works when `selettore_anno` is `false`. The server still validates the year.
 - An absence answer that is text or has an unsupported shape is an error. It is not an empty list.
 - After a failed read, the card keeps the last good absence list of the same school year and shows a warning.
 - The absence sensor shows the data status and the year of the absence list.

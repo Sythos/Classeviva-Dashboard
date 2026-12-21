@@ -315,6 +315,81 @@ class ReadNoteCommandTests(unittest.TestCase):
         self.assertEqual(self._chiama("admin", "sensor.altro"), "entity_not_found")
 
 
+class _RegistroCard(_Registro):
+    """Entity registry with every sensor that the card data command checks."""
+
+    def __init__(self):
+        super().__init__()
+        for lettera, student_id in (("a", "1"), ("b", "2")):
+            for chiave in _MODULI["__init__"].CARD_SENSOR_KEYS:
+                if chiave in ("grades", "notes"):
+                    continue
+                entity_id = f"sensor.{lettera}_{chiave}"
+                self.voci[entity_id] = types.SimpleNamespace(
+                    entity_id=entity_id, platform=_DOMINIO,
+                    unique_id=f"cvv_{chiave}_{student_id}",
+                    config_entry_id=f"entry_{lettera}",
+                )
+
+
+class CardDataYearTests(unittest.TestCase):
+    """The card can ask for a year without a local sensor. The server decides."""
+
+    def setUp(self):
+        self.hass, self.utenti = _prepara()
+        self.modulo = _MODULI["__init__"]
+        self.registro = _RegistroCard()
+        for lettera in ("a", "b"):
+            self.utenti[f"lettore_{lettera}"] = _Utente(
+                {k for k in self.registro.voci if k.startswith(f"sensor.{lettera}_")}
+            )
+        self.hass.coord_a.api.anni_disponibili = mock.Mock(return_value=[2026])
+        self.hass.coord_b.api.anni_disponibili = mock.Mock(return_value=[2026, 2025])
+        self.hass.coord_b_anno.async_refresh = mock.AsyncMock()
+        self.hass.coord_b_anno.last_update_success = True
+        self.hass.data[_DOMINIO]["_anni"]["entry_b:2025"].update(
+            ts=None, errore=None, lock=asyncio.Lock()
+        )
+
+    def _chiama(self, utente, entity_id, anno):
+        connessione = mock.Mock()
+        connessione.user = self.utenti[utente]
+        connessione.user.id = utente
+        messaggio = {"id": 1, "entity_id": entity_id, "anno": anno}
+        errore = type("U", (Exception,), {"__init__": lambda self, **kw: None})
+        with mock.patch.object(self.modulo.er, "async_get", lambda hass: self.registro), \
+             mock.patch.object(self.modulo, "anno_effettivo", lambda c: 2026), \
+             mock.patch.object(self.modulo, "card_data", lambda c, chiave: (c.nome, chiave)), \
+             mock.patch.object(self.modulo, "Unauthorized", errore):
+            try:
+                _run(self.modulo._ws_dati_card(self.hass, connessione, messaggio))
+            except errore:
+                connessione.send_result.assert_not_called()
+                return "negato"
+        if connessione.send_error.called:
+            connessione.send_result.assert_not_called()
+            return connessione.send_error.call_args.args[1]
+        return connessione.send_result.call_args.args[1]
+
+    def test_reader_gets_a_listed_year_of_the_own_student(self):
+        self.assertEqual(
+            self._chiama("lettore_b", "sensor.b_voti", 2025), ("B2025", "entry_b:2025")
+        )
+
+    def test_reader_of_another_account_gets_no_data(self):
+        for anno in (2026, 2025):
+            with self.subTest(anno=anno):
+                self.assertEqual(self._chiama("lettore_a", "sensor.b_voti", anno), "negato")
+        self.hass.coord_b_anno.async_refresh.assert_not_called()
+
+    def test_year_of_another_account_is_not_available(self):
+        self.assertEqual(
+            self._chiama("lettore_a", "sensor.a_voti", 2025), "anno_non_disponibile"
+        )
+        self.assertNotIn("entry_a:2025", self.hass.data[_DOMINIO]["_anni"])
+        self.hass.coord_b_anno.async_refresh.assert_not_called()
+
+
 class ServiceTests(unittest.TestCase):
     def setUp(self):
         self.hass, _ = _prepara()
