@@ -5,10 +5,22 @@ Each section has the version number and the date of the release.
 
 ## Unreleased
 
+### Changed
+
+- An absence answer that is text or has an unsupported shape is an error. It is not an empty list.
+- After a failed read, the card keeps the last good absence list of the same school year and shows a warning.
+- The absence sensor shows the data status and the year of the absence list.
+
 ### Fixed
 
+- Two entries of the same student and school year share one first-read tracker. A grade keeps its first-read date.
 - Report downloads use safe content types, response headers, and file names.
 - Report download links use a stable reference of the report. A list change does not select another report.
+- The newest school year is the greatest valid year of the portfolio, in any order.
+- A portfolio year outside 2000 to 2099 is ignored.
+- An empty or failed portfolio answer clears the year and the historical server together.
+- The calendar excludes events that only touch the start or the end of the requested range.
+- The calendar returns events in order of start time.
 
 ## 0.4.21 - 2026-12-18
 

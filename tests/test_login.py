@@ -96,6 +96,66 @@ class LoginTests(unittest.TestCase):
                     self._errore(status, testo, classe)
 
 
+def _portfolio(*anni):
+    return {"portfolio": {"items": [{"personalInfo": {"schoolYY": a}} for a in anni]}}
+
+
+class PortfolioYearTests(unittest.TestCase):
+    def _risolvi(self, risposta, client=None):
+        client = client or api.CvvDashboardApi(None, "u", "p")
+        with mock.patch.object(client, "_get", mock.AsyncMock(return_value=risposta)):
+            asyncio.run(client._resolve_years())
+        return client
+
+    def test_order_does_not_change_the_newest_year(self):
+        for anni in ((2024, 2025, 2026), (2026, 2025, 2024), (2025, 2026, 2024)):
+            with self.subTest(anni=anni):
+                client = self._risolvi((200, _portfolio(*anni)))
+                self.assertEqual(client.newest_yy, 2026)
+                self.assertEqual(client.anni_portfolio, [2026, 2025, 2024])
+                self.assertEqual(client.prev_host, api.host_storico(client.server, 2025))
+
+    def test_invalid_years_do_not_set_the_newest_year(self):
+        for valore in (1999, 2100, 99999, "abc", None, 0, "", [], {}, True):
+            with self.subTest(valore=valore):
+                client = self._risolvi((200, _portfolio(valore)))
+                self.assertIsNone(client.newest_yy)
+                self.assertEqual(client.anni_portfolio, [])
+                self.assertIsNone(client.prev_host)
+
+    def test_invalid_rows_are_ignored(self):
+        voci = [None, "x", {}, {"personalInfo": None}, {"personalInfo": {"schoolYY": 2100}}]
+        voci.append({"personalInfo": {"schoolYY": "2025"}})
+        client = self._risolvi((200, {"portfolio": {"items": voci}}))
+        self.assertEqual(client.newest_yy, 2025)
+        self.assertEqual(client.anni_portfolio, [2025])
+        for forma in ({"portfolio": None}, {"portfolio": {"items": None}}, {"portfolio": []}):
+            with self.subTest(forma=forma):
+                self.assertIsNone(self._risolvi((200, forma)).newest_yy)
+
+    def test_out_of_range_year_does_not_hide_a_valid_one(self):
+        client = self._risolvi((200, _portfolio(2150, 2025)))
+        self.assertEqual(client.newest_yy, 2025)
+
+    def test_later_empty_or_failed_answer_clears_the_whole_state(self):
+        for risposta in ((200, _portfolio()), (500, None), (200, []), (200, _portfolio(1999))):
+            with self.subTest(risposta=risposta):
+                client = self._risolvi((200, _portfolio(2025, 2026)))
+                self.assertIsNotNone(client.prev_host)
+                self._risolvi(risposta, client)
+                self.assertIsNone(client.newest_yy)
+                self.assertEqual(client.anni_portfolio, [])
+                self.assertIsNone(client.prev_host)
+
+    def test_plans_use_the_same_validated_year(self):
+        client = self._risolvi((200, _portfolio(2025, 2150, 2026)))
+        piani = client.piani_anno()
+        self.assertEqual(piani[0], (client.server, 2026, False))
+        self.assertEqual(piani[1], (api.host_storico(client.server, 2025), 2025, True))
+        vuoto = self._risolvi((500, None), client)
+        self.assertEqual(vuoto.piani_anno(), [(client.server, None, False)])
+
+
 class FlowTests(unittest.TestCase):
     def test_setup_shows_a_known_error(self):
         for status, testo, errore in (

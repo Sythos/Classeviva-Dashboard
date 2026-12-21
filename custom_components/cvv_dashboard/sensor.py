@@ -728,7 +728,8 @@ class AbsencesSensor(_Base):
     def _attributes(self, limit: int | None = ABSENCES_LIMIT, year_start: int | None = None) -> dict:
         voci = self._voci(year_start)
         return {
-            "anno": self._data.get("grades_year"),
+            "anno": self._data.get("assenze_anno"),
+            "stato_dati": self._data.get("assenze_stato"),
             "totale": len(voci),
             "da_giustificare": sum(1 for v in voci if not v.get("giustificata")),
             "items": voci if limit is None else voci[:limit],
