@@ -72,6 +72,14 @@ Se ometti `anno`, il servizio usa l'anno scolastico della voce configurata. Se o
 
 Un anno diverso da quello della voce deve essere disponibile per quell'account.
 
+Prima di segnare una comunicazione come letta, `leggi_comunicazione` deve trovarne esattamente una con il `pub_id`:
+
+- Con `anno`, usa solo le comunicazioni con data dal 1 settembre di quell'anno al 31 agosto dell'anno dopo.
+- Con `anno`, non usa una comunicazione senza una data di pubblicazione valida.
+- Senza `anno`, non filtra per data.
+
+Se non ne trova esattamente una, non invia nulla a ClasseViva.
+
 ### Errori
 
 | Causa | Risultato |
@@ -81,7 +89,9 @@ Un anno diverso da quello della voce deve essere disponibile per quell'account.
 | Non hai il permesso di leggere la voce | Home Assistant rifiuta l'azione come non autorizzata. |
 | L'anno non è disponibile per l'account | `Anno scolastico non disponibile per questo account.` |
 | `leggi_comunicazione` senza `entry_id`, con più di una voce | `Indica entry_id: ci sono più configurazioni CVV Dashboard.` |
-| La comunicazione non è nella voce e nell'anno selezionati | `Comunicazione <pub_id> non trovata in bacheca.` |
+| Nessuna comunicazione della voce selezionata ha questo `pub_id` | `Comunicazione <pub_id> non trovata in bacheca.` |
+| Con `anno`, la data della comunicazione manca, non è valida o è fuori dall'anno scolastico | `Comunicazione <pub_id>: data assente, non valida o fuori dall'anno scolastico richiesto.` |
+| Più di una comunicazione corrisponde | `Comunicazione <pub_id>: più voci con lo stesso ID in bacheca.` |
 
 Home Assistant rifiuta anche un valore di `anno` che non è un numero intero nell'intervallo permesso.
 
