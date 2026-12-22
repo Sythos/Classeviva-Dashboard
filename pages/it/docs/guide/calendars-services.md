@@ -6,8 +6,8 @@ CVV Dashboard aggiunge sensori e cinque calendari per ogni studente configurato.
 
 | Calendario | Contenuti |
 |---|---|
-| Agenda | Compiti e note, escluse le prenotazioni delle aule. |
-| Compiti | Compiti assegnati. |
+| Agenda | Compiti e note dell'Agenda di ClasseViva, escluse le prenotazioni delle aule. Non aggiunge i compiti presenti solo nel portale famiglia. |
+| Compiti | Compiti del portale famiglia e dell'Agenda di ClasseViva, con data di oggi o successiva. |
 | Note dei docenti | Note dei docenti, comunicazioni ed eventi delle aule virtuali. |
 | Prenotazioni aula | Prenotazioni delle aule. |
 | Lezioni | Lezioni dell'ultima settimana. Il calendario è in sola lettura. |
@@ -25,7 +25,7 @@ Attiva i calendari in **Calendario** in Home Assistant. Puoi usare i loro ID anc
 |---|---|
 | Media | Media generale, media per materia, media dei periodi e anno. |
 | Voti | Numero di voti, voti e numero di insufficienze. |
-| Agenda | Eventi, compiti e note. |
+| Agenda | Eventi, compiti e note dell'Agenda di ClasseViva. |
 | Bacheca | Comunicazioni non lette, testi, allegati e comunicazioni omesse. |
 | Note | Annotazioni dei docenti e note disciplinari. |
 | Scrutini | Pagelle pubblicate e link di download. |

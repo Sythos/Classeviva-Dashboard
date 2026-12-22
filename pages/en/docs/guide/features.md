@@ -29,7 +29,9 @@ The Agenda dates depend on the school year that the card shows. A school year is
 | Active | Shows the dates from today. It hides earlier dates. |
 | Completed | Shows all available dates of that year, also the dates before today. |
 
-Compiti has a separate rule. For each school year, it shows only the homework dated today or later. For a completed year, Compiti thus shows **Nessun compito con scadenza da oggi in poi.** To see the earlier homework of that year, open Agenda.
+Compiti has a separate rule. For each school year, it shows only the homework dated today or later. For a completed year, Compiti thus shows **Nessun compito con scadenza da oggi in poi.**
+
+Agenda shows only the events from the ClasseViva Agenda. It does not contain every homework item of the family portal. To find an earlier item that is only in the portal, use the ClasseViva family portal. For a completed year, Agenda shows the earlier homework that the ClasseViva Agenda contains.
 
 ## Examples
 

@@ -29,7 +29,9 @@ Le date dell'Agenda dipendono dall'anno scolastico che la card mostra. Un anno s
 | In corso | Mostra le date da oggi in poi. Nasconde le date precedenti. |
 | Concluso | Mostra tutte le date disponibili di quell'anno, anche quelle prima di oggi. |
 
-Compiti ha una regola separata. Per ogni anno scolastico mostra solo i compiti con data di oggi o successiva. Per un anno concluso, Compiti mostra quindi **Nessun compito con scadenza da oggi in poi.** Per vedere i compiti precedenti di quell'anno, apri Agenda.
+Compiti ha una regola separata. Per ogni anno scolastico mostra solo i compiti con data di oggi o successiva. Per un anno concluso, Compiti mostra quindi **Nessun compito con scadenza da oggi in poi.**
+
+Agenda mostra solo gli eventi dell'Agenda di ClasseViva. Non contiene tutti i compiti del portale famiglia. Per trovare un compito precedente presente solo nel portale, usa il portale famiglia di ClasseViva. Per un anno concluso, Agenda mostra i compiti precedenti che l'Agenda di ClasseViva contiene.
 
 ## Esempi
 
