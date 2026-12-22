@@ -31,7 +31,7 @@ Attiva i calendari in **Calendario** in Home Assistant. Puoi usare i loro ID anc
 | Scrutini | Pagelle pubblicate e link di download. |
 | File Docenti | File condivisi dai docenti. |
 | Colloqui | Slot di ricevimento dei docenti e colloqui prenotati. Lo stato è il numero di colloqui prenotati. |
-| Assenze e ritardi | Assenze, ritardi e uscite. Lo stato è il numero di quelle da giustificare. |
+| Assenze e ritardi | Assenze, ritardi e uscite. Lo stato è il numero di quelle da giustificare. L'attributo `non_confermate` conta le voci senza uno stato chiaro. |
 | Lezioni | Lezioni dell'ultima settimana. Lo stato è il numero di lezioni di oggi. |
 
 Gli attributi possono contenere dati scolastici personali. Non pubblicarli in una issue.

@@ -17,7 +17,7 @@ CVV Dashboard uses Italian labels because these are the labels in the card. The 
 | ✎ | Annotazioni | Teacher comments and disciplinary notes. |
 | ★ | Scrutini | Published report cards. Download a report card from the card. |
 | 📝 | Compiti | Homework by date, [from today](#agenda-and-compiti-dates). |
-| ⏱ | Assenze e Ritardi | Absences, late arrivals, and early exits of the school year, newest first. Green means justified. Red means it needs justification. The view is read-only. |
+| ⏱ | Assenze e Ritardi | Absences, late arrivals, and early exits of the school year, newest first. Green means justified. Red means it needs justification. **Stato non confermato** means that the register gives no clear state. The view is read-only. |
 | ☎ | Colloqui | Teacher meeting slots for today and the next 27 days. The view is read-only and is for parent accounts. A booked talk shows the **Prenotato** status. Open the row to see the details that the register returns, such as teacher, subject, date, time, place, and mode. A meeting link and messages appear only when the register returns them. If a read fails, the saved rows stay visible with a warning. The view marks them as not up to date. |
 
 ## Agenda and Compiti dates

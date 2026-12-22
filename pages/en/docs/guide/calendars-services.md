@@ -31,7 +31,7 @@ Enable calendars in **Calendar** in Home Assistant. You can also use their entit
 | Scrutini | Published report cards and download links. |
 | File Docenti | Files that teachers shared. |
 | Colloqui | Teacher meeting slots and booked talks. The state is the number of booked talks. |
-| Assenze e ritardi | Absences, late arrivals, and early exits. The state is the number that need justification. |
+| Assenze e ritardi | Absences, late arrivals, and early exits. The state is the number that need justification. The attribute `non_confermate` counts the records without a clear state. |
 | Lezioni | Lessons of the last week. The state is the number of lessons today. |
 
 Attributes can include personal school data. Do not post them in a public issue.
