@@ -351,7 +351,7 @@ Controlla i nomi esatti delle entità in *Strumenti per sviluppatori → Stati*.
 | Bacheca | comunicazioni non lette | `items` con testo e allegati; `omesse` |
 | Note | note e annotazioni | `items`, `da_leggere` |
 | Scrutini | documenti pubblicati | `items` con `download_url` |
-| File Docenti | file condivisi | `items` per docente |
+| File Docenti | file condivisi | `items` per docente, `stato_dati` |
 | Colloqui | colloqui prenotati | `items`, `dal`, `al`, `stato_dati` |
 | Assenze e ritardi | assenze da giustificare | `items` |
 | Lezioni | lezioni di oggi | `items` |

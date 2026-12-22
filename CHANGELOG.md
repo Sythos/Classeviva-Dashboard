@@ -7,6 +7,11 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The integration now checks each level of the teaching material answer.
+- It skips an invalid teacher, folder, or item and keeps the valid ones.
+- The sensor `File Docenti` has the new attribute `stato_dati`. The value `errore` shows a failed or invalid read.
+- After such a read, the sensor keeps the previous list of the same year.
+- A valid empty answer now removes the old list.
 - A malformed note row in the REST answer no longer stops the notes sensor or the card.
 - The integration skips that row and keeps the valid rows. It writes a warning in the log.
 - A note answer without a usable row shows as a data error, not as an empty list.
