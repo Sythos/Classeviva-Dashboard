@@ -60,6 +60,16 @@ test("the view shows the newest record first with a text status", () => {
   assert.doesNotMatch(html, /<button|<a /);
 });
 
+test("only a boolean gives a confirmed status", () => {
+  for (const giustificata of [null, undefined, "false", "true", 0, 1]) {
+    const { card, ent } = nuovaScheda([{ data: "2026-10-01", tipo: "assenza", giustificata }]);
+    const html = card._vistaAssenze(ent);
+    assert.match(html, /class="assenza non-confermata"/);
+    assert.match(html, /Stato non confermato/);
+    assert.doesNotMatch(html, /Giustificata|Da giustificare/);
+  }
+});
+
 test("the view escapes the reason text", () => {
   const { card, ent } = nuovaScheda([
     { data: "2026-10-01", tipo: "assenza", giustificata: true, motivo: "<img src=x onerror=1>" },

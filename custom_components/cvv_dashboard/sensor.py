@@ -740,7 +740,7 @@ class AbsencesSensor(_Base):
 
     @property
     def native_value(self):
-        return sum(1 for v in self._voci() if not v.get("giustificata"))
+        return sum(1 for v in self._voci() if v.get("giustificata") is False)
 
     @property
     def extra_state_attributes(self):
@@ -752,7 +752,8 @@ class AbsencesSensor(_Base):
             "anno": self._data.get("assenze_anno"),
             "stato_dati": self._data.get("assenze_stato"),
             "totale": len(voci),
-            "da_giustificare": sum(1 for v in voci if not v.get("giustificata")),
+            "da_giustificare": sum(1 for v in voci if v.get("giustificata") is False),
+            "non_confermate": sum(1 for v in voci if v.get("giustificata") is None),
             "items": voci if limit is None else voci[:limit],
         }
 
