@@ -18,6 +18,8 @@ Each section has the version number and the date of the release.
 - A failed refresh of a school year on demand now starts a pause of five minutes, also with saved data.
 - The card keeps the saved data and shows a warning with the time of the last successful refresh.
 - After the pause, the card asks for the data again. A successful refresh removes the warning.
+- The service `aggiorna` now reads a school year on demand only one time for each action.
+- For such a year, the service also obeys the pause of five minutes after a failed refresh.
 - The setup and the options now accept only the school years that the card can request.
 - These years are the portfolio years and the year before the latest one. Existing entries keep their year.
 - A card without an account filter requests a listed year for the account that gave the list.
