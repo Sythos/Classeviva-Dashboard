@@ -177,6 +177,18 @@ test("a booked talk shows its status and, in the details, the safe fields", () =
   assert.match(html, /<div class="dettagli" hidden>/);
 });
 
+test("a partial booked talk with no end time keeps its known fields", () => {
+  const { card, ent } = nuovaScheda([
+    { id: "7", data: giorno(1), ora_inizio: "09:00", ora_fine: "", docente: "Docente Z",
+      stato: "prenotato", aula: "Aula 1", dati: "parziali" },
+  ]);
+  const html = card._vistaColloqui(ent);
+  assert.match(html, /Prenotato \(dati parziali\)/);
+  assert.match(html, /<span class="ora">09:00<\/span>/);
+  assert.match(html, /Docente Z/);
+  assert.match(html, /Aula 1/);
+});
+
 test("the card shows the mode of each booked row and no default for an unknown mode", () => {
   const base = { data: giorno(1), ora_inizio: "09:00", docente: "Docente Z", stato: "prenotato", dati: "" };
   const { card, ent } = nuovaScheda([
