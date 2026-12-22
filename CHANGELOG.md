@@ -12,6 +12,8 @@ Each section has the version number and the date of the release.
 - Only the values `true` and `false` of the register give a confirmed justification state.
 - All other values show as `Stato non confermato`. The text `false` no longer shows as justified.
 - The absence counter does not include these records. The new attribute `non_confermate` counts them.
+- In Automatic mode, the card now selects the year again after it gets the list of years.
+- The card requests a newer year before it shows data. The year menu and the data show the same year.
 - A valid empty notes page or report page now removes the old rows of that school year.
 - A failed request or an unknown page keeps the old rows. The sensors `Note` and `Scrutini` show `stato_dati: errore`.
 - The card shows a warning for such rows. It does not show an empty list after a failed read.
