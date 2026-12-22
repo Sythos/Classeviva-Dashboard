@@ -91,9 +91,28 @@ Opzioni per `vista: medie`:
 | `layout` | `auto`, `verticale`, `orizzontale` | `auto` |
 | `dimensione` | Dimensione del cerchio in pixel | `170` |
 | `periodi` | `true` o `false`; mostra le linee dei periodi | `true` |
-| `massimo` | Voto massimo | `10` |
 
-Esempio:
+Opzioni per `vista: medie` e `vista: voti`, anche in `combo`:
+
+| Opzione | Valori | Predefinito |
+|---|---|---|
+| `massimo` | Massimo della scala grafica del cerchio e delle barre | `10` |
+
+L'opzione `massimo` cambia solo la scala grafica:
+
+- il cerchio della media in Medie e Voti;
+- le linee dei periodi in Medie;
+- le barre delle materie in Voti.
+
+Non cambia i voti, le medie calcolate né le soglie dei colori. Le soglie dei colori restano sulla scala da 0 a 10. Per esempio, con `massimo: 20` una media di 10 riempie il 50% del cerchio.
+
+~~~yaml
+type: custom:cvv-dashboard-card
+vista: voti
+massimo: 20
+~~~
+
+Esempio per `vista: medie`:
 
 ~~~yaml
 type: custom:cvv-dashboard-card
