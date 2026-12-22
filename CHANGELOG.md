@@ -7,6 +7,8 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The Agenda and homework views show a warning when saved rows remain after a failed refresh.
+- A change of only the Agenda status now redraws the card.
 - The grades of the previous school year no longer stay in the data of the current year. Select the previous year to see them.
 - The card sends the selected school year with each data request.
 - The card keeps a separate school year for each student, also in the side menu page.
