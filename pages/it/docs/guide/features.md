@@ -95,7 +95,15 @@ massimo: 10
 
 I voti usano una scala di colore dal rosso al verde. Il testo della Bacheca è formattato per la visualizzazione. I link si aprono in una nuova scheda del browser. Una comunicazione breve mostra subito i link attivi. In una comunicazione lunga, selezionare **Leggi tutto** per usare i link. La card non esegue script contenuti in una comunicazione.
 
-**Leggi tutto** mostra l'anteprima completa e non segna la comunicazione come letta. Una comunicazione non letta ha il pulsante **Segna come letta** o **Apri (la segna come letta)**. Questo pulsante la segna come letta nel registro ClasseViva. Aprire una pagella da questa card non registra la presa visione.
+La vista Bacheca ha tre azioni distinte per il testo delle comunicazioni:
+
+- **Carica testi** carica i testi mancanti. Non segna le comunicazioni come lette.
+- **Leggi tutto** espande un testo lungo nella card. Non cambia lo stato di lettura.
+- **Segna come letta** o **Apri (la segna come letta)** segna la comunicazione come letta nel registro ClasseViva.
+
+Una comunicazione non letta ha uno di questi due pulsanti di lettura. La card mostra **Segna come letta** quando ha il testo. Mostra **Apri (la segna come letta)** quando non ha il testo. Questo pulsante chiede anche il testo a ClasseViva.
+
+Aprire una pagella da questa card non registra la presa visione.
 
 ## Annotazioni da leggere
 
