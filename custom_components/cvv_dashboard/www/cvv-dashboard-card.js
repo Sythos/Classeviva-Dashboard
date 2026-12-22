@@ -371,6 +371,7 @@ const STILE = `
   button.riga-colloquio { cursor: pointer; }  .riga-colloquio .data, .riga-colloquio .ora { font-size: .82rem; font-variant-numeric: tabular-nums; }
   .riga-colloquio .tit { flex: 1; min-width: 120px; }
   .riga-colloquio .stato-colloquio { margin-left: auto; text-align: right; white-space: nowrap; }
+  .avviso-colloqui { color: var(--warning-color, #b26a00); font-weight: 600; padding: 6px 0; }
   .colloquio.prenotato .stato-colloquio { color: var(--success-color, #2e7d32); font-weight: 700; }
   .colloquio .dettagli { font-size: .85rem; margin-top: 6px; padding-left: 8px;
                          color: var(--secondary-text-color); }
@@ -1388,16 +1389,28 @@ class CvvDashboardCard extends HTMLElement {
 
   _vistaBacheca(ent) {
     const items = this._attr(ent.bacheca, "items", []) || [];
-    if (!items.length) return `<div class="vuoto">Nessuna comunicazione.</div>`;
-    const totale = this._attr(ent.bacheca, "totale", items.length);
     // the config entry of the student that owns these notices
     const entryId = this._attr(ent.bacheca, "entry_id", "") || "";
+    const aggiorna = `<button class="chip" data-azione="aggiorna" data-entry="${this._esc(entryId)}" title="Rileggi subito i dati da ClasseViva">↻ Aggiorna</button>`;
+    // a failed read or a missing sensor never counts as a confirmed empty list
+    const errore = this._attr(ent.bacheca, "stato_dati", "ok") === "errore";
+    if (!items.length) {
+      const nonDisponibile = errore || !ent.bacheca || ent.bacheca.state === "unavailable";
+      // without the entry the action would update every account
+      const barraVuota = entryId ? `<div class="barra-azioni">${aggiorna}</div>` : "";
+      const messaggio = nonDisponibile ? "Comunicazioni non disponibili." : "Nessuna comunicazione.";
+      return `${barraVuota}<div class="vuoto">${messaggio}</div>`;
+    }
+    const avviso = errore
+      ? `<div class="avviso">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
+      : "";
+    const totale = this._attr(ent.bacheca, "totale", items.length);
     const daLeggere = items.filter((c) => !c.letto).length;
     // il portale restituisce il testo solo delle comunicazioni ancora in corso:
     // per quelle in archivio l'unica via è "Apri", che le segna come lette
     const senzaTesto = items.filter((c) => !c.testo && c.attiva).length;
 
-    const barra = `<div class="barra-azioni">
+    const barra = `${avviso}<div class="barra-azioni">
       <button class="chip ${this._soloNonLette ? "acceso" : ""}" data-filtro="nonlette">
         Solo da leggere${daLeggere ? ` (${daLeggere})` : ""}
       </button>
@@ -1408,7 +1421,7 @@ class CvvDashboardCard extends HTMLElement {
              </button>`
           : ""
       }
-      <button class="chip" data-azione="aggiorna" data-entry="${this._esc(entryId)}" title="Rileggi subito i dati da ClasseViva">↻ Aggiorna</button>
+      ${aggiorna}
     </div>`;
 
     const riga = (c, i) => {
@@ -1820,6 +1833,8 @@ class CvvDashboardCard extends HTMLElement {
         (a.data ? 0 : 1) - (b.data ? 0 : 1) ||
         `${a.data || ""} ${a.ora_inizio || ""}`.localeCompare(`${b.data || ""} ${b.ora_inizio || ""}`)
       );
+    // saved rows stay visible after a failed read, but they are not current
+    const vecchi = stato === "errore" || stato === "errore_dati";
     if (!items.length) {
       if (!ent.colloqui || stato === "errore")
         return `<div class="vuoto">Colloqui non disponibili.</div>`;
@@ -1846,7 +1861,7 @@ class CvvDashboardCard extends HTMLElement {
           ["Orario", ora], ["Luogo", c.aula], ["Modalità", modo],
         ].filter(([, v]) => v);
         const parziale = c.dati === "parziali";
-        const stato = `<span class="stato-colloquio">Prenotato${parziale ? " (dati parziali)" : ""}</span>`;
+        const stato = `<span class="stato-colloquio">Prenotato${parziale ? " (dati parziali)" : ""}${vecchi ? " (non aggiornato)" : ""}</span>`;
         const stile = `style="--ritardo:${Math.min(i * 0.04, 0.4)}s"`;
         const titolo = [c.docente, c.materia].filter(Boolean).join(" – ");
         const chiave = this._esc(c.id || `n${i}`);
@@ -1864,12 +1879,18 @@ class CvvDashboardCard extends HTMLElement {
       const corpo = `<span class="data">${this._esc(giorno)}</span>
           <span class="ora">${this._esc(ora)}</span>
           <span class="tit">${this._esc([c.docente, c.materia].filter(Boolean).join(" – "))}</span>
-          <span class="stato-colloquio">Disponibile</span>`;
+          <span class="stato-colloquio">${vecchi ? "Non aggiornato" : "Disponibile"}</span>`;
       // sola lettura: il bottone apre la pagina ufficiale nel browser, nessuna scrittura
       return `<div class="colloquio" style="--ritardo:${Math.min(i * 0.04, 0.4)}s">
         <button class="riga-colloquio" data-apri-colloquio="${this._esc(this._linkColloqui(c.link, this._paginaServer(ent.colloqui)))}">${corpo}</button></div>`;
     };
-    return items.map(riga).join("");
+    const causa = stato === "errore_dati"
+      ? "Errore dati: la risposta dei colloqui non è riconosciuta."
+      : "Aggiornamento non riuscito.";
+    const avviso = vecchi
+      ? `<div class="avviso-colloqui" role="status">${causa} Questi dati possono non essere aggiornati.</div>`
+      : "";
+    return avviso + items.map(riga).join("");
   }
 
   // ---------------------------------------------------------------- agenda

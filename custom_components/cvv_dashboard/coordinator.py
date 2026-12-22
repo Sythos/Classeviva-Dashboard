@@ -345,9 +345,11 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
 
             # Manca il testo o la conferma: si controlla con una richiesta passiva.
             nuove = await self._rileggi_note(nota)
-            if stato_nota(self.data["note_web"], nuove, nota) == "letta":
+            stato = stato_nota(self.data["note_web"], nuove, nota)
+            if stato == "letta":
                 return self._pubblica_note(nuove, nota)
-            if esito == "ok":
+            # un elenco che la mostra ancora da leggere smentisce la conferma
+            if esito == "ok" and stato != "non_letta":
                 return self._segna_letta(nota, "")
             return {"esito": "incerta", "testo": ""}
 
