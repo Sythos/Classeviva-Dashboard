@@ -1664,10 +1664,14 @@ class CvvDashboardCard extends HTMLElement {
   _vistaNote(ent) {
     const tutte = this._elencoNote(ent);
     // a failed read never counts as a confirmed empty list
+    const errore = this._attr(ent.note, "stato_dati", "ok") === "errore";
     if (!tutte.length)
-      return this._attr(ent.note, "stato_dati", "ok") === "errore"
+      return errore
         ? `<div class="vuoto">Annotazioni non disponibili.</div>`
         : `<div class="vuoto">Nessuna nota né annotazione.</div>`;
+    const nonAggiornate = errore
+      ? `<div class="avviso">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
+      : "";
 
     if (!this._sottoNota) this._sottoNota = SOTTO_NOTE[0].id;
     const conta = (id) => tutte.filter((n) => n.categoria === id).length;
@@ -1681,7 +1685,7 @@ class CvvDashboardCard extends HTMLElement {
 
     const elenco = tutte.filter((n) => n.categoria === this._sottoNota);
     if (!elenco.length)
-      return `${sotto}<div class="vuoto">Nessuna voce in questa categoria.</div>`;
+      return `${nonAggiornate}${sotto}<div class="vuoto">Nessuna voce in questa categoria.</div>`;
 
     const righe = elenco
       .map(
@@ -1725,17 +1729,24 @@ class CvvDashboardCard extends HTMLElement {
         }
       )
       .join("");
-    return `${sotto}${righe}`;
+    return `${nonAggiornate}${sotto}${righe}`;
   }
 
   // --------------------------------------------------------------- scrutini
 
   _vistaScrutini(ent) {
     const items = this._attr(ent.scrutini, "items", []) || [];
+    // a failed read never counts as a confirmed empty list
+    const errore = this._attr(ent.scrutini, "stato_dati", "ok") === "errore";
     if (!items.length)
-      return `<div class="vuoto">Nessun documento di scrutinio pubblicato.</div>`;
+      return errore
+        ? `<div class="vuoto">Scrutini non disponibili.</div>`
+        : `<div class="vuoto">Nessun documento di scrutinio pubblicato.</div>`;
+    const avviso = errore
+      ? `<div class="avviso">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
+      : "";
 
-    return items
+    return avviso + items
       .map(
         (d, i) => `<div class="com" style="--ritardo:${i * 0.06}s">
           <div class="cap">

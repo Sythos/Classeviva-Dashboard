@@ -519,11 +519,18 @@ class NotesSensor(_Base):
         text_limit: int | None = NOTE_TESTO_MAX,
     ) -> dict:
         note = self._note(limit=limit, text_limit=text_limit)
+        web_stato = self._data.get("note_web_stato")
+        if web_stato in ("errore", "errore_dati"):
+            # "errore": le righe sono l'ultima lettura buona, oppure non ce ne sono
+            stato = "errore"
+        elif web_stato == "vuoto" or self._data.get("note_web"):
+            stato = "ok"
+        else:
+            stato = self._data.get("notes_stato")
         return {
             "anno": self._data.get("note_anno"),
             "fonte": self._data.get("note_fonte"),
-            # lo stato riguarda il REST: conta solo senza le note del portale
-            "stato_dati": "ok" if self._data.get("note_web") else self._data.get("notes_stato"),
+            "stato_dati": stato,
             "disciplinari": sum(1 for n in note if n["categoria"] == CATEGORIA_DISCIPLINARE),
             "annotazioni": sum(1 for n in note if n["categoria"] == CATEGORIA_ANNOTAZIONE),
             "richiami": sum(1 for n in note if n.get("richiamo")),
@@ -573,6 +580,10 @@ class ScrutiniSensor(_Base):
             )
         return {
             "anno": self._data.get("scrutini_anno"),
+            "stato_dati": (
+                "errore"
+                if self._data.get("scrutini_stato") in ("errore", "errore_dati") else "ok"
+            ),
             "ultimo": items[0]["descrizione"] if items else None,
             "items": items,
         }
@@ -871,6 +882,8 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
     aggiornato = coordinator.last_update_success
     agenda_stato = data.get("agenda_stato") if aggiornato else "errore"
     agenda_attributes["stato_dati"] = agenda_stato
+    if not aggiornato:
+        note_attributes["stato_dati"] = "errore"
 
     compiti = normalizza_compiti(data.get("compiti"), data.get("agenda"))
     compiti_stato = data.get("compiti_stato") if aggiornato else "errore"
@@ -892,6 +905,8 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
     }
 
     scrutini_attributes = scrutini_sensor._attributes(limit=None)
+    if not aggiornato:
+        scrutini_attributes["stato_dati"] = "errore"
     if year_start is not None:
         items = []
         for item in scrutini_attributes["items"]:
