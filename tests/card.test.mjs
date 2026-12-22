@@ -518,10 +518,12 @@ async function clicBacheca({ anno, azione = "aggiorna", servizio = () => Promise
   card.setConfig({ vista: "bacheca" });
   card.hass = hass;
   await new Promise((r) => setImmediate(r));
-  assert.equal(richieste.length, 1);
+  // a saved year without a sensor first reads the list of years
+  const prima = richieste.length;
+  assert.equal(prima, anno === 2026 ? 1 : 2);
   await pulsante.clic();
   await new Promise((r) => setImmediate(r));
-  return { servizi, richieste: richieste.slice(1), pulsante };
+  return { servizi, richieste: richieste.slice(prima), pulsante };
 }
 
 test("a noticeboard action on an on-demand year loads the data of that year again", async () => {
@@ -587,9 +589,10 @@ async function clicApri({ anno, servizio, box = null }) {
   card.setConfig({ vista: "bacheca" });
   card.hass = hass;
   await new Promise((r) => setImmediate(r));
+  const prima = richieste.length;
   await pulsante.clic();
   await new Promise((r) => setImmediate(r));
-  return { servizi, richieste: richieste.slice(1), pulsante };
+  return { servizi, richieste: richieste.slice(prima), pulsante };
 }
 
 test("opening a notice of a configured year sends only the entry", async () => {
@@ -722,15 +725,87 @@ for (const selettore of [true, false]) {
   });
 }
 
-test("a saved choice wins over the configured year at cold start", () => {
+test("a saved choice wins over the configured year at cold start", async () => {
   const chiamate = [];
   const { card, hass } = cardAvvio({ anno_scolastico: "24/25" }, "2025", (msg) => {
     chiamate.push(msg);
-    return Promise.resolve(RISPOSTA);
+    return Promise.resolve({ ...RISPOSTA, anno: msg.anno || 2026, anni: [2026, 2025] });
   });
   card.hass = hass;
-  assert.equal(chiamate.length, 1);
-  assert.equal(chiamate[0].anno, 2025);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(chiamate.map((m) => m.anno), [undefined, 2025]);
+});
+
+/** Panel with a browser storage. Anna has three years on the register, Giovanna has one. */
+function pannelloConAnni(salvati) {
+  const { contesto, definiti } = nuovoContesto();
+  const memoria = new Map(Object.entries(salvati));
+  contesto.localStorage = {
+    getItem: (k) => (memoria.has(k) ? memoria.get(k) : null),
+    setItem: (k, v) => memoria.set(k, String(v)),
+    removeItem: (k) => memoria.delete(k),
+  };
+  carica(contesto);
+  const anni = { anna: [2026, 2025, 2024], giovanna: [2026] };
+  const richieste = [];
+  const pannello = nuovoPannello(definiti, ["anna", "giovanna"]);
+  pannello._hass.callWS = (msg) => {
+    const studente = msg.entity_id.includes("giovanna") ? "giovanna" : "anna";
+    richieste.push({ studente, anno: msg.anno });
+    if (msg.anno !== undefined && !anni[studente].includes(msg.anno)) {
+      return Promise.reject(Object.assign(new Error("no year"), { code: "anno_non_disponibile" }));
+    }
+    return Promise.resolve({ nome: studente, anno: msg.anno || 2026, anni: anni[studente], entita: {} });
+  };
+  const apri = async (studente) => {
+    richieste.length = 0;
+    pannello._scegli(studente);
+    await new Promise((r) => setImmediate(r));
+    return richieste.map((r) => `${r.studente}:${r.anno}`);
+  };
+  return { pannello, memoria, apri };
+}
+
+const CHIAVE_ANNO_PANNELLO = "cvv-dashboard-card:anno:pannello:";
+
+test("the panel keeps a separate year for each student", async () => {
+  const { pannello, memoria, apri } = pannelloConAnni({ [`${CHIAVE_ANNO_PANNELLO}anna`]: "2024" });
+  assert.deepEqual(await apri("anna"), ["anna:undefined", "anna:2024"]);
+  assert.deepEqual(await apri("giovanna"), ["giovanna:2026"]);
+  assert.equal(pannello._card._annoUtente, null);
+  assert.deepEqual(await apri("anna"), ["anna:undefined", "anna:2024"]);
+  assert.equal(memoria.has(`${CHIAVE_ANNO_PANNELLO}giovanna`), false);
+});
+
+test("an unavailable saved year of a student with one year falls back to Automatic", async () => {
+  const { pannello, apri } = pannelloConAnni({ [`${CHIAVE_ANNO_PANNELLO}giovanna`]: "2024" });
+  assert.deepEqual(await apri("giovanna"), ["giovanna:undefined", "giovanna:2026"]);
+  assert.equal(pannello._card._annoUtente, "auto");
+  assert.doesNotMatch(pannello._card.shadowRoot.innerHTML, /no year/);
+});
+
+test("the old year of the whole panel applies to no student", async () => {
+  const { apri } = pannelloConAnni({ "cvv-dashboard-card:anno:pannello": "2024" });
+  assert.deepEqual(await apri("giovanna"), ["giovanna:2026"]);
+});
+
+test("cards with different grades sensors do not share the saved year", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({ voti: "sensor.cvv_dashboard_anna_voti" });
+  const prima = card._chiaveAnno();
+  card.setConfig({ voti: "sensor.cvv_dashboard_giovanna_voti" });
+  assert.notEqual(card._chiaveAnno(), prima);
+});
+
+test("a rejected configured year keeps the menu with Automatic when there is one local year", async () => {
+  const errore = Object.assign(new Error("no year"), { code: "anno_non_disponibile" });
+  const { card, hass } = cardAvvio({ anno_scolastico: "25/26" }, null, () => Promise.reject(errore));
+  card.hass = hass;
+  await new Promise((r) => setImmediate(r));
+  assert.match(card.shadowRoot.innerHTML, /<option value="auto" >Automatico/);
+  assert.match(card.shadowRoot.innerHTML, /<option value="2026" >/);
 });
 
 for (const [titolo, attributo, anno] of [
