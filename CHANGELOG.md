@@ -7,6 +7,9 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- A failed refresh of a school year on demand now starts a pause of five minutes, also with saved data.
+- The card keeps the saved data and shows a warning with the time of the last successful refresh.
+- After the pause, the card asks for the data again. A successful refresh removes the warning.
 - The grade rows and all average values now come from the same read.
 - A new grade list without a grade for the average no longer shows an old average.
 - After a failed grade read, the integration keeps the full previous grade data.
