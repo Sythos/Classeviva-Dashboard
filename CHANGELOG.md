@@ -9,6 +9,8 @@ Each section has the version number and the date of the release.
 
 - The card opens a notice of a school year that is loaded on demand. It sends the entry and the year separately.
 - The service `leggi_comunicazione` accepts the optional field `anno`. It needs `entry_id`.
+- A school year that you open in the card can now start the password request after three hours of 422 answers.
+- A failed request for that year does not restart the three-hour wait.
 
 ## 0.4.22 - 2026-12-21
 
