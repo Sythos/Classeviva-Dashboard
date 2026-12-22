@@ -54,6 +54,7 @@ Each section has the version number and the date of the release.
 - The Agenda does not accept an event with a date that is impossible or has a wrong format.
 - The Agenda keeps the valid events when other events in the same answer have an invalid date.
 - A malformed or slow notice text answer no longer stops the update. The notice stays in the list without its text.
+- The guides now explain the service fields `entry_id` and `anno`. They give an example for each service.
 
 ## 0.4.22 - 2026-12-21
 
