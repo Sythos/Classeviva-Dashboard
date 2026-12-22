@@ -7,6 +7,11 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The unread counter, the notice list, and the automatic text read now use the same read status.
+- The integration reads a notice text automatically only if the notice is certainly read.
+- A notice with an absent or unknown read status does not count as unread. You can still open it.
+- The string value `false` no longer counts as read.
+- A notice text that is not a string makes the noticeboard read invalid. The card still loads.
 - An invalid homework row from the portal no longer hides the valid Agenda copy.
 - A homework row must have a real date and a subject or a text.
 - A homework answer without a usable row shows as a data error. The saved rows stay.
