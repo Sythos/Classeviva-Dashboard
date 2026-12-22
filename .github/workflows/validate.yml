@@ -63,6 +63,23 @@ jobs:
           version=$(python3 -c "import json; print(json.load(open('custom_components/cvv_dashboard/manifest.json'))['version'])")
           bash .github/scripts/release-notes.sh "${version}" > /dev/null
 
+  pages:
+    name: Pages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+      - name: Install the guide tools
+        run: python -m pip install --disable-pip-version-check -r pages/requirements.txt
+      - name: Build the English guide
+        run: python -m mkdocs build --strict --config-file pages/en/mkdocs.yml
+      - name: Build the Italian guide
+        run: python -m mkdocs build --strict --config-file pages/it/mkdocs.yml
+
   syntax:
     name: Syntax
     runs-on: ubuntu-latest
