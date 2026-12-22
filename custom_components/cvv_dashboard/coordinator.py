@@ -274,7 +274,11 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         # i dati di un altro anno scolastico non si portano in quello nuovo
         altro_anno = vecchi.get("anno_dati") not in (None, data.get("anno_dati"))
         for chiave in self._SEZIONI:
-            if altro_anno and chiave not in self._SEZIONI_SENZA_ANNO:
+            if chiave == "lezioni":
+                # le lezioni hanno un anno proprio, che puo' differire da anno_dati
+                if vecchi.get("lezioni_anno") != data.get("lezioni_anno"):
+                    continue
+            elif altro_anno and chiave not in self._SEZIONI_SENZA_ANNO:
                 continue
             # i colloqui si tengono solo dopo una richiesta fallita: un elenco
             # vuoto ma valido significa che non ci sono piu' slot
@@ -419,6 +423,8 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             _LOGGER.warning("Lezioni non disponibili: %s", err)
             esito, voci = "errore", []
         data["lezioni_stato"] = esito
+        # le lezioni sono sempre del primo piano, anche quando anno_dati e' quello concluso
+        data["lezioni_anno"] = self.api.piani_anno()[0][1]
         data["lezioni"] = voci
 
     async def _aggiungi_scrutini_web(self, data: dict) -> None:

@@ -26,13 +26,34 @@ def _testo(valore) -> str:
     return " ".join(str(valore or "").split())
 
 
+def _elenco(body):
+    """L'elenco di lezioni di una risposta, o None se la forma non e' supportata."""
+    lezioni = body.get("lessons") if isinstance(body, dict) else body
+    return lezioni if isinstance(lezioni, list) else None
+
+
+def _riga_valida(voce) -> bool:
+    """True se la riga ha una forma leggibile. I campi assenti o null sono ammessi."""
+    if not isinstance(voce, dict):
+        return False
+    testi = ("evtDate", "subjectDesc", "lessonType", "authorName", "lessonArg")
+    if any(not isinstance(voce.get(k), (str, type(None))) for k in testi):
+        return False
+    return all(
+        isinstance(voce.get(k), (int, str, type(None))) for k in ("evtHPos", "evtDuration")
+    )
+
+
+def valido(body) -> bool:
+    """True solo per una forma supportata: un elenco vuoto ma valido conta."""
+    lezioni = _elenco(body)
+    return lezioni is not None and all(map(_riga_valida, lezioni))
+
+
 def normalizza(body) -> list[dict]:
     """Porta le lezioni a un elenco uniforme, senza fermarsi sui campi mancanti."""
-    if isinstance(body, dict):
-        lezioni = body.get("lessons")
-    else:
-        lezioni = body
-    if not isinstance(lezioni, list):
+    lezioni = _elenco(body)
+    if lezioni is None:
         return []
     out = []
     for e in lezioni:

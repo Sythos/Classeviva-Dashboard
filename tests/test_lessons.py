@@ -41,6 +41,21 @@ class NormalizeTests(unittest.TestCase):
             self.assertEqual(lessons.normalizza(body), [])
 
 
+class ValidationTests(unittest.TestCase):
+    def test_supported_shapes_and_empty_lists_are_valid(self):
+        riga = {"evtDate": "2026-10-30", "evtHPos": 2, "evtDuration": "1", "lessonArg": None}
+        for body in ([], {"lessons": []}, [riga], {"lessons": [riga, {}]}):
+            self.assertTrue(lessons.valido(body), body)
+
+    def test_error_objects_and_wrong_types_are_not_valid(self):
+        for body in (
+            None, "x", 1, {}, {"error": "x"}, {"lessons": None}, {"lessons": "x"},
+            {"lessons": {}}, [1], {"lessons": [{}, "a"]}, [{"evtDate": 20261030}],
+            [{"lessonArg": {}}], [{"evtHPos": []}], [{"evtDuration": {}}],
+        ):
+            self.assertFalse(lessons.valido(body), body)
+
+
 class OrderTests(unittest.TestCase):
     def test_newest_first(self):
         voci = [

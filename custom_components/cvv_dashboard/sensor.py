@@ -760,6 +760,7 @@ class LessonsSensor(_Base):
         voci = self._voci()
         return {
             "totale": len(voci),
+            "anno": self._data.get("lezioni_anno"),
             "stato": self._data.get("lezioni_stato"),
             "items": voci[:LESSONS_LIMIT],
         }
