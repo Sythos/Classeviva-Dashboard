@@ -10,6 +10,7 @@ import pathlib
 import sys
 import types
 import unittest
+from unittest import mock
 
 _DIR = (
     pathlib.Path(__file__).resolve().parent.parent
@@ -124,6 +125,67 @@ class NoticeboardReadTests(unittest.TestCase):
         self.assertEqual(
             [h for h, _a, _s in c.piani_anno()], ["web25.spaggiari.eu"]
         )
+
+class NoticeDetailShapeTests(unittest.TestCase):
+    """HTTP 200 does not prove that the detail has the expected shape."""
+
+    def _leggi(self, corpo):
+        c = _client(_Sessione({BASE_HOST: _Risposta(200, corpo)}), None)
+        return c, _esegui(c.leggi_comunicazione("CF", 7))
+
+    def test_valid_text_is_returned_and_cached(self):
+        for testo in ("testo", ""):
+            c, letto = self._leggi({"item": {"text": testo}})
+            self.assertEqual(letto, testo)
+            self.assertEqual(c._testi, {"7": testo})
+
+    def test_malformed_detail_gives_none_and_no_cache(self):
+        corpi = (
+            None, [], ["private"], "private", 5,
+            {}, {"item": None}, {"item": "private"}, {"item": ["private"]},
+            {"item": {}}, {"item": {"text": None}}, {"item": {"text": 5}},
+            {"item": {"text": {"a": "private"}}}, {"item": {"text": ["private"]}},
+        )
+        for corpo in corpi:
+            with self.subTest(corpo=corpo), self.assertLogs(api._LOGGER, "WARNING") as log:
+                c, letto = self._leggi(corpo)
+                self.assertIsNone(letto)
+                self.assertEqual(c._testi, {})
+                self.assertNotIn("private", "\n".join(log.output))
+
+    def test_one_failed_detail_does_not_stop_the_next_one(self):
+        c = _client(_Sessione({}), None)
+        comunicazioni = [
+            {"pubId": 1, "cntTitle": "Uno", "readStatus": True},
+            {"pubId": 2, "cntTitle": "Due", "readStatus": True},
+        ]
+
+        async def leggi(evt, pub):
+            if pub == 1:
+                raise RuntimeError("private")
+            return "testo"
+
+        c.leggi_comunicazione = leggi
+        with self.assertLogs(api._LOGGER, "WARNING") as log:
+            _esegui(c._aggiungi_testi(comunicazioni))
+        self.assertNotIn("text", comunicazioni[0])
+        self.assertEqual(comunicazioni[0]["cntTitle"], "Uno")
+        self.assertEqual(comunicazioni[1]["text"], "testo")
+        self.assertNotIn("private", "\n".join(log.output))
+
+    def test_slow_detail_stops_at_its_time_limit(self):
+        c = _client(_Sessione({}), None)
+        comunicazioni = [{"pubId": 1, "readStatus": True}, {"pubId": 2, "readStatus": True}]
+
+        async def leggi(evt, pub):
+            if pub == 1:
+                await asyncio.sleep(60)
+            return "testo"
+
+        c.leggi_comunicazione = leggi
+        with mock.patch.object(api, "TIMEOUT_TESTO", 0.01), self.assertLogs(api._LOGGER, "WARNING"):
+            _esegui(c._aggiungi_testi(comunicazioni))
+        self.assertEqual([x.get("text") for x in comunicazioni], [None, "testo"])
 
 
 if __name__ == "__main__":
