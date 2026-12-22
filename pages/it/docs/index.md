@@ -7,7 +7,7 @@ L'integrazione legge i dati dell'account che configuri. Home Assistant salva nom
 ## Da dove iniziare
 
 1. [Installa Home Assistant](install/home-assistant.md).
-2. [Installa HACS](install/hacs.md).
+2. [Apri il Marketplace](install/hacs.md).
 3. [Installa e configura CVV Dashboard](install/cvv-dashboard.md).
 4. [Aggiungi la card a una dashboard Lovelace](install/lovelace.md).
 5. Leggi la guida per [un solo studente](guide/single-student.md) o per [due o più studenti](guide/multiple-students.md).
@@ -25,8 +25,7 @@ La pagina [Viste e simboli](guide/features.md) elenca ogni vista, simbolo e coma
 
 ## Requisiti
 
-- Home Assistant 2024.7.0 o versione successiva.
-- HACS installato in Home Assistant.
+- Home Assistant 2026.11.0 o versione successiva, con il Marketplace integrato.
 - Un account ClasseViva valido, genitore o studente.
 
 CVV Dashboard è un progetto indipendente. Non è affiliato né supportato da Gruppo Spaggiari.

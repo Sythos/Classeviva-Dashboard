@@ -1,15 +1,15 @@
 # Installa CVV Dashboard
 
-Usa HACS per installare CVV Dashboard. L'integrazione installa anche la card Lovelace. Non devi aggiungere una risorsa separata per la card.
+Usa il Marketplace di Home Assistant per installare CVV Dashboard. L'integrazione installa anche la card Lovelace. Non devi aggiungere una risorsa separata per la card.
 
 ## Scarica CVV Dashboard
 
-1. Apri **HACS** in Home Assistant.
+1. Apri **Impostazioni > Marketplace**.
 2. Cerca **CVV Dashboard**.
-3. Apri l'elemento e seleziona **Download**.
+3. Apri l'elemento e seleziona **Installa**.
 4. Riavvia Home Assistant.
 
-Puoi anche usare il [collegamento My Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=Sythos&repository=Classeviva-Dashboard&category=integration) per aprire CVV Dashboard in HACS.
+Puoi anche usare il [collegamento My Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=Sythos&repository=Classeviva-Dashboard&category=integration) per aprire CVV Dashboard nel Marketplace.
 
 !!! warning "Requisito di accesso"
 
@@ -45,6 +45,6 @@ Attiva questa opzione su una sola istanza. Il pannello può mostrare tutti gli s
 
 ## Aggiorna l'integrazione
 
-Apri HACS, seleziona **CVV Dashboard** e installa l'aggiornamento disponibile. Riavvia Home Assistant quando HACS te lo chiede.
+Apri **Impostazioni > Aggiornamenti**, seleziona **CVV Dashboard** e installa l'aggiornamento disponibile. Riavvia Home Assistant quando te lo chiede.
 
-In una versione che supporta questa funzione, un **!** giallo può comparire prima del nome dello studente. Significa che HACS segnala un aggiornamento di CVV Dashboard. Seleziona il simbolo per aprire la pagina Aggiornamenti di Home Assistant in **Impostazioni > Aggiornamenti** (`/config/updates`). Il simbolo non installa l'aggiornamento. Il simbolo compare solo se HACS è installato, se HACS segnala un aggiornamento e se l'utente Home Assistant ha i diritti di amministratore.
+Un **!** giallo può comparire prima del nome dello studente. Significa che il Marketplace segnala un aggiornamento di CVV Dashboard. Seleziona il simbolo per aprire **Impostazioni > Aggiornamenti** (`/config/updates`). Il simbolo non installa l'aggiornamento. Il simbolo compare solo se il Marketplace segnala un aggiornamento e l'utente Home Assistant ha i diritti di amministratore.
