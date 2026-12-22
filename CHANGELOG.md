@@ -7,11 +7,15 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The card opens a notice of a school year that is loaded on demand. It sends the entry and the year separately.
+- The service `leggi_comunicazione` accepts the optional field `anno`. It needs `entry_id`.
 - A school year that you open in the card can now start the password request after three hours of 422 answers.
 - A failed request for that year does not restart the three-hour wait.
 - A fixed school year no longer reads the current server when the portfolio does not confirm the year.
 - The update of a fixed year fails and keeps the previous data if the portfolio is empty or not available.
 - The setup and the options reject a school year that the portfolio does not confirm.
+- Errors of the web login and of the previous-year sign-on do not contain remote text or addresses.
+- These errors keep the HTTP status and the type of the exception for diagnosis.
 - A malformed item in the noticeboard answer does not stop the update of the other data.
 - The sensor then keeps the last good noticeboard list and sets `obsoleto` to true.
 

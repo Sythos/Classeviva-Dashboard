@@ -23,6 +23,15 @@ leggi_comunicazione:
       selector:
         config_entry:
           integration: cvv_dashboard
+    anno:
+      name: Anno scolastico
+      description: Anno di inizio, per esempio 2025. Richiede l'account.
+      required: false
+      selector:
+        number:
+          min: 2000
+          max: 2099
+          mode: box
 
 carica_testi_bacheca:
   name: Carica testi bacheca

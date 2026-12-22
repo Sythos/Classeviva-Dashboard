@@ -1050,13 +1050,7 @@ class CvvDashboardCard extends HTMLElement {
             azione === "testi" ? "carica_testi_bacheca" : "aggiorna",
             bersaglio
           );
-          if (bersaglio.anno !== undefined && this._annoLink === bersaglio.anno) {
-            // un anno caricato su richiesta non ha sensori: nessun cambio di stato
-            // avvisa la card, quindi i dati si richiedono qui
-            this._impronta = null;
-            this._richiesta = null;
-            this.hass = this._hass;
-          }
+          this._ricaricaAnno(bersaglio);
         } catch (err) {
           esito = "Errore.";
           console.error("cvv-dashboard-card:", err);
@@ -1078,15 +1072,13 @@ class CvvDashboardCard extends HTMLElement {
         // ridisegna prima che la risposta arrivi; la comunicazione, ormai letta,
         // non deve sparire dal filtro "solo da leggere" prima di poterla leggere
         this._aperteOra.add(String(b.dataset.leggi));
+        const bersaglio = bersaglioAzione(b.dataset.entry);
         try {
           // returnResponse: il testo torna qui e viene mostrato subito
           const esito = await this._hass.callService(
             "cvv_dashboard",
             "leggi_comunicazione",
-            {
-              pub_id: String(b.dataset.leggi),
-              ...(b.dataset.entry ? { entry_id: b.dataset.entry } : {}),
-            },
+            { pub_id: String(b.dataset.leggi), ...bersaglio },
             undefined,
             false,
             true
@@ -1109,6 +1101,7 @@ class CvvDashboardCard extends HTMLElement {
           } else {
             b.textContent = "Nessun testo.";
           }
+          this._ricaricaAnno(bersaglio);
         } catch (err) {
           console.error("cvv-dashboard-card:", err);
           this._aperteOra.delete(String(b.dataset.leggi));
@@ -1117,6 +1110,16 @@ class CvvDashboardCard extends HTMLElement {
         }
       })
     );
+  }
+
+  /** Dopo un servizio, richiede di nuovo i dati dell'anno caricato su richiesta. */
+  _ricaricaAnno(bersaglio) {
+    // un anno caricato su richiesta non ha sensori: nessun cambio di stato
+    // avvisa la card, quindi i dati si richiedono qui
+    if (bersaglio.anno === undefined || this._annoLink !== bersaglio.anno) return;
+    this._impronta = null;
+    this._richiesta = null;
+    this.hass = this._hass;
   }
 
   /** Finestra con tutti i voti di una materia. */

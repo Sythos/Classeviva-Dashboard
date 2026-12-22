@@ -78,6 +78,7 @@ SCHEMA_LEGGI = vol.Schema(
     {
         vol.Required("pub_id"): cv.string,
         vol.Optional("entry_id"): cv.string,
+        vol.Optional("anno"): vol.All(int, vol.Range(min=2000, max=2099)),
     }
 )
 SCHEMA_ISTANZA = vol.Schema(
