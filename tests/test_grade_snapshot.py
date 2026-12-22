@@ -24,11 +24,14 @@ class _Store:
     """Stands for the Home Assistant store. The content survives a restart."""
 
     contenuti: dict = {}
+    errore_lettura = False
 
     def __init__(self, hass, version, key):
         self.key = key
 
     async def async_load(self):
+        if self.errore_lettura:
+            raise OSError("lost")
         return self.contenuti.get(self.key)
 
     async def async_save(self, data):
@@ -91,6 +94,19 @@ class EmptyBaselineTests(unittest.TestCase):
                     account.aggiorna()
                     self.assertEqual(_Store.contenuti, {})
                     self.assertEqual(self._date(account), [None])
+
+    def test_saved_date_survives_a_failed_store_read(self):
+        account = self._account(SCHEDE)
+        account.aggiorna()
+        self._date(account)
+        (chiave, salvato), = _Store.contenuti.items()
+        salvato["visti"] = dict.fromkeys(salvato["visti"], "2026-09-30")
+        prima = {chiave: dict(salvato)}
+        riavviato = self._account(None)
+        with mock.patch.object(_Store, "errore_lettura", True):
+            self.assertEqual(self._date(riavviato), [None])
+        self.assertEqual(_Store.contenuti, prima)
+        self.assertEqual(self._date(riavviato), ["2026-09-30"])
 
     def test_first_read_with_grades_is_a_baseline(self):
         self.assertEqual(self._date(self._account(None)), [None])
