@@ -51,7 +51,7 @@ The `vista` value `combo` shows all available views. The value `note` opens **An
 | **Automatico** | Follow the current school year. |
 | **Mostra nel menu laterale** | Add the CVV Dashboard panel to the Home Assistant sidebar. |
 
-The year selector appears when more than one year is available. The selection stays in the browser. On the student panel, it applies to all students.
+The year selector appears when more than one year is available. The selection stays in the browser. Each student has a separate selection.
 
 ## HACS update alert
 

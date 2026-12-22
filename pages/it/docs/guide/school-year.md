@@ -57,4 +57,4 @@ Lascia il selettore attivo se vuoi cambiare anno dalla card.
 
 ## Più studenti
 
-Nel pannello a tutto schermo, la scelta dell'anno vale per tutti gli studenti in quel browser. Aggiungi una voce di integrazione separata per un account e un anno solo se vuoi sensori e calendari distinti.
+Il browser conserva una scelta dell'anno separata per ogni studente, anche nel pannello a tutto schermo. Se l'anno salvato non è disponibile per uno studente, la card usa **Automatico**. Aggiungi una voce di integrazione separata per un account e un anno solo se vuoi sensori e calendari distinti.

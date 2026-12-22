@@ -9,6 +9,10 @@ Each section has the version number and the date of the release.
 
 - The grades of the previous school year no longer stay in the data of the current year. Select the previous year to see them.
 - The card sends the selected school year with each data request.
+- The card keeps a separate school year for each student, also in the side menu page.
+- The card checks a saved year before it uses the year. If the year is not available, the card uses Automatic.
+- The year menu stays visible when the card cannot show the selected year.
+- Select the year again in the side menu page. The card does not use the old shared selection.
 - A short notice keeps its links active. You do not need to expand the notice.
 - The card opens a notice of a school year that is loaded on demand. It sends the entry and the year separately.
 - The service `leggi_comunicazione` accepts the optional field `anno`. It needs `entry_id`.

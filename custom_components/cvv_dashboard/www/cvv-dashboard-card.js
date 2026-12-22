@@ -590,6 +590,7 @@ class CvvDashboardCard extends HTMLElement {
     this._richiesta = null;
     this._annoUtente = null;
     this._anniServer = [];
+    this._anniConfermati = false;
     this._anniMenu = [];
   }
 
@@ -607,6 +608,7 @@ class CvvDashboardCard extends HTMLElement {
     this._richiesta = null;
     this._nome = "";
     this._anniServer = [];
+    this._anniConfermati = false;
     this._annoUtente = this._config.selettore_anno === false ? null : leggiAnnoSalvato(this._chiaveAnno());
     // Un hass arrivato prima della configurazione si rielabora con la configurazione nuova.
     if (this._hass) this.hass = this._hass;
@@ -614,7 +616,10 @@ class CvvDashboardCard extends HTMLElement {
 
   _chiaveAnno() {
     const c = this._config || {};
-    return String(c.chiave_anno || c.account || c.studente || "tutti").toLowerCase();
+    // One saved year for each student: "chiave_anno" alone never joins two students.
+    const studente = c.account || c.studente || c.voti;
+    const chiave = c.chiave_anno && studente ? `${c.chiave_anno}:${studente}` : c.chiave_anno || studente || "tutti";
+    return String(chiave).toLowerCase();
   }
 
   getCardSize() {
@@ -663,14 +668,16 @@ class CvvDashboardCard extends HTMLElement {
       this._datiEntita = null;
       this._mostraMessaggio(this._config.voti
         ? `Il sensore Voti configurato non appartiene all'anno ${annoEtichetta(scelto.anno)}. Configura il sensore Voti di quell'anno nella card.`
-        : `Anno scolastico ${annoEtichetta(scelto.anno)} non configurato in CVV Dashboard. Aggiungi l'anno nelle opzioni dell'integrazione.`);
+        : `Anno scolastico ${annoEtichetta(scelto.anno)} non configurato in CVV Dashboard. Aggiungi l'anno nelle opzioni dell'integrazione.`, true);
       return;
     }
 
     this._entitaCard = scelto.entity.entity_id;
     // year of the displayed data, sent with the link request when it is not the configured one
     this._annoLink = scelto.remoto ? scelto.anno : null;
-    const impronta = `${scelto.entity.entity_id}:${scelto.anno}:${scelto.remoto ? "r" : "i"}:${this._improntaStati(scelto.entity)}`;
+    const impronta = scelto.daConfermare
+      ? `conferma:${scelto.entity.entity_id}:${scelto.anno}`
+      : `${scelto.entity.entity_id}:${scelto.anno}:${scelto.remoto ? "r" : "i"}:${this._improntaStati(scelto.entity)}`;
     if (impronta === this._impronta || impronta === this._richiesta) return;
     this._impronta = impronta;
     this._richiesta = impronta;
@@ -684,8 +691,9 @@ class CvvDashboardCard extends HTMLElement {
       chiamata = Promise.resolve(hass.callWS({
         type: "cvv_dashboard/card_data",
         entity_id: scelto.entity.entity_id,
-        // sempre: il server non deve rispondere con un altro anno scolastico
-        anno: scelto.anno,
+        // sempre: il server non deve rispondere con un altro anno scolastico.
+        // The check of a saved year sends no year: it only reads the list of years.
+        ...(scelto.daConfermare ? {} : { anno: scelto.anno }),
       }));
     } catch (err) {
       chiamata = Promise.reject(err);
@@ -696,6 +704,12 @@ class CvvDashboardCard extends HTMLElement {
       this._nome = risposta.nome || "";
       this._anno = risposta.anno;
       this._anniServer = Array.isArray(risposta.anni) ? risposta.anni.filter(Number.isInteger) : [];
+      this._anniConfermati = true;
+      if (scelto.daConfermare) {
+        this._impronta = null;
+        this.hass = this._hass;
+        return;
+      }
       this._datiEntita = { ...(risposta.entita || {}) };
       const esplicite = this._entita();
       for (const chiave of Object.keys(esplicite)) {
@@ -735,7 +749,7 @@ class CvvDashboardCard extends HTMLElement {
       }
       this._impronta = null;
       console.error("cvv-dashboard-card: impossibile caricare i dati dell'anno", err);
-      this._mostraMessaggio("Dati dell'anno non disponibili. Verifica l'integrazione CVV Dashboard e riprova.");
+      this._mostraMessaggio("Dati dell'anno non disponibili. Verifica l'integrazione CVV Dashboard e riprova.", true);
     });
   }
 
@@ -789,17 +803,25 @@ class CvvDashboardCard extends HTMLElement {
     if (!istanze.length) return null;
     const elenco = this._elencoAnni();
     this._anniMenu = elenco;
+    const salvato = this._annoUtente;
+    if (config.selettore_anno !== false && typeof salvato === "number" &&
+        !istanze.some((item) => item.anno === salvato)) {
+      // A saved year without a sensor is used only after the list of this student confirms it.
+      if (!this._anniConfermati && !this._anniServer.length) {
+        const entity = this._sensoreVoti();
+        return entity ? { entity, anno: salvato, daConfermare: true } : { anno: salvato, nonDisponibile: true };
+      }
+      // The stored value stays: a later list can contain the year again.
+      if (!elenco.some((item) => item.anno === salvato)) this._annoUtente = ANNO_AUTO;
+    }
     const target = this._annoRichiesto(elenco);
     const daIstanza = target !== null && istanze.some((item) => item.anno === target);
     const nelRegistro = target !== null && elenco.some((item) => item.anno === target);
-    // Anno scelto dall'utente ma elenco del registro non ancora noto: si prova lo stesso,
-    // e' il server a dire se l'anno esiste.
-    // Same for the configured starting year, also when the menu is off. The server validates it.
-    const sceltaUtente = config.selettore_anno !== false && this._annoUtente === target;
+    // Configured starting year and list of the register not known yet: the request is sent,
+    // also when the menu is off. The server validates it.
     const annoFisso = target !== null && target === annoInizio(config.anno_scolastico) &&
       (config.selettore_anno === false || this._annoUtente === null);
-    const provaRemota = target !== null && !nelRegistro && (sceltaUtente || annoFisso) &&
-      this._anniServer.length === 0;
+    const provaRemota = !nelRegistro && annoFisso && this._anniServer.length === 0;
     if (target !== null && !daIstanza && !nelRegistro && !provaRemota) {
       return { anno: target, nonDisponibile: true };
     }
@@ -819,15 +841,21 @@ class CvvDashboardCard extends HTMLElement {
       }
     } else {
       // Anno senza istanza: serve un sensore Voti qualsiasi dello stesso account.
-      entity = config.voti ? stati[config.voti] : null;
-      if (!entity) {
-        const id = Object.keys(stati).find((chiave) =>
-          chiave.startsWith("sensor.") && chiave.includes("cvv_dashboard") && chiave.includes("voti") &&
-          stessoStudente(chiave, filtro));
-        entity = id ? stati[id] : null;
-      }
+      entity = this._sensoreVoti();
     }
     return entity ? { entity, anno, remoto } : { anno, nonDisponibile: true };
+  }
+
+  /** Grades sensor of this card, for a request about a year without its own sensor. */
+  _sensoreVoti() {
+    const config = this._config || {};
+    const stati = this._hass.states;
+    if (config.voti && stati[config.voti]) return stati[config.voti];
+    const filtro = String(config.account || config.studente || "").toLowerCase();
+    const id = Object.keys(stati).find((chiave) =>
+      chiave.startsWith("sensor.") && chiave.includes("cvv_dashboard") && chiave.includes("voti") &&
+      stessoStudente(chiave, filtro));
+    return id ? stati[id] : null;
   }
 
   /** Menu a tendina dell'anno, vuoto se c'e' un solo anno o se e' disattivato. */
@@ -835,7 +863,7 @@ class CvvDashboardCard extends HTMLElement {
     // L'elenco si ricalcola a ogni disegno: la risposta del server porta anni nuovi
     // dopo che la card ha gia' scelto cosa mostrare.
     this._anniMenu = this._elencoAnni();
-    if (this._config.selettore_anno === false || this._anniMenu.length < 2) return "";
+    if (this._config.selettore_anno === false || !this._anniMenu.length) return "";
     const oggi = annoDelGiorno();
     const automatico = this._annoAutomatico(this._anniMenu);
     // Senza scelta dell'utente il menu mostra l'anno che la card usa davvero.
@@ -843,12 +871,15 @@ class CvvDashboardCard extends HTMLElement {
     const scelto = this._annoUtente === ANNO_AUTO || (this._annoUtente === null && fisso === null)
       ? "auto"
       : String(this._annoUtente === null ? fisso : this._annoUtente);
+    const mancante = scelto !== "auto" && !this._anniMenu.some((x) => String(x.anno) === scelto);
+    // One year needs no menu, unless the card shows another year: the menu is the way back.
+    if (this._anniMenu.length < 2 && !mancante) return "";
     const voci = [
       `<option value="auto" ${scelto === "auto" ? "selected" : ""}>Automatico (${automatico !== null ? annoEtichetta(automatico) : "-"})</option>`,
       ...this._anniMenu.map(({ anno, etichetta }) =>
         `<option value="${anno}" ${scelto === String(anno) ? "selected" : ""}>${etichetta}${anno === oggi ? " · in corso" : ""}</option>`),
     ];
-    if (scelto !== "auto" && !this._anniMenu.some((x) => String(x.anno) === scelto)) {
+    if (mancante) {
       voci.push(`<option value="${scelto}" selected>${annoEtichetta(Number(scelto))}</option>`);
     }
     return `<select class="selanno" aria-label="Anno scolastico">${voci.join("")}</select>`;

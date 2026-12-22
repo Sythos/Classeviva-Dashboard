@@ -200,7 +200,8 @@ più di uno:
 - Gli anni offerti sono quelli delle istanze configurate più quelli che il registro elenca
   per lo studente. Se il registro ne elenca uno solo, il menu propone l'anno in corso e
   quello appena concluso.
-- La scelta resta nel browser. Nella pagina del menu laterale vale per tutti gli studenti.
+- La scelta resta nel browser ed è separata per ogni studente, anche nella pagina del menu
+  laterale. Se l'anno salvato non è disponibile per lo studente, la card usa **Automatico**.
 - Un anno che non ha un'istanza viene scaricato **al momento**, riusando il login già
   attivo, e tenuto in cache per 30 minuti: non servono altri accessi al registro. Il
   primo caricamento di un anno passato può richiedere qualche secondo.

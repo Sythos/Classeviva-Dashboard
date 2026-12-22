@@ -57,4 +57,4 @@ Keep the selector enabled if you want to change the year in the card.
 
 ## Multiple students
 
-The year selection in the full-screen student panel applies to all students in that browser. Add a separate integration entry for an account and year only when you need its sensors and calendars to stay separate.
+The browser keeps a separate year selection for each student, also in the full-screen student panel. If the saved year is not available for a student, the card uses **Automatico**. Add a separate integration entry for an account and year only when you need its sensors and calendars to stay separate.
