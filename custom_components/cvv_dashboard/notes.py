@@ -66,31 +66,29 @@ def trova(note: list[dict] | None, student_id: str | None, chiave: str) -> dict 
     return next((n for n in note or [] if chiave_nota(student_id, n) == chiave), None)
 
 
-def stessa_riga(note: list[dict], nota: dict) -> dict | None:
-    """La riga di `note` con gli stessi identificatori di `nota`."""
-    return next(
-        (
-            n for n in note
-            if n.get("evento_codice") == nota.get("evento_codice")
-            and n.get("nota_id") == nota.get("nota_id")
-        ),
-        None,
-    )
+def righe_della_nota(note: list[dict] | None, nota: dict) -> list[dict]:
+    """Le righe di `note` con gli stessi identificatori di `nota`."""
+    codice, nota_id = nota.get("evento_codice"), nota.get("nota_id")
+    if not codice or not nota_id:
+        return []
+    return [
+        n for n in note or []
+        if n.get("evento_codice") == codice and n.get("nota_id") == nota_id
+    ]
 
 
-def stato_nota(prima: list[dict], dopo: list[dict] | None, nota: dict) -> str:
+def stato_nota(dopo: list[dict] | None, nota: dict) -> str:
     """Stato della nota in un elenco riletto: "non_letta", "letta" o "ignoto".
 
-    "letta" richiede un elenco completo (non piu' corto del precedente) senza
-    il pulsante di quella nota e senza pulsanti che non si sanno attribuire.
+    Contano solo le righe con gli identificatori della nota. "letta" richiede
+    una sola riga, segnata come letta. Una riga assente o righe in conflitto
+    danno "ignoto".
     """
-    if not dopo:
+    righe = righe_della_nota(dopo, nota)
+    if not righe:
         return "ignoto"
-    non_lette = [n for n in dopo if not n.get("letta", True)]
-    if stessa_riga(non_lette, nota) is not None:
+    if all(not n.get("letta", True) for n in righe):
         return "non_letta"
-    if len(dopo) < len(prima) or any(
-        not n.get("nota_id") or not n.get("evento_codice") for n in non_lette
-    ):
-        return "ignoto"
-    return "letta"
+    if len(righe) == 1 and righe[0].get("letta") is True:
+        return "letta"
+    return "ignoto"
