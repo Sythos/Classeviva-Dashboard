@@ -333,7 +333,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         ("scrutini_anno", {"scrutini": [], "scrutini_anno": None}),
         ("assenze_anno", {"assenze": [], "assenze_anno": None, "assenze_stato": "errore"}),
         ("didactics_anno", {"didactics": [], "didactics_anno": None}),
-        ("notes_anno", {"notes": [], "notes_anno": None}),
+        ("notes_anno", {"notes": [], "notes_anno": None, "notes_stato": "errore"}),
     )
 
     def _togli_altri_anni(self, data: dict) -> None:
@@ -419,6 +419,9 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 continue
             if chiave == "agenda" and data.get("agenda_stato") != "errore":
                 continue
+            # le note REST si tengono solo dopo una risposta non utilizzabile
+            if chiave == "notes" and data.get("notes_stato") != "errore":
+                continue
             if not data.get(chiave) and vecchi.get(chiave):
                 data[chiave] = vecchi[chiave]
                 if chiave == "assenze":
@@ -427,6 +430,8 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 elif chiave == "agenda":
                     data["agenda_anno"] = vecchi.get("agenda_anno")
                     data["agenda_fonte"] = vecchi.get("agenda_fonte")
+                elif chiave == "notes":
+                    data["notes_anno"] = vecchi.get("notes_anno")
                 elif chiave == "compiti":
                     data["compiti_anno"] = vecchi.get("compiti_anno")
                     data["compiti_fonte"] = vecchi.get("compiti_fonte")

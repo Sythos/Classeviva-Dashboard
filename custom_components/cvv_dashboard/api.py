@@ -149,6 +149,7 @@ def _comunicazione_valida(voce) -> bool:
 
 _TESTI_VOTO = ("evtDate", "subjectDesc", "componentDesc", "evtCode", "notesForFamily")
 _VALORI_VOTO = ("displayValue", "decimalValue")
+_TESTI_NOTA = ("evtDate", "evtText", "evtValue", "authorName")
 _TESTI_AGENDA = (
     "evtDatetimeBegin", "evtDatetimeEnd", "evtDateBegin", "evtDateEnd", "evtDate",
     "subjectDesc", "notes", "authorName", "evtCode", "tipo",
@@ -168,6 +169,13 @@ def _evento_valido(voce) -> bool:
     """True se la riga REST dell'agenda ha una forma leggibile. Assenti o null ammessi."""
     return isinstance(voce, dict) and all(
         isinstance(voce.get(k), (str, type(None))) for k in _TESTI_AGENDA
+    )
+
+
+def _nota_valida(voce) -> bool:
+    """True se la riga REST di una nota ha una forma leggibile. Assenti o null ammessi."""
+    return isinstance(voce, dict) and all(
+        isinstance(voce.get(k), (str, type(None))) for k in _TESTI_NOTA
     )
 
 
@@ -524,7 +532,8 @@ class CvvDashboardApi:
 
         # --- Note disciplinari ---------------------------------------------
         notes_body, _, result["notes_anno"] = await self._get_year_bound("notes/all")
-        result["notes"] = _flatten_notes(notes_body)
+        result["notes"], note_valide = _flatten_notes(notes_body)
+        result["notes_stato"] = "ok" if note_valide else "errore"
 
         # --- Assenze, ritardi e uscite (solo lettura) ----------------------
         # Una richiesta fallita non deve far fallire l'aggiornamento.
@@ -849,14 +858,24 @@ def _average(grades: list) -> float | None:
     return round(sum(vals) / len(vals), 2)
 
 
-def _flatten_notes(body) -> list:
+def _flatten_notes(body) -> tuple[list, bool]:
+    """Note REST leggibili di tutti i tipi, e se la risposta e' utilizzabile.
+
+    La risposta ha un elenco per tipo. Non e' utilizzabile se non e' un oggetto,
+    o se non ha righe leggibili ma ha righe o elenchi errati: non e' un elenco
+    vuoto valido. I messaggi non contengono mai valori della risposta.
+    """
     if not isinstance(body, dict):
-        return []
+        return [], False
     out = []
+    errate = 0
     for key, arr in body.items():
-        if isinstance(arr, list):
-            for n in arr:
-                if isinstance(n, dict):
-                    n = {**n, "_type": key}
-                out.append(n)
-    return out
+        if not isinstance(arr, list):
+            errate += 1
+            continue
+        buone = [{**n, "_type": key} for n in arr if _nota_valida(n)]
+        errate += len(arr) - len(buone)
+        out.extend(buone)
+    if errate:
+        _LOGGER.warning("notes: scartati %d elementi REST non validi", errate)
+    return out, bool(out) or not errate
