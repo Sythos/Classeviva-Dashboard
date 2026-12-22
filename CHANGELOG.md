@@ -7,6 +7,8 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The card editor now shows the configured year when no sensor has that year.
+- The editor marks this year as configured and not confirmed. You can then select `Automatico`.
 - The service `leggi_comunicazione` with `anno` now uses only the notices of that school year.
 - It does not mark a notice as read if the date is missing, not valid, or outside that year.
 - It also stops if more than one notice has the same ID.
