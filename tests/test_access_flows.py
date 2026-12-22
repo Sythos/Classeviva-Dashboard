@@ -472,6 +472,15 @@ class ServiceTests(unittest.TestCase):
         self.hass.coord_b.api.leggi_comunicazione.assert_not_called()
         self.assertNotIn("text", self.hass.coord_b.data["noticeboard"][0])
 
+    def test_read_message_of_past_year_of_other_student_is_denied(self):
+        with self.assertRaises(_Unauthorized):
+            self._chiama(
+                "leggi_comunicazione",
+                {"pub_id": "7", "entry_id": "entry_b", "anno": 2025}, "lettore_a",
+            )
+        self.hass.coord_b.api.leggi_comunicazione.assert_not_called()
+        self.hass.coord_b_anno.api.leggi_comunicazione.assert_not_called()
+
     def test_read_message_without_entry_id_skips_unreadable_students(self):
         risultato = self._chiama("leggi_comunicazione", {"pub_id": "7"}, "lettore_b")
         self.assertEqual(risultato["testo"], "testo B")
