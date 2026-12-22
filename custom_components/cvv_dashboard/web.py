@@ -156,6 +156,11 @@ _RE_CELLA_NOTE = re.compile(r"<td[^>]*>(?P<cella>.*?)</td>", re.S)
 _RE_NOTA_DA_LEGGERE = re.compile(r'class="[^"]*leggi_nota', re.S)
 _RE_NOTA_ID = re.compile(r'nota_id="([^"]*)"')
 _RE_NOTA_EVENTO = re.compile(r'evento_codice="([^"]*)"')
+# Prova di un elenco vuoto: la tabella delle note c'e', e' chiusa e il suo corpo
+# non ha niente. Qualsiasi altra forma non dimostra che le note siano sparite.
+_RE_NOTE_VUOTE = re.compile(
+    r'<table[^>]+id="sort_table"[^>]*>(?:(?!</?table|<tbody).)*'
+    r'<tbody>(?:\s|<!--(?:(?!-->).)*-->)*</tbody>\s*</table>', re.S)
 
 # Pagina Scrutini: i documenti stanno in DUE posti. Quelli generati su richiesta
 # (pagelle) in una variabile JavaScript; quelli gia' pronti (pagellini, recuperi)
@@ -164,6 +169,8 @@ _RE_DOCUMENTI = re.compile(r"var\s+documenti\s*=\s*(?P<json>\[.*?\])\s*;", re.S)
 _RE_DOC_DIRETTO = re.compile(
     r'<span\s+xhref="(?P<url>[^"]+)"\s+class="(?P<cls>[^"]*)"\s+desc="(?P<desc>[^"]*)"'
     r'\s+sess="(?P<sess>[^"]*)"', re.S)
+_RE_VAR_DOCUMENTI = re.compile(r"var\s+documenti\b")
+_RE_XHREF = re.compile(r"""xhref\s*=\s*["']([^"']*)""")
 
 # Il portale distingue tre cose: le "Annotazioni del docente" (comunicazioni),
 # i "Richiami" (materiale, compiti, comportamento: avvisi, non sanzioni) e le
@@ -473,6 +480,41 @@ def parse_scrutini(pagina: str) -> list[dict]:
         })
 
     return fuori
+
+
+def stato_pagina_note(pagina: str, note: list[dict]) -> str:
+    """Stato di una pagina Note letta: "ok", "vuoto" o "errore_dati"."""
+    if note:
+        return "ok"
+    return "vuoto" if _RE_NOTE_VUOTE.search(pagina) else "errore_dati"
+
+
+def stato_pagina_scrutini(pagina: str, documenti: list[dict]) -> str:
+    """Stato di una pagina Scrutini letta: "ok", "vuoto" o "errore_dati".
+
+    E' vuota solo con la variabile `documenti` valida e senza indirizzi veri:
+    un indirizzo che il parser non legge vuol dire formato cambiato.
+    """
+    variabile = _RE_DOCUMENTI.search(pagina)
+    if _RE_VAR_DOCUMENTI.search(pagina):
+        try:
+            voci = json.loads(variabile.group("json")) if variabile else None
+        except ValueError:
+            voci = None
+        if not isinstance(voci, list) or not all(isinstance(v, dict) for v in voci):
+            return "errore_dati"
+    if documenti:
+        return "ok"
+    altri = any(u and not u.startswith(":") for u in _RE_XHREF.findall(pagina))
+    return "vuoto" if variabile and not altri else "errore_dati"
+
+
+def _stato_senza_righe(esiti: list[str]) -> str:
+    """Stato di una lettura senza righe: "vuoto" solo se ogni piano lo conferma."""
+    errori = [e for e in esiti if e != "vuoto"]
+    if errori:
+        return "errore" if "errore" in errori else errori[0]
+    return "vuoto" if esiti else "errore"
 
 
 def impronta_scrutinio(entry_id: str, documento: dict) -> str:
@@ -969,24 +1011,38 @@ class CvvDashboardWebApi:
                 pagina = await resp.text()
                 if "login.php" in str(resp.url):
                     return self._fallita("redirect al login", resp.url)
+                if resp.status != 200:
+                    return self._fallita(
+                        f"stato HTTP {resp.status}", resp.url,
+                        definitiva=resp.status not in (401, 403),
+                    )
                 return pagina
         except aiohttp.ClientError as err:
             _LOGGER.debug("Pagina %s non scaricata da %s: %s", path, host, err)
             return self._fallita(f"errore di rete ({type(err).__name__})")
 
     async def async_fetch_note(self, piani: list[tuple[str, int | None, bool]]) -> dict:
-        """Note disciplinari e annotazioni dei docenti."""
+        """Note disciplinari e annotazioni dei docenti.
+
+        "stato": "ok" (righe lette), "vuoto" (elenco vuoto confermato), "errore"
+        (richiesta fallita) oppure "errore_dati" (pagina non riconosciuta). Con
+        righe di un piano successivo, l'errore di un piano precedente resta.
+        """
         risultato: dict = {"note": [], "anno": None, "fonte": None}
+        esiti: list[str] = []
 
         for host, anno, storico in piani:
             pagina = await self._con_sessione(
                 host, storico, lambda: self._scarica_pagina(host, NOTE_PATH), "note"
             )
             if pagina is None:
+                esiti.append("errore")
                 continue
             note = parse_note(pagina)
+            esito = stato_pagina_note(pagina, note)
             if not note:
-                _LOGGER.debug("Nessuna nota su %s (anno %s)", host, anno)
+                _LOGGER.debug("Nessuna nota su %s (anno %s): %s", host, anno, esito)
+                esiti.append(esito)
                 continue
             # server e anno servono per chiedere in seguito la singola nota
             for nota in note:
@@ -995,8 +1051,10 @@ class CvvDashboardWebApi:
             risultato["note"] = note
             risultato["anno"] = f"{anno}/{anno + 1}" if anno else None
             risultato["fonte"] = host
+            risultato["stato"] = next((e for e in esiti if e != "vuoto"), esito)
             return risultato
 
+        risultato["stato"] = _stato_senza_righe(esiti)
         return risultato
 
     async def async_segna_nota_letta(
@@ -1121,26 +1179,35 @@ class CvvDashboardWebApi:
         Legge solo l'elenco: NON conferma la presa visione, che sul portale è un
         passaggio a parte (`pubblicazioni.php?a=RA-LETTURA`) e resta una scelta
         di chi guarda, non un effetto dell'aggiornamento automatico.
+
+        "stato" come in `async_fetch_note`.
         """
         risultato: dict = {"scrutini": [], "anno": None, "fonte": None}
+        esiti: list[str] = []
 
         for host, anno, storico in piani:
             pagina = await self._con_sessione(
                 host, storico, lambda: self._scarica_pagina(host, SCRUTINI_PATH), "scrutini"
             )
             if pagina is None:
+                esiti.append("errore")
                 continue
             documenti = parse_scrutini(pagina)
+            esito = stato_pagina_scrutini(pagina, documenti)
             if not documenti:
-                _LOGGER.debug("Nessun documento di scrutinio su %s (anno %s)", host, anno)
+                _LOGGER.debug("Nessun documento di scrutinio su %s (anno %s): %s",
+                              host, anno, esito)
+                esiti.append(esito)
                 continue
             for d in documenti:
                 d["host"] = host
             risultato["scrutini"] = documenti
             risultato["anno"] = f"{anno}/{anno + 1}" if anno else None
             risultato["fonte"] = host
+            risultato["stato"] = next((e for e in esiti if e != "vuoto"), esito)
             return risultato
 
+        risultato["stato"] = _stato_senza_righe(esiti)
         return risultato
 
     async def async_scarica_scrutinio(self, documento: dict):
