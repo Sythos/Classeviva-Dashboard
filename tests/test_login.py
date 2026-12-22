@@ -147,6 +147,20 @@ class PortfolioYearTests(unittest.TestCase):
                 self.assertEqual(client.anni_portfolio, [])
                 self.assertIsNone(client.prev_host)
 
+    def test_the_supported_years_are_the_portfolio_and_the_previous_year(self):
+        for anni, attesi in (
+            ((2026, 2025, 2024), [2026, 2025, 2024]),
+            ((2026, 2023), [2026, 2025, 2023]),
+            ((2026,), [2026, 2025]),
+            ((), []),
+        ):
+            with self.subTest(anni=anni):
+                client = self._risolvi((200, _portfolio(*anni)))
+                self.assertEqual(client.anni_disponibili(), attesi)
+                self.assertTrue(client.anno_supportato(None))
+                for anno in (2019, 2023, 2024, 2025, 2026, 2027):
+                    self.assertEqual(client.anno_supportato(anno), anno in attesi, anno)
+
     def test_plans_use_the_same_validated_year(self):
         client = self._risolvi((200, _portfolio(2025, 2150, 2026)))
         piani = client.piani_anno()
