@@ -19,6 +19,7 @@ Each section has the version number and the date of the release.
 - A new grade list without a grade for the average no longer shows an old average.
 - After a failed grade read, the integration keeps the full previous grade data.
 - A valid empty grade page now removes the old grades of the same year.
+- After a login answer 422, the integration waits at least 25 minutes before the next automatic login.
 - The Agenda and homework views show a warning when saved rows remain after a failed refresh.
 - A change of only the Agenda status now redraws the card.
 - A malformed row in the REST answer for the grades or the agenda does not stop the update.

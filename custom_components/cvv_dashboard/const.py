@@ -59,3 +59,6 @@ UPDATE_MINUTES = 30
 ATTESA_DOPO_ERRORE = 300
 # Secondi di soli 422 al login prima di chiedere di nuovo la password.
 TOLLERANZA_422 = 3 * 60 * 60
+# Secondi minimi tra due login dopo un 422: poco meno di UPDATE_MINUTES, cosi'
+# gli aggiornamenti periodici passano e i tentativi ravvicinati di avvio no.
+PAUSA_422 = 25 * 60

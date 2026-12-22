@@ -53,6 +53,7 @@ from .const import (
     ATTESA_DOPO_ERRORE,
     BASE_HOST,
     DOMAIN,
+    PAUSA_422,
     TOLLERANZA_422,
     UPDATE_MINUTES,
 )
@@ -66,14 +67,14 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def _rimuovi_timer_422(hass: HomeAssistant, retry_scope: str) -> None:
-    """Rimuove il timer 422 di una voce e il contenitore quando è vuoto."""
-    chiave = f"{DOMAIN}_primo_422"
-    timer = hass.data.get(chiave)
-    if not isinstance(timer, dict):
-        return
-    timer.pop(retry_scope, None)
-    if not timer:
-        hass.data.pop(chiave, None)
+    """Rimuove il timer 422 di una voce e i contenitori quando sono vuoti."""
+    for chiave in (f"{DOMAIN}_primo_422", f"{DOMAIN}_ultimo_422"):
+        timer = hass.data.get(chiave)
+        if not isinstance(timer, dict):
+            continue
+        timer.pop(retry_scope, None)
+        if not timer:
+            hass.data.pop(chiave, None)
 
 
 class CvvDashboardCoordinator(DataUpdateCoordinator):
@@ -204,12 +205,38 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             self._azzera_422()
         return True
 
+    def _login_in_pausa(self) -> bool:
+        """True se dopo un 422 e' presto per tentare un altro login.
+
+        ClasseViva blocca l'indirizzo IP se i login si susseguono, e i primi
+        tentativi di avvio di Home Assistant sono a pochi secondi l'uno dall'altro.
+        Scadute le ore di tolleranza la pausa non vale: il login successivo
+        decide se chiedere la password.
+        """
+        ultimo = self.hass.data.get(f"{DOMAIN}_ultimo_422", {}).get(self._retry_scope)
+        if ultimo is None:
+            return False
+        adesso = time.monotonic()
+        primo = self._primi_422().get(self._retry_scope, ultimo)
+        return adesso - ultimo < PAUSA_422 and adesso - primo < TOLLERANZA_422
+
+    def _avvia_pausa_422(self) -> None:
+        """Dopo un login con risposta 422 toglie il token e avvia la pausa."""
+        self.api.token = None
+        # anche l'istanza principale: con il token scaduto salterebbe la pausa
+        if self._condiviso is not None:
+            self._condiviso.api.token = None
+        ultimi = self.hass.data.setdefault(f"{DOMAIN}_ultimo_422", {})
+        ultimi[self._retry_scope] = time.monotonic()
+
     async def _scarica_dati(self) -> dict:
+        if not self.api.token and self._login_in_pausa():
+            raise UpdateFailed("Login in pausa dopo un 422: riprovo piu' tardi.")
         try:
             async with asyncio.timeout(30):
                 data = await self.api.async_fetch()
         except CvvDashboardLoginRifiutato as err:
-            self.api.token = None
+            self._avvia_pausa_422()
             if self._rifiuto_persistente():
                 raise ConfigEntryAuthFailed(str(err)) from err
             raise UpdateFailed(f"{err} Riprovo piu' tardi.") from err
@@ -503,6 +530,9 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             async with asyncio.timeout(30):
                 esito, voci = await self.api.async_fetch_colloqui(inizio, fine)
         except Exception as err:  # noqa: BLE001
+            # anche il login rifatto per i colloqui avvia la pausa
+            if isinstance(err, CvvDashboardLoginRifiutato):
+                self._avvia_pausa_422()
             _LOGGER.warning("Colloqui non disponibili: %s", err)
             esito, voci = "errore", []
         data["colloqui_stato"] = esito
