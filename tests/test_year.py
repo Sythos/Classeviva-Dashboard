@@ -426,6 +426,54 @@ class NoticeboardStateTests(unittest.TestCase):
     def _bacheca(self, account):
         return account.card()["entita"]["bacheca"]
 
+    def test_a_malformed_item_keeps_the_last_good_list_and_other_data(self):
+        buona = {"pubDT": "2026-10-07T08:00:00", "cntTitle": "Nuovo", "pubId": 2}
+        for voci in (
+            [None], ["testo"], [7], [[]], [buona, None],
+            # also after the notices that get a text
+            [dict(buona) for _ in range(31)] + [None],
+            [{**buona, "pubDT": 20261007}], [{**buona, "cntTitle": 7}],
+            [{**buona, "attachments": "x"}], [{**buona, "attachments": {}}],
+            [{**buona, "attachments": [None]}],
+        ):
+            with self.subTest(voci=voci[-2:]):
+                account = _Account()
+                account.aggiorna()
+                account.pagine[(NOW, "voti")] = _pagina_voti("8")
+                account.risposte[(NOW, "noticeboard")] = (200, {"items": voci})
+                data = account.aggiorna()
+                bacheca = self._bacheca(account)
+                self.assertTrue(data["voti"])
+                self.assertEqual(data["noticeboard_stato"], "errore")
+                self.assertEqual([c["pubId"] for c in data["noticeboard"]], [1])
+                self.assertEqual(bacheca["state"], 1)
+                self.assertTrue(bacheca["attributes"]["obsoleto"])
+
+    def test_a_malformed_first_answer_is_marked_and_a_valid_one_replaces_it(self):
+        account = _Account()
+        account.risposte[(NOW, "noticeboard")] = (200, {"items": [None]})
+        account.aggiorna()
+        self.assertEqual(self._bacheca(account)["attributes"]["stato_dati"], "errore")
+        account.risposte[(NOW, "noticeboard")] = (200, {"items": [{
+            "pubId": 2, "pubDT": "2026-10-07T08:00:00",
+        }]})
+        account.aggiorna()
+        bacheca = self._bacheca(account)
+        self.assertEqual([i["pub_id"] for i in bacheca["attributes"]["items"]], [2])
+        self.assertFalse(bacheca["attributes"]["obsoleto"])
+
+    def test_null_fields_of_a_notice_are_valid(self):
+        account = _Account()
+        account.risposte[(NOW, "noticeboard")] = (200, {"items": [
+            {"pubId": 2, "pubDT": "2026-10-07T08:00:00", "cntTitle": None, "attachments": None},
+            {"pubId": 3, "pubDT": None},
+        ]})
+        data = account.aggiorna()
+        bacheca = self._bacheca(account)
+        self.assertEqual(data["noticeboard_stato"], "ok")
+        self.assertEqual(len(data["noticeboard"]), 2)
+        self.assertEqual(bacheca["attributes"]["items"][0]["allegati"], [])
+
     def test_a_valid_answer_shows_the_notices_and_the_unread_count(self):
         account = _Account()
         account.aggiorna()

@@ -12,6 +12,8 @@ Each section has the version number and the date of the release.
 - A fixed school year no longer reads the current server when the portfolio does not confirm the year.
 - The update of a fixed year fails and keeps the previous data if the portfolio is empty or not available.
 - The setup and the options reject a school year that the portfolio does not confirm.
+- A malformed item in the noticeboard answer does not stop the update of the other data.
+- The sensor then keeps the last good noticeboard list and sets `obsoleto` to true.
 
 ## 0.4.22 - 2026-12-21
 
