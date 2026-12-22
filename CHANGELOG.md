@@ -7,6 +7,8 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The Agenda and homework views show a warning when saved rows remain after a failed refresh.
+- A change of only the Agenda status now redraws the card.
 - A malformed row in the REST answer for the grades or the agenda does not stop the update.
 - The integration skips that row and keeps the valid rows. It writes a warning in the log.
 - The integration also writes a warning when it cannot use the full answer.
