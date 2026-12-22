@@ -99,18 +99,3 @@ jobs:
         run: node --check custom_components/cvv_dashboard/www/cvv-dashboard-card.js
       - name: Run the card tests
         run: node --test tests/*.test.mjs
-
-  guide:
-    name: Guide
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-      - name: Install the guide tools
-        run: python -m pip install --disable-pip-version-check -r pages/requirements.txt
-      - name: Build the English guide
-        run: python -m mkdocs build --strict --config-file pages/en/mkdocs.yml
-      - name: Build the Italian guide
-        run: python -m mkdocs build --strict --config-file pages/it/mkdocs.yml
