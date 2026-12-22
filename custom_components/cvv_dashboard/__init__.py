@@ -56,7 +56,7 @@ from .const import (
 )
 from .coordinator import CvvDashboardCoordinator, _rimuovi_timer_422
 from .download import CvvDashboardDownloadView
-from .sensor import anno_effettivo, card_data
+from .sensor import _in_school_year, anno_effettivo, card_data
 from .talks import link_prenotato, messaggi_prenotato
 
 _LOGGER = logging.getLogger(__name__)
@@ -373,11 +373,13 @@ async def _coordinatore_anno(
     entry_id: str,
     base: CvvDashboardCoordinator,
     anno: int,
+    forza: bool = False,
 ) -> tuple[str, CvvDashboardCoordinator]:
     """Coordinatore di un anno non configurato, con i dati aggiornati o in cache.
 
     Non fa login in piu': usa token, sessione del portale e blocco dell'istanza
     principale. Chiede solo anni che il portfolio elenca, mai anni inventati.
+    Con `forza` la cache recente non basta; la pausa dopo un errore vale sempre.
     """
     if anno not in base.api.anni_disponibili():
         raise HomeAssistantError("Anno scolastico non disponibile per questo account.")
@@ -395,10 +397,14 @@ async def _coordinatore_anno(
         }
 
     coordinatore = voce["coord"]
+    successo_prima = coordinatore.successo_a
     async with voce["lock"]:
         if coordinatore.errore_a is not None:
             # dopo un errore la pausa vale anche con dati in cache
             attendi = coordinatore.attesa_riprova() > 0
+        elif forza:
+            # una lettura riuscita durante l'attesa del blocco vale anche qui
+            attendi = coordinatore.successo_a != successo_prima
         else:
             attendi = (
                 coordinatore.successo_a is not None
@@ -484,13 +490,14 @@ def _registra_servizi(hass: HomeAssistant) -> None:
     if hass.services.has_service(DOMAIN, SERVIZIO_LEGGI):
         return
 
-    async def _scelte(call: ServiceCall) -> dict:
+    async def _scelte(call: ServiceCall, forza: bool = False) -> dict:
         """Istanze su cui agire: quella indicata, o tutte se non specificata.
 
         Se la chiamata ha un utente, restano solo le istanze che l'utente puo'
         leggere. Senza utente (automazioni, script) non c'e' nessun filtro.
         Con "anno" serve "entry_id": il risultato e' solo il coordinatore di
-        quell'anno per quella istanza, mai un'altra istanza.
+        quell'anno per quella istanza, mai un'altra istanza. `forza` vale solo
+        per quel coordinatore, vedi _coordinatore_anno.
         """
         istanze = _coordinatori(hass)
         entry_id = call.data.get("entry_id")
@@ -514,7 +521,9 @@ def _registra_servizi(hass: HomeAssistant) -> None:
                 raise HomeAssistantError("Indica entry_id insieme all'anno.")
             base = scelte[entry_id]
             if anno != anno_effettivo(base):
-                chiave, coordinatore = await _coordinatore_anno(hass, entry_id, base, anno)
+                chiave, coordinatore = await _coordinatore_anno(
+                    hass, entry_id, base, anno, forza
+                )
                 return {chiave: coordinatore}
         return scelte
 
@@ -532,34 +541,56 @@ def _registra_servizi(hass: HomeAssistant) -> None:
                 "Indica entry_id: ci sono più configurazioni CVV Dashboard."
             )
 
-        for coordinator in istanze.values():
-            for c in (coordinator.data or {}).get("noticeboard", []):
-                if str(c.get("pubId")) != pub_id:
-                    continue
-                testo = await coordinator.api.leggi_comunicazione(
-                    c.get("evtCode"), c.get("pubId")
+        trovate = [
+            (coordinator, c)
+            for coordinator in istanze.values()
+            for c in (coordinator.data or {}).get("noticeboard", [])
+            if str(c.get("pubId")) == pub_id
+        ]
+        if not trovate:
+            raise HomeAssistantError(f"Comunicazione {pub_id} non trovata in bacheca.")
+        # La lettura scrive sul registro e la bacheca contiene tutti gli anni:
+        # prima della chiamata serve una sola voce, dell'anno richiesto.
+        anno = call.data.get("anno")
+        if anno is not None:
+            trovate = [
+                (coordinator, c)
+                for coordinator, c in trovate
+                if _in_school_year(c.get("pubDT"), anno)
+            ]
+            if not trovate:
+                raise HomeAssistantError(
+                    f"Comunicazione {pub_id}: data assente, non valida o fuori "
+                    "dall'anno scolastico richiesto."
                 )
-                if testo is None:
-                    raise HomeAssistantError(
-                        f"Comunicazione {pub_id} non leggibile da ClasseViva."
-                    )
-                # Il testo viene messo nei dati in memoria ma NON si forza un
-                # aggiornamento: rinfrescare qui farebbe sparire la comunicazione
-                # dall'elenco "da leggere" nell'istante in cui la si apre, prima
-                # di poterla leggere. Il portale la segna come letta: lo stesso
-                # stato va in memoria e ai sensori, senza nuova richiesta. La card
-                # tiene visibile la comunicazione aperta finche' non si cambia vista.
-                c["text"] = testo
-                c["readStatus"] = True
-                coordinator.async_set_updated_data(coordinator.data)
-                return {
-                    "titolo": c.get("cntTitle"),
-                    "data": (c.get("pubDT") or "")[:10],
-                    "testo": testo,
-                    "allegati": [a.get("fileName") for a in c.get("attachments", [])],
-                }
+        if len(trovate) > 1:
+            raise HomeAssistantError(
+                f"Comunicazione {pub_id}: più voci con lo stesso ID in bacheca."
+            )
 
-        raise HomeAssistantError(f"Comunicazione {pub_id} non trovata in bacheca.")
+        coordinator, c = trovate[0]
+        testo = await coordinator.api.leggi_comunicazione(
+            c.get("evtCode"), c.get("pubId")
+        )
+        if testo is None:
+            raise HomeAssistantError(
+                f"Comunicazione {pub_id} non leggibile da ClasseViva."
+            )
+        # Il testo viene messo nei dati in memoria ma NON si forza un
+        # aggiornamento: rinfrescare qui farebbe sparire la comunicazione
+        # dall'elenco "da leggere" nell'istante in cui la si apre, prima
+        # di poterla leggere. Il portale la segna come letta: lo stesso
+        # stato va in memoria e ai sensori, senza nuova richiesta. La card
+        # tiene visibile la comunicazione aperta finche' non si cambia vista.
+        c["text"] = testo
+        c["readStatus"] = True
+        coordinator.async_set_updated_data(coordinator.data)
+        return {
+            "titolo": c.get("cntTitle"),
+            "data": (c.get("pubDT") or "")[:10],
+            "testo": testo,
+            "allegati": [a.get("fileName") for a in c.get("attachments", [])],
+        }
 
     hass.services.async_register(
         DOMAIN,
@@ -586,8 +617,11 @@ def _registra_servizi(hass: HomeAssistant) -> None:
 
     async def aggiorna(call: ServiceCall) -> None:
         """Forza subito un aggiornamento, senza aspettare il ciclo periodico."""
-        for coordinator in (await _scelte(call)).values():
-            await coordinator.async_request_refresh()
+        configurate = _coordinatori(hass)
+        for chiave, coordinator in (await _scelte(call, forza=True)).items():
+            # il coordinatore di un anno al volo e' gia' aggiornato dalla scelta
+            if chiave in configurate:
+                await coordinator.async_request_refresh()
 
     hass.services.async_register(DOMAIN, SERVIZIO_AGGIORNA, aggiorna, schema=SCHEMA_ISTANZA)
 
