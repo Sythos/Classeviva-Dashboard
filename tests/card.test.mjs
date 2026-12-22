@@ -1350,3 +1350,82 @@ test("a card that leaves the page stops the retry and starts it again on return"
   card.connectedCallback();
   assert.equal(timer.size, 1);
 });
+
+/** Editor with stub controls. It records each event that the editor sends. */
+function editorAnni(config, anni = ["26/27"]) {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const editor = new (definiti.get("cvv-dashboard-card-editor"))();
+  const controlli = {};
+  editor.shadowRoot.querySelector = (nome) => {
+    const controllo = { addEventListener: (tipo, funzione) => { controllo[tipo] = funzione; } };
+    controlli[nome] = controllo;
+    return controllo;
+  };
+  const eventi = [];
+  editor.dispatchEvent = (evento) => eventi.push(evento);
+  const hass = (elenco) => ({
+    states: Object.fromEntries(elenco.map((anno, i) => [
+      `sensor.cvv_dashboard_mario_${i}_voti`, { attributes: { anno } },
+    ])),
+  });
+  editor.setConfig(config);
+  editor.hass = hass(anni);
+  // A browser shows the first option when no option has the "selected" mark.
+  const mostrato = () => {
+    const html = editor.shadowRoot.innerHTML;
+    const voce = /<option value="(\d*)" selected>([^<]*)</.exec(html) ||
+      /<option value="(\d*)"[^>]*>([^<]*)</.exec(html);
+    return { valore: voce[1], testo: voce[2] };
+  };
+  const scegli = (valore) => controlli["#anno"].change({ target: { value: valore } });
+  return { editor, eventi, mostrato, scegli, aggiorna: (elenco) => { editor.hass = hass(elenco); } };
+}
+
+test("the editor shows a configured year that no sensor has", () => {
+  const { editor, mostrato } = editorAnni({ anno_scolastico: "25/26" });
+  assert.deepEqual(mostrato(), { valore: "2025", testo: "25/26 · configurato, non confermato" });
+  assert.match(editor.shadowRoot.innerHTML, /<option value="2026" >26\/27<\/option>/);
+  assert.match(editor.shadowRoot.innerHTML, /<option value="">Automatico/);
+});
+
+test("the editor shows the configured year when there is no year sensor", () => {
+  const { mostrato } = editorAnni({ anno_scolastico: "25/26" }, []);
+  assert.equal(mostrato().valore, "2025");
+});
+
+test("the editor removes the mark when a sensor confirms the configured year", () => {
+  const { editor, eventi, mostrato, aggiorna } = editorAnni({ anno_scolastico: "25/26" });
+  aggiorna(["26/27", "25/26"]);
+  assert.deepEqual(mostrato(), { valore: "2025", testo: "25/26" });
+  assert.equal(editor.shadowRoot.innerHTML.match(/<option value="2025"/g).length, 1);
+  assert.doesNotMatch(editor.shadowRoot.innerHTML, /non confermato/);
+  assert.equal(eventi.length, 0);
+});
+
+test("the editor does not change the configuration when it opens", () => {
+  const config = { anno_scolastico: "25/26", selettore_anno: false };
+  const { editor, eventi, aggiorna } = editorAnni(config);
+  aggiorna(["26/27"]);
+  assert.equal(eventi.length, 0);
+  assert.deepEqual({ ...editor._config }, config);
+});
+
+test("the editor can select Automatic for a configured year without a sensor", () => {
+  const { eventi, mostrato, scegli } = editorAnni({ anno_scolastico: "25/26" });
+  // Automatic is not the shown value, so its selection sends a change event.
+  assert.notEqual(mostrato().valore, "");
+  scegli("");
+  assert.equal(eventi.length, 1);
+  assert.equal(eventi[0].type, "config-changed");
+  assert.equal("anno_scolastico" in eventi[0].detail.config, false);
+});
+
+test("the editor keeps the disabled selector and the configured year", () => {
+  const { editor, eventi, mostrato, scegli } = editorAnni({ anno_scolastico: "25/26", selettore_anno: false });
+  assert.equal(mostrato().valore, "2025");
+  assert.doesNotMatch(editor.shadowRoot.innerHTML, /id="sel" checked/);
+  scegli("");
+  assert.equal(eventi[0].detail.config.selettore_anno, false);
+  assert.equal("anno_scolastico" in eventi[0].detail.config, false);
+});
