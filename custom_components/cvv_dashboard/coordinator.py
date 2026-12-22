@@ -140,6 +140,13 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 self.api.copia_sessione_da(self._condiviso.api)
             try:
                 return await self._scarica_dati()
+            except ConfigEntryAuthFailed:
+                # Il coordinatore di un anno al volo non ha una voce: Home
+                # Assistant non avvia la riautenticazione da solo. La avvia la
+                # voce dell'istanza principale, che ignora le richieste doppie.
+                if self._condiviso is not None and self._condiviso.config_entry:
+                    self._condiviso.config_entry.async_start_reauth(self.hass)
+                raise
             finally:
                 if self._condiviso is not None and self.api.token:
                     self._condiviso.api.copia_sessione_da(self.api)
@@ -161,8 +168,10 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         primo_422 = self._primi_422().setdefault(self._retry_scope, adesso)
         if adesso - primo_422 < TOLLERANZA_422:
             return False
-        # Dopo la riautenticazione si riparte da zero.
-        self._azzera_422()
+        # Dopo la riautenticazione si riparte da zero. Un anno al volo lascia la
+        # scadenza: la consuma l'istanza principale, o la ricarica della voce.
+        if self._condiviso is None:
+            self._azzera_422()
         return True
 
     async def _scarica_dati(self) -> dict:
@@ -183,11 +192,14 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             self.api.token = None
             raise ConfigEntryAuthFailed(str(err)) from err
         except CvvDashboardApiError as err:
-            self._azzera_422()
+            # L'errore di un anno al volo non tocca il conteggio della voce.
+            if self._condiviso is None:
+                self._azzera_422()
             raise UpdateFailed(str(err)) from err
         except Exception as err:  # noqa: BLE001
             # anche il timeout: il conteggio dei 422 riparte
-            self._azzera_422()
+            if self._condiviso is None:
+                self._azzera_422()
             raise UpdateFailed(f"Errore imprevisto ClasseViva: {err}") from err
 
         self._azzera_422()
