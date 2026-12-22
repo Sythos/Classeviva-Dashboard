@@ -379,3 +379,26 @@ test("only the selected booked row is open", () => {
   assert.match(html, /data-colloquio="2" aria-expanded="true"/);
   assert.match(html, /data-colloquio="1" aria-expanded="false"/);
 });
+
+test("saved rows carry a stale notice after a failed read, until a valid refresh", () => {
+  const righe = [
+    { data: giorno(1), ora_inizio: "09:00", docente: "Docente A", stato: "disponibile" },
+    { id: "5", data: giorno(2), ora_inizio: "10:00", docente: "Docente B", stato: "prenotato" },
+  ];
+  for (const [stato, causa] of [["errore", /Aggiornamento non riuscito/], ["errore_dati", /Errore dati/]]) {
+    const { card, ent } = nuovaScheda(righe, stato);
+    const vecchia = card._vistaColloqui(ent);
+    assert.match(vecchia, causa);
+    assert.match(vecchia, /Questi dati possono non essere aggiornati/);
+    assert.match(vecchia, /Docente A/);
+    assert.match(vecchia, /Docente B/);
+    assert.match(vecchia, />Non aggiornato</);
+    assert.match(vecchia, /Prenotato \(non aggiornato\)/);
+    assert.doesNotMatch(vecchia, /Disponibile/);
+
+    ent.colloqui.attributes.stato_dati = "ok";
+    const nuova = card._vistaColloqui(ent);
+    assert.doesNotMatch(nuova, /avviso-colloqui|[Nn]on aggiornat/);
+    assert.match(nuova, />Disponibile</);
+  }
+});

@@ -21,6 +21,8 @@ Each section has the version number and the date of the release.
 - The card shows a warning above an old noticeboard list.
 - The update button stays available when the noticeboard list is empty.
 - A noticeboard list request without an answer stops after 10 seconds. The other data stays available.
+- The Colloqui view shows a warning when a read fails and saved rows remain.
+- The view then does not show a saved free slot as available.
 
 ## 0.4.22 - 2026-12-21
 
