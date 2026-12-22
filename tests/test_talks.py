@@ -672,6 +672,81 @@ class FullDayTests(unittest.TestCase):
         self.assertNotIn("new Date", vista[vista.index("c.ora_inizio"):][:200])
 
 
+class BookingFlagTests(unittest.TestCase):
+    """Parser behavior with made-up data.
+
+    The tests do not claim that the live portal returns these flags or values.
+    """
+
+    FALSI = (False, 0, "false", "0", " False ")
+    VERI = (True, 1, "true", "1", " TRUE ")
+    IGNOTI = (None, "", "no", "yes", "boh", 2, -1, 1.0, [], {}, [1], {"a": 1})
+
+    def _stato(self, **campi):
+        return talks.normalizza({"date": "2026-10-22", **campi})["stato"]
+
+    def _slot(self, frame_extra, *liberi):
+        frame = {"frameDate": "2026-10-22", "freeSlotTimeRange": list(liberi), **frame_extra}
+        return talks.unisci({"frames": [frame]}, [])
+
+    def test_false_values_are_not_booked(self):
+        for chiave in talks._CHIAVI_PRENOTATO:
+            for valore in self.FALSI:
+                with self.subTest(chiave=chiave, valore=valore):
+                    self.assertEqual(self._stato(**{chiave: valore}), "disponibile")
+
+    def test_true_values_are_booked(self):
+        for chiave in talks._CHIAVI_PRENOTATO:
+            for valore in self.VERI:
+                with self.subTest(chiave=chiave, valore=valore):
+                    self.assertEqual(self._stato(**{chiave: valore}), "prenotato")
+
+    def test_unknown_values_do_not_infer_a_booking(self):
+        for valore in self.IGNOTI:
+            with self.subTest(valore=valore):
+                self.assertEqual(self._stato(booked=valore), "disponibile")
+
+    def test_first_recognized_flag_wins(self):
+        self.assertEqual(self._stato(prenotato=False, booked=True), "disponibile")
+        self.assertEqual(self._stato(prenotato="boh", booked=True), "prenotato")
+
+    def test_free_slot_stays_free_in_a_frame_with_a_booked_flag(self):
+        for chiave in talks._CHIAVI_PRENOTATO:
+            with self.subTest(chiave=chiave):
+                voci = self._slot(
+                    {chiave.upper(): True},
+                    "09:00 - 09:10",
+                    {"time": "09:10 - 09:20"},
+                    {"time": "09:20 - 09:30", "booked": False},
+                )
+                self.assertEqual([v["stato"] for v in voci], ["disponibile"] * 3)
+
+    def test_booking_applies_only_to_the_exact_slot(self):
+        voci = self._slot(
+            {"booked": False},
+            {"time": "09:00 - 09:10"},
+            {"time": "09:10 - 09:20", "booked": "1"},
+            {"time": "09:20 - 09:30", "booked": "0"},
+        )
+        self.assertEqual(
+            [v["stato"] for v in voci], ["disponibile", "prenotato", "disponibile"])
+
+    def test_frame_without_free_slot_list_keeps_its_own_flag(self):
+        voci = talks.unisci({"frames": [{"date": "2026-10-22", "booked": True}]}, [])
+        self.assertEqual([v["stato"] for v in voci], ["prenotato"])
+
+    def test_real_booking_stays_booked_next_to_free_slots(self):
+        corpo = {"frames": [{
+            "frameDate": _prenotato(1)["talkDate"], "booked": True,
+            "freeSlotTimeRange": [{"time": "09:10 - 09:20"}],
+        }]}
+        voci = talks.unisci(corpo, {"talks": [_prenotato(1, booked="false")]})
+        self.assertEqual(
+            [(v["ora_inizio"], v["stato"]) for v in voci],
+            [("09:10", "disponibile"), ("09:00", "prenotato")])
+        self.assertEqual(talks.conta_prenotati(voci), 1)
+
+
 class SourceBoundaryTests(unittest.TestCase):
     """Checks on the source text: HA cannot be imported in these tests."""
 
