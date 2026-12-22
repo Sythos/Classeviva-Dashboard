@@ -11,6 +11,9 @@ Each section has the version number and the date of the release.
 - A failed request or an unknown page keeps the old rows. The sensors `Note` and `Scrutini` show `stato_dati: errore`.
 - The card shows a warning for such rows. It does not show an empty list after a failed read.
 - A notes page or a report page with an HTTP error status is now a failed read.
+- An invalid homework row from the portal no longer hides the valid Agenda copy.
+- A homework row must have a real date and a subject or a text.
+- A homework answer without a usable row shows as a data error. The saved rows stay.
 - The Colloqui view no longer reads the values `false` and `0` as a booking.
 - A free slot no longer gets the booking flag of its frame. Only a flag of that slot marks it as booked.
 - An empty first grade page of the web portal now saves an empty first-read baseline.
