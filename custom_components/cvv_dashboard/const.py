@@ -55,5 +55,7 @@ WEB_USER_AGENT = (
 
 # Ogni quanto aggiornare i dati (i token durano 90 minuti, quindi 30 è comodo).
 UPDATE_MINUTES = 30
+# Secondi di pausa dopo un aggiornamento fallito di un anno caricato su richiesta.
+ATTESA_DOPO_ERRORE = 300
 # Secondi di soli 422 al login prima di chiedere di nuovo la password.
 TOLLERANZA_422 = 3 * 60 * 60
