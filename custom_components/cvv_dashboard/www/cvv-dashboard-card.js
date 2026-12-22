@@ -609,6 +609,7 @@ class CvvDashboardCard extends HTMLElement {
     this._nome = "";
     this._anniServer = [];
     this._anniConfermati = false;
+    this._sensoreElenco = null;
     this._annoUtente = this._config.selettore_anno === false ? null : leggiAnnoSalvato(this._chiaveAnno());
     // Un hass arrivato prima della configurazione si rielabora con la configurazione nuova.
     if (this._hass) this.hass = this._hass;
@@ -705,6 +706,8 @@ class CvvDashboardCard extends HTMLElement {
       this._anno = risposta.anno;
       this._anniServer = Array.isArray(risposta.anni) ? risposta.anni.filter(Number.isInteger) : [];
       this._anniConfermati = true;
+      // The next request about a year without a sensor uses the account of this list.
+      this._sensoreElenco = scelto.entity.entity_id;
       if (scelto.daConfermare) {
         this._impronta = null;
         this.hass = this._hass;
@@ -851,6 +854,7 @@ class CvvDashboardCard extends HTMLElement {
     const config = this._config || {};
     const stati = this._hass.states;
     if (config.voti && stati[config.voti]) return stati[config.voti];
+    if (this._sensoreElenco && stati[this._sensoreElenco]) return stati[this._sensoreElenco];
     const filtro = String(config.account || config.studente || "").toLowerCase();
     const id = Object.keys(stati).find((chiave) =>
       chiave.startsWith("sensor.") && chiave.includes("cvv_dashboard") && chiave.includes("voti") &&
