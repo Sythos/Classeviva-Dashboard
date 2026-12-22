@@ -146,6 +146,45 @@ def _comunicazione_valida(voce) -> bool:
     )
 
 
+_TESTI_VOTO = ("evtDate", "subjectDesc", "componentDesc", "evtCode", "notesForFamily")
+_VALORI_VOTO = ("displayValue", "decimalValue")
+_TESTI_AGENDA = (
+    "evtDatetimeBegin", "evtDatetimeEnd", "evtDateBegin", "evtDateEnd", "evtDate",
+    "subjectDesc", "notes", "authorName", "evtCode", "tipo",
+)
+
+
+def _voto_valido(voce) -> bool:
+    """True se la riga REST di un voto ha una forma leggibile. Assenti o null ammessi."""
+    return (
+        isinstance(voce, dict)
+        and all(isinstance(voce.get(k), (str, type(None))) for k in _TESTI_VOTO)
+        and all(isinstance(voce.get(k), (str, int, float, type(None))) for k in _VALORI_VOTO)
+    )
+
+
+def _evento_valido(voce) -> bool:
+    """True se la riga REST dell'agenda ha una forma leggibile. Assenti o null ammessi."""
+    return isinstance(voce, dict) and all(
+        isinstance(voce.get(k), (str, type(None))) for k in _TESTI_AGENDA
+    )
+
+
+def _righe_valide(body, chiave: str, valida) -> list:
+    """Righe leggibili di una risposta REST; una riga errata non scarta le altre.
+
+    I messaggi non contengono mai valori della risposta.
+    """
+    righe = body.get(chiave) if isinstance(body, dict) else None
+    if not isinstance(righe, list):
+        _LOGGER.warning("%s: risposta REST non utilizzabile", chiave)
+        return []
+    buone = [riga for riga in righe if valida(riga)]
+    if len(buone) < len(righe):
+        _LOGGER.warning("%s: scartate %d righe REST non valide", chiave, len(righe) - len(buone))
+    return buone
+
+
 class CvvDashboardApi:
     """Gestisce login, scelta del server/anno e download dei dati."""
 
@@ -460,7 +499,8 @@ class CvvDashboardApi:
 
         # --- Voti (+ media) --- risorsa legata all'anno ---------------------
         grades_body, gr_host, gr_year = await self._get_year_bound("grades")
-        grades = (grades_body or {}).get("grades", []) if isinstance(grades_body, dict) else []
+        # senza host la richiesta e' fallita ed e' gia' nel log
+        grades = _righe_valide(grades_body, "grades", _voto_valido) if gr_host else []
         result["grades"] = grades
         result["grades_year"] = gr_year
         result["media"] = _average(grades)
@@ -527,8 +567,8 @@ class CvvDashboardApi:
                 f"/rest/v1/students/{self.student_id}/agenda/all/{anno}0901/{anno + 1}0831",
                 self._token_per(host),
             )
-            if ag_status == 200 and isinstance(ag_body, dict):
-                result["agenda"] = ag_body.get("agenda", [])
+            if ag_status == 200:
+                result["agenda"] = _righe_valide(ag_body, "agenda", _evento_valido)
 
         return result
 
