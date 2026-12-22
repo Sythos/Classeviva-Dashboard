@@ -334,6 +334,22 @@ def parse_eventi(eventi: list[dict]) -> list[dict]:
     return fuori
 
 
+def _eventi_validi(eventi) -> bool:
+    """True for a list of events that `parse_eventi` can read.
+
+    An empty list is valid. A list with items needs at least one start date.
+    """
+    if not isinstance(eventi, list):
+        return False
+    campi = ("start", "end", "tipo", "materia_desc", "autore_desc", "title")
+    if not all(
+        isinstance(e, dict) and all(isinstance(e.get(c) or "", str) for c in campi)
+        for e in eventi
+    ):
+        return False
+    return not eventi or any(e.get("start") for e in eventi)
+
+
 def chiave_titolo(titolo: str | None) -> str:
     """Titolo ridotto a forma confrontabile fra portale e API REST.
 
@@ -845,6 +861,11 @@ class CvvDashboardWebApi:
                 pagina = await resp.text()
                 if "login.php" in str(resp.url):
                     return self._fallita("redirect al login", resp.url)
+                if resp.status != 200:
+                    return self._fallita(
+                        f"stato HTTP {resp.status}", resp.url,
+                        definitiva=resp.status not in (401, 403),
+                    )
 
             def _var(nome: str) -> str:
                 m = re.search(_RE_VAR_JS.format(nome=nome), pagina)
@@ -882,6 +903,13 @@ class CvvDashboardWebApi:
                 stato = resp.status
                 tipo = resp.headers.get("Content-Type", "")
                 testo = await resp.text()
+                if "login.php" in str(resp.url):
+                    return self._fallita("redirect al login", resp.url)
+                if stato != 200:
+                    return self._fallita(
+                        f"stato HTTP {stato}", resp.url,
+                        definitiva=stato not in (401, 403),
+                    )
         except aiohttp.ClientError as err:
             _LOGGER.debug("Agenda non scaricata da %s: %s", host, err)
             return self._fallita(f"errore di rete ({type(err).__name__})")
@@ -900,7 +928,9 @@ class CvvDashboardWebApi:
                 f"pagina agenda: {len(pagina)} caratteri, {_riassunto_html(pagina)})",
                 url,
             )
-        return eventi if isinstance(eventi, list) else []
+        if not _eventi_validi(eventi):
+            return self._fallita("risposta agenda in un formato non valido", url)
+        return eventi
 
     # ------------------------------------------------------------------ note
 
@@ -1177,31 +1207,33 @@ class CvvDashboardWebApi:
 
     async def async_fetch_agenda(self, piani: list[tuple[str, int | None, bool]]) -> dict:
         """Scarica l'agenda (compiti, annotazioni, prenotazioni) con gli stessi piani."""
-        # "stato" is "ok" when at least one request answered, also with an empty list.
+        # "stato" is "ok" when a request gives events, or when all requests
+        # give a valid empty list.
         risultato: dict = {
             "agenda": [], "anno": None, "anno_inizio": None, "fonte": None, "stato": "errore",
         }
+        fallita = False
 
         for host, anno, storico in piani:
             eventi = await self._con_sessione(
                 host, storico, lambda: self._scarica_eventi(host, anno), "agenda"
             )
-            if eventi is not None:
-                risultato["stato"] = "ok"
+            if eventi is None:
+                fallita = True
+                continue
             if not eventi:
                 _LOGGER.debug("Nessun evento in agenda su %s (anno %s)", host, anno)
                 continue
 
-            normalizzati = parse_eventi(eventi)
-            if not normalizzati:
-                continue
-
-            risultato["agenda"] = normalizzati
+            risultato["stato"] = "ok"
+            risultato["agenda"] = parse_eventi(eventi)
             risultato["anno"] = f"{anno}/{anno + 1}" if anno else None
             risultato["anno_inizio"] = anno
             risultato["fonte"] = host
             return risultato
 
+        if not fallita:
+            risultato["stato"] = "ok"
         return risultato
 
 

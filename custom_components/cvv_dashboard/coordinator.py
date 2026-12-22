@@ -297,6 +297,9 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 if chiave == "assenze":
                     # l'anno dell'elenco tenuto resta quello della lettura buona
                     data["assenze_anno"] = vecchi.get("assenze_anno")
+                elif chiave == "agenda":
+                    data["agenda_anno"] = vecchi.get("agenda_anno")
+                    data["agenda_fonte"] = vecchi.get("agenda_fonte")
                 _LOGGER.debug("Sezione '%s' non aggiornata: tengo il dato precedente", chiave)
 
     async def _aggiungi_note_web(self, data: dict) -> None:
@@ -538,7 +541,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         """
         data.setdefault("agenda_fonte", "rest")
         web = await self._chiedi_al_portale("agenda", self.web.async_fetch_agenda)
-        # "errore" only when no portal request answered; an empty answer is valid.
+        # "errore": a portal read failed and no events came. A valid empty list is "ok".
         data["agenda_stato"] = (web or {}).get("stato", "errore")
         if not web or not web.get("agenda"):
             return
