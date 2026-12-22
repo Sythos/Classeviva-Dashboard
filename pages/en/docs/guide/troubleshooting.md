@@ -20,10 +20,11 @@ Open **HACS** and search for **CVV Dashboard** in the standard list. Then follow
 - ClasseViva can answer a login with error 422 although the password is correct.
 - During data updates, the integration tries again. Data updates occur when an entry loads, at regular intervals and when you select **Aggiorna**.
 - The integration asks for the password at the first data update after 3 hours of error 422.
-- After a 422 answer, the integration waits at least 25 minutes before the next automatic login. This also applies when Home Assistant starts. Many logins in a short time can block the IP address.
+- The first 422 answer starts the 3-hour tolerance. While it is active, the integration waits at least 25 minutes after a 422 answer before the next automatic login. This also applies to the retries during the start of Home Assistant. Many logins in a short time can block the IP address.
+- After the 3 hours, the next data update can try the login, also less than 25 minutes after the last 422 answer. If the answer is still 422, the integration asks for the password.
 - The 3 hours do not apply to the account forms. These forms add the integration, re-authenticate, or change the password, year or server in **Configure**.
 - An account form shows an error immediately after a 422 answer. The message says that the credentials are wrong or the account is locked. One such result does not prove that the password is wrong.
-- Each configured entry has its own 3-hour timer. Home Assistant keeps the timer only in memory. A restart clears it, and the next 422 starts it again.
+- Each configured entry has its own 3-hour timer and 25-minute pause. Home Assistant keeps them only in memory. A restart of Home Assistant or a reload of a loaded entry clears them. The next 422 answer starts them again.
 - Do not repeat failed logins. Many failed attempts can block the account for about 60 minutes.
 - A connection or API key error can require a newer CVV Dashboard release. Check HACS for an update.
 
