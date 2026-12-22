@@ -760,7 +760,10 @@ class CvvDashboardCard extends HTMLElement {
       this._anniConfermati = true;
       // The next request about a year without a sensor uses the account of this list.
       this._sensoreElenco = scelto.entity.entity_id;
-      if (scelto.daConfermare) {
+      // The new list can change the Automatic year: select again before the card draws.
+      // A manual or fixed year stays the same, so no second request starts for it.
+      const nuovo = scelto.daConfermare ? null : this._selezionaAnno();
+      if (scelto.daConfermare || (nuovo && nuovo.anno !== scelto.anno)) {
         this._impronta = null;
         this.hass = this._hass;
         return;
