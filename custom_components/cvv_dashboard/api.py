@@ -165,6 +165,12 @@ def _voto_valido(voce) -> bool:
     )
 
 
+def _voti_leggibili(body) -> bool:
+    """True se la risposta dei voti e' un elenco vuoto o ha almeno una riga leggibile."""
+    righe = body.get("grades") if isinstance(body, dict) else None
+    return isinstance(righe, list) and (not righe or any(map(_voto_valido, righe)))
+
+
 def _evento_valido(voce) -> bool:
     """True se la riga REST dell'agenda ha una forma leggibile. Assenti o null ammessi."""
     return isinstance(voce, dict) and all(
@@ -289,7 +295,8 @@ class CvvDashboardApi:
         # Anni di inizio elencati nel portfolio, dal piu' recente (vuoto se non letti).
         self.anni_portfolio: list[int] = []
         # True se il server dell'anno in corso rifiuta i voti: l'anno non e' ancora
-        # partito. Una richiesta fallita non cambia questo stato.
+        # partito. Una richiesta fallita o una risposta non valida non cambia
+        # questo stato.
         self.anno_non_iniziato = False
         # Anno in corso che ha gia' dato dati, anche se il server rifiuta i voti.
         self.anno_con_dati: int | None = None
@@ -503,6 +510,8 @@ class CvvDashboardApi:
         La richiesta dei voti segue `piani_anno` e decide se l'anno e' partito,
         finche' l'anno in corso non ha dato dati.
         Una richiesta fallita (rete, 5xx) non passa mai all'anno concluso.
+        Una risposta dei voti non valida non dice che l'anno e' partito: se non
+        lo era, resta il ripiego sull'anno concluso.
 
         Ritorna (body, host_usato, anno_inizio) oppure (None, None, None).
         Con `tollera_negato` un 401/403 non azzera il token e non solleva errori.
@@ -518,9 +527,15 @@ class CvvDashboardApi:
             status, body = await self._get(host, f"{base}/{resource}", token)
             fallita = status is None or status >= 500 or status in STATI_TEMPORANEI
             if voti and not storico and self.anno is None and not fallita and status not in (401, 403):
-                self.anno_non_iniziato = status != 200
+                if status != 200:
+                    self.anno_non_iniziato = True
+                elif _voti_leggibili(body):
+                    self.anno_non_iniziato = False
             if status == 200:
-                return body, host, anno
+                if not (voti and not storico and self.anno_non_iniziato):
+                    return body, host, anno
+                _LOGGER.warning("grades: risposta REST non utilizzabile su %s", host)
+                continue
 
             if status in (401, 403) and tollera_negato:
                 _LOGGER.debug("%s su %s: accesso negato (%s)", resource, host, status)
@@ -577,8 +592,7 @@ class CvvDashboardApi:
         result["grades"] = grades
         result["grades_year"] = gr_year
         # una risposta senza nessuna riga leggibile non e' un elenco vuoto valido
-        righe = grades_body.get("grades") if isinstance(grades_body, dict) else None
-        valida = bool(gr_host) and isinstance(righe, list) and (bool(grades) or not righe)
+        valida = bool(gr_host) and _voti_leggibili(grades_body)
         result["grades_stato"] = "ok" if valida else "errore"
         result["media"] = _average(grades)
 
