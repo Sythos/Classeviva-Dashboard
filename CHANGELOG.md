@@ -7,6 +7,8 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- In Automatic mode, the card now selects the year again after it gets the list of years.
+- The card requests a newer year before it shows data. The year menu and the data show the same year.
 - A malformed note row in the REST answer no longer stops the notes sensor or the card.
 - The integration skips that row and keeps the valid rows. It writes a warning in the log.
 - A note answer without a usable row shows as a data error, not as an empty list.
