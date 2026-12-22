@@ -40,6 +40,26 @@ class NormalizeTests(unittest.TestCase):
         for body in (None, "x", {}, {"lessons": "x"}, [1, "a"]):
             self.assertEqual(lessons.normalizza(body), [])
 
+    def test_only_real_iso_or_compact_dates_are_kept(self):
+        for data in ("2028-02-29", "20280229"):
+            self.assertEqual(lessons.normalizza([{"evtDate": data}])[0]["data"], "2028-02-29")
+        for data in (
+            None, "", "2026-02-31", "20260231", "2027-02-29", "2026-13-01", "202610-30",
+            "2026-1030", "2026-10-30x", "2026-10-30T08:00:00", "2026-W05-1", "30/10/2026",
+        ):
+            self.assertEqual(lessons.normalizza([{"evtDate": data}]), [], data)
+        self.assertEqual(lessons.normalizza([{}]), [])
+
+    def test_mixed_list_keeps_the_usable_rows(self):
+        body = {"lessons": [
+            {"evtDate": "2026-02-31"}, {"evtDate": "2026-10-30"}, {}, "a",
+            {"evtDate": "2026-10-29", "lessonArg": {}}, {"evtDate": "20261028"},
+        ]}
+        self.assertTrue(lessons.valido(body))
+        self.assertEqual(
+            [v["data"] for v in lessons.normalizza(body)], ["2026-10-30", "2026-10-28"]
+        )
+
 
 class ValidationTests(unittest.TestCase):
     def test_supported_shapes_and_empty_lists_are_valid(self):
@@ -51,7 +71,10 @@ class ValidationTests(unittest.TestCase):
         for body in (
             None, "x", 1, {}, {"error": "x"}, {"lessons": None}, {"lessons": "x"},
             {"lessons": {}}, [1], {"lessons": [{}, "a"]}, [{"evtDate": 20261030}],
-            [{"lessonArg": {}}], [{"evtHPos": []}], [{"evtDuration": {}}],
+            [{"evtDate": "2026-10-30", "lessonArg": {}}],
+            [{"evtDate": "2026-10-30", "evtHPos": []}],
+            [{"evtDate": "2026-10-30", "evtDuration": {}}],
+            [{}], [{"evtDate": None}], {"lessons": [{"evtDate": "2026-02-31"}, {}]},
         ):
             self.assertFalse(lessons.valido(body), body)
 

@@ -4,10 +4,14 @@
 """Lezioni (argomenti svolti): normalizzazione e ordine, senza dipendenze di rete."""
 from __future__ import annotations
 
+import re
 from datetime import date, timedelta
 
 # Giorni letti all'indietro, oggi compreso: l'ultima settimana.
 GIORNI_INDIETRO = 6
+
+# Le sole forme di data ammesse: ISO e compatta.
+_RE_DATA = re.compile(r"([0-9]{4})(-?)([0-9]{2})\2([0-9]{2})")
 
 
 def intervallo(oggi: date) -> tuple[date, date]:
@@ -15,11 +19,16 @@ def intervallo(oggi: date) -> tuple[date, date]:
     return oggi - timedelta(days=GIORNI_INDIETRO), oggi
 
 
-def _data_iso(valore) -> str:
-    testo = str(valore or "")[:10]
-    if len(testo) == 8 and testo.isdigit():
-        return f"{testo[:4]}-{testo[4:6]}-{testo[6:]}"
-    return testo
+def _data_iso(valore) -> str | None:
+    """"AAAA-MM-GG" per una data reale in forma ISO o compatta, altrimenti None."""
+    trovata = _RE_DATA.fullmatch(valore) if isinstance(valore, str) else None
+    if not trovata:
+        return None
+    anno, _, mese, giorno = trovata.groups()
+    try:
+        return date(int(anno), int(mese), int(giorno)).isoformat()
+    except ValueError:
+        return None
 
 
 def _testo(valore) -> str:
@@ -33,10 +42,13 @@ def _elenco(body):
 
 
 def _riga_valida(voce) -> bool:
-    """True se la riga ha una forma leggibile. I campi assenti o null sono ammessi."""
-    if not isinstance(voce, dict):
+    """True se la riga e' usabile: data reale e campi leggibili.
+
+    I campi diversi dalla data possono essere assenti o null.
+    """
+    if not isinstance(voce, dict) or _data_iso(voce.get("evtDate")) is None:
         return False
-    testi = ("evtDate", "subjectDesc", "lessonType", "authorName", "lessonArg")
+    testi = ("subjectDesc", "lessonType", "authorName", "lessonArg")
     if any(not isinstance(voce.get(k), (str, type(None))) for k in testi):
         return False
     return all(
@@ -45,19 +57,19 @@ def _riga_valida(voce) -> bool:
 
 
 def valido(body) -> bool:
-    """True solo per una forma supportata: un elenco vuoto ma valido conta."""
+    """True per un elenco vuoto, o con almeno una riga usabile."""
     lezioni = _elenco(body)
-    return lezioni is not None and all(map(_riga_valida, lezioni))
+    return lezioni is not None and (not lezioni or any(map(_riga_valida, lezioni)))
 
 
 def normalizza(body) -> list[dict]:
-    """Porta le lezioni a un elenco uniforme, senza fermarsi sui campi mancanti."""
+    """Porta le righe usabili a un elenco uniforme e scarta le altre."""
     lezioni = _elenco(body)
     if lezioni is None:
         return []
     out = []
     for e in lezioni:
-        if not isinstance(e, dict):
+        if not _riga_valida(e):
             continue
         ora = e.get("evtHPos")
         durata = e.get("evtDuration")
