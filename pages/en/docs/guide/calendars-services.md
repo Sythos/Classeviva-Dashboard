@@ -99,8 +99,7 @@ Home Assistant also rejects an `anno` value that is not a whole number in the pe
 
 ### Examples
 
-Replace `01ARZ3NDEKTSV4RRFFQ69G5FAV` with the `entry_id` of your entry. In Home Assistant 2024.7, use `service:` as the key, not `action:`.
-
+Replace `01ARZ3NDEKTSV4RRFFQ69G5FAV` with the `entry_id` of your entry.
 Refresh the data of one entry for the school year `25/26`:
 
 ```yaml
