@@ -249,15 +249,19 @@ class CvvDashboardApi:
     def anni_disponibili(self) -> list[int]:
         """Anni di inizio che si possono chiedere, dal piu' recente.
 
-        Se il portfolio ne elenca piu' di uno si usa quell'elenco. Altrimenti si
-        offrono solo l'anno in corso e quello appena concluso, gli unici server
-        che il client sa gia' raggiungere.
+        E' l'unica regola per il menu della card, le richieste al volo, la
+        configurazione e le opzioni: gli anni del portfolio, piu' quello appena
+        concluso, che serve da ripiego quando il nuovo anno non e' partito.
         """
-        if len(self.anni_portfolio) > 1:
-            return list(self.anni_portfolio)
-        if self.newest_yy:
-            return [self.newest_yy, self.newest_yy - 1]
-        return []
+        if not self.newest_yy:
+            return []
+        return sorted(
+            {self.newest_yy, self.newest_yy - 1, *self.anni_portfolio}, reverse=True
+        )
+
+    def anno_supportato(self, anno: int | None) -> bool:
+        """True se si puo' scegliere l'anno; None segue il piu' recente."""
+        return anno is None or anno in self.anni_disponibili()
 
     def _headers(self, token: str | None = None) -> dict[str, str]:
         h = {
