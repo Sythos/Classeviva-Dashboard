@@ -7,6 +7,9 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- A passive check now confirms a note read only with the row that has the same event code and ID.
+- A different note or the length of the list cannot confirm a read.
+- The result is uncertain if that row is missing or if the rows with that ID disagree.
 - An empty first grade page of the web portal now saves an empty first-read baseline.
 - A grade that appears later gets the date of its first read.
 - A grade page with an HTTP error status is now a failed read.
