@@ -13,6 +13,11 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- An absence record without a valid date is now ignored. The valid records stay.
+- An absence list with only invalid records is now an error. The last good list stays.
+- Only the values `true` and `false` of the register give a confirmed justification state.
+- All other values show as `Stato non confermato`. The text `false` no longer shows as justified.
+- The absence counter does not include these records. The new attribute `non_confermate` counts them.
 - In Automatic mode, the card now selects the year again after it gets the list of years.
 - The card requests a newer year before it shows data. The year menu and the data show the same year.
 - A valid empty notes page or report page now removes the old rows of that school year.
