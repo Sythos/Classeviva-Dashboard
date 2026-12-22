@@ -64,9 +64,9 @@ Sostituisci i valori degli account con quelli negli ID delle entità. Dopo un ag
 
 Se ometti `studenti`, il pannello mostra tutti gli account configurati in ordine alfabetico. Non usare sia l'opzione automatica del menu laterale sia un pannello manuale con lo stesso percorso.
 
-## Avviso di aggiornamento HACS
+## Avviso di aggiornamento
 
-In una versione che supporta questa funzione, HACS può mostrare un **!** giallo prima del nome dello studente in ogni card e nel selettore degli studenti. Selezionalo per aprire la pagina Aggiornamenti di Home Assistant. HACS deve segnalare un aggiornamento e l'utente Home Assistant deve avere i diritti di amministratore. Le release precedenti potrebbero non avere questa funzione.
+Un **!** giallo può comparire prima del nome dello studente in ogni card e nel selettore degli studenti. Selezionalo per aprire **Impostazioni > Aggiornamenti**. Il Marketplace deve segnalare un aggiornamento e l'utente Home Assistant deve avere i diritti di amministratore.
 
 ## Anni scolastici separati
 

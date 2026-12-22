@@ -47,17 +47,47 @@ class NormalizeTests(unittest.TestCase):
         self.assertEqual(secondo["ora"], "11:30")
 
     def test_missing_fields_and_bad_bodies(self):
-        self.assertEqual(absences.normalizza({"events": [{}]})[0]["tipo"], "altro")
-        for body in (None, "x", {}, {"events": "x"}, [1, None]):
+        self.assertEqual(absences.normalizza([{"evtDate": "2026-10-01"}])[0]["tipo"], "altro")
+        for body in (None, "x", {}, {"events": "x"}, [1, None], {"events": [{}]}):
             self.assertEqual(absences.normalizza(body), [])
 
-    def test_compact_date(self):
-        self.assertEqual(absences.normalizza([_evento("ABA0", "20261001")])[0]["data"], "2026-10-01")
+    def test_only_booleans_are_a_confirmed_state(self):
+        for valore, atteso in (
+            (True, True), (False, False), (None, None), ("false", None), ("true", None),
+            (0, None), (1, None), ("", None), ("N", None), ([], None), ({}, None),
+        ):
+            with self.subTest(valore=valore):
+                evento = _evento("ABA0", "2026-10-01", isJustified=valore)
+                self.assertIs(absences.normalizza([evento])[0]["giustificata"], atteso)
+
+    def test_missing_state_is_not_confirmed(self):
+        evento = {"evtCode": "ABA0", "evtDate": "2026-10-01"}
+        self.assertIsNone(absences.normalizza([evento])[0]["giustificata"])
+
+    def test_accepted_dates(self):
+        for valore in ("2026-10-01", "20261001", "2026-10-01T08:00:00+02:00", "2026-10-01 08:00"):
+            with self.subTest(valore=valore):
+                voci = absences.normalizza([_evento("ABA0", valore)])
+                self.assertEqual(voci[0]["data"], "2026-10-01")
+
+    def test_malformed_dates_are_dropped(self):
+        for valore in (None, "", "garbage", "2026-13-01", "2026-02-30", "20261301",
+                       "01/10/2026", "2026-10-01xyz", 20261001, {}):
+            with self.subTest(valore=valore):
+                body = {"events": [_evento("ABA0", valore)]}
+                self.assertEqual(absences.normalizza(body), [])
+                self.assertFalse(absences.valido(body))
+
+    def test_mixed_list_keeps_the_valid_rows(self):
+        body = {"events": [None, {}, _evento("ABA0", "bad"), _evento("ABR0", "2026-10-02")]}
+        self.assertTrue(absences.valido(body))
+        self.assertEqual([v["tipo"] for v in absences.normalizza(body)], ["ritardo"])
 
     def test_valid_shapes(self):
-        for body in ([], {"events": []}, {"absences": []}, {"events": [{}]}, [_evento("ABA0", "2026-10-01")]):
+        for body in ([], {"events": []}, {"absences": []}, [_evento("ABA0", "2026-10-01")]):
             self.assertTrue(absences.valido(body), body)
-        for body in (None, "x", {}, {"events": "x"}, {"other": []}, 5):
+        for body in (None, "x", {}, {"events": "x"}, {"other": []}, 5,
+                     [None], {"events": [None]}, {"events": [{}]}, {"absences": [1]}):
             self.assertFalse(absences.valido(body), body)
 
     def test_empty_list(self):

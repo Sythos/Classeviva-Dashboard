@@ -17,7 +17,7 @@ CVV Dashboard usa etichette in italiano, come nella card. I simboli restano acca
 | ✎ | Annotazioni | Annotazioni dei docenti e note disciplinari. |
 | ★ | Scrutini | Pagelle e pagellini pubblicati. Puoi scaricarli dalla card. |
 | 📝 | Compiti | Compiti assegnati, per data, [da oggi in poi](#date-di-agenda-e-compiti). |
-| ⏱ | Assenze e Ritardi | Assenze, ritardi e uscite dell'anno, dalla più recente. Verde indica giustificata, rosso indica da giustificare. La vista è in sola lettura. |
+| ⏱ | Assenze e Ritardi | Assenze, ritardi e uscite dell'anno, dalla più recente. Verde indica giustificata, rosso indica da giustificare. **Stato non confermato** indica che il registro non dà uno stato chiaro. La vista è in sola lettura. |
 | ☎ | Colloqui | Slot di ricevimento dei docenti per oggi e i 27 giorni dopo. La vista è in sola lettura e per gli account genitore. Un colloquio prenotato mostra lo stato **Prenotato**. Apri la riga per vedere i dettagli che il registro restituisce, come docente, materia, data, orario, luogo e modalità. Un link di riunione e i messaggi compaiono solo se il registro li restituisce. Se la lettura non riesce, le righe salvate restano visibili con un avviso e sono segnate come non aggiornate. |
 
 ## Date di Agenda e Compiti
@@ -64,11 +64,11 @@ Il valore `vista` `combo` mostra tutte le viste disponibili. Il valore `note` ap
 
 Il selettore dell'anno compare quando è disponibile più di un anno. La scelta resta nel browser. Ogni studente ha una scelta separata.
 
-## Avviso di aggiornamento HACS
+## Avviso di aggiornamento
 
-In una versione che supporta questa funzione, un **!** giallo può comparire prima del nome dello studente sulla card o nel pannello. Significa che HACS segnala un aggiornamento di CVV Dashboard.
+Un **!** giallo può comparire prima del nome dello studente sulla card o nel pannello. Significa che il Marketplace segnala un aggiornamento di CVV Dashboard.
 
-Seleziona il simbolo per aprire la pagina Aggiornamenti di Home Assistant. Installa l'aggiornamento da lì. Il simbolo non installa l'aggiornamento. Il simbolo compare solo se HACS è installato, se HACS segnala un aggiornamento e se l'utente Home Assistant ha i diritti di amministratore. Le release precedenti potrebbero non avere questa funzione.
+Seleziona il simbolo per aprire **Impostazioni > Aggiornamenti**. Installa l'aggiornamento da lì. Il simbolo non installa l'aggiornamento. Il simbolo compare solo se il Marketplace segnala un aggiornamento e l'utente Home Assistant ha i diritti di amministratore.
 
 ## Opzioni della card
 
