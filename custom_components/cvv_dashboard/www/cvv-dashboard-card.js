@@ -363,6 +363,7 @@ const STILE = `
   .assenza .stato-assenza { font-weight: 600; }
   .assenza.giustificata .stato-assenza { color: var(--success-color, #2e7d32); }
   .assenza.da-giustificare .stato-assenza { color: var(--error-color, #c62828); }
+  .assenza.non-confermata .stato-assenza { color: var(--warning-color, #b26a00); }
   .colloquio { padding: 8px 0; border-bottom: 1px solid var(--divider-color); }
   .anima .colloquio { animation: entra .4s ease both; animation-delay: var(--ritardo); }
   .riga-colloquio { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%;
@@ -1795,12 +1796,18 @@ class CvvDashboardCard extends HTMLElement {
         const giorno = isNaN(d)
           ? a.data || ""
           : d.toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
-        const ok = !!a.giustificata;
-        return `<div class="assenza ${ok ? "giustificata" : "da-giustificare"}" style="--ritardo:${Math.min(i * 0.04, 0.4)}s">
+        // only the booleans are a confirmed state
+        const [classe, stato] =
+          a.giustificata === true
+            ? ["giustificata", "✔ Giustificata"]
+            : a.giustificata === false
+              ? ["da-giustificare", "✖ Da giustificare"]
+              : ["non-confermata", "? Stato non confermato"];
+        return `<div class="assenza ${classe}" style="--ritardo:${Math.min(i * 0.04, 0.4)}s">
           <span class="data">${this._esc(giorno)}</span>
           <span class="ora">${this._esc(a.ora || "")}</span>
           <span class="tit">${tipi[a.tipo] || "Evento"}</span>
-          <span class="stato-assenza">${ok ? "✔ Giustificata" : "✖ Da giustificare"}</span>
+          <span class="stato-assenza">${stato}</span>
           ${a.motivo ? `<span class="motivo">${this._esc(a.motivo)}</span>` : ""}
         </div>`;
       })
