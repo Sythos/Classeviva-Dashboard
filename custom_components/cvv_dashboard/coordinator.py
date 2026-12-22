@@ -59,7 +59,7 @@ from .const import (
 )
 from .first_read import STORE_VERSION, PrimaLettura, chiave_ambito
 from .lessons import intervallo as intervallo_lezioni
-from .notes import stato_nota, stessa_riga, trova
+from .notes import righe_della_nota, stato_nota, trova
 from .talks import intervallo
 from .web import CvvDashboardWebApi, CvvDashboardWebError, chiave_titolo
 
@@ -473,8 +473,8 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         """Legge una sola nota su richiesta dell'utente: registra la presa visione.
 
         Ritorna {"esito", "testo"}. Esito: "letta" (confermata dal portale),
-        "errore" (lettura non registrata), "incerta" (richiesta inviata senza
-        conferma) oppure "non_trovata". Prima della richiesta l'elenco viene
+        "errore" (lettura non registrata), "incerta" (stato della nota non
+        confermato) oppure "non_trovata". Prima della richiesta l'elenco viene
         riletto senza effetti: cosi' dopo un esito incerto non si invia di nuovo
         una lettura che il portale ha gia' registrato.
         """
@@ -489,11 +489,13 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 return {"esito": "letta", "testo": nota.get("testo") or ""}
 
             nuove = await self._rileggi_note(nota)
-            stato = stato_nota(self.data["note_web"], nuove, nota)
+            if nuove is None:
+                return {"esito": "errore", "testo": ""}
+            stato = stato_nota(nuove, nota)
             if stato == "letta":
                 return self._pubblica_note(nuove, nota)
             if stato != "non_letta":
-                return {"esito": "errore", "testo": ""}
+                return {"esito": "incerta", "testo": ""}
 
             esito, testo = await self.web.async_segna_nota_letta(
                 nota["host"], student_id, nota["evento_codice"], nota["nota_id"]
@@ -505,7 +507,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
 
             # Manca il testo o la conferma: si controlla con una richiesta passiva.
             nuove = await self._rileggi_note(nota)
-            stato = stato_nota(self.data["note_web"], nuove, nota)
+            stato = stato_nota(nuove, nota)
             if stato == "letta":
                 return self._pubblica_note(nuove, nota)
             # un elenco che la mostra ancora da leggere smentisce la conferma
@@ -535,13 +537,13 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
 
     def _pubblica_note(self, nuove: list[dict], nota: dict) -> dict:
         """Sostituisce l'elenco con quello riletto, che conferma la lettura."""
-        riga = stessa_riga(nuove, nota)
-        if riga is not None:
-            riga["letta_ora"] = True
+        # stato_nota "letta" garantisce una sola riga con quegli identificatori
+        riga = righe_della_nota(nuove, nota)[0]
+        riga["letta_ora"] = True
         self.data["note_web"] = nuove
         self.data["note_web_stato"] = "ok"
         self.async_set_updated_data(self.data)
-        return {"esito": "letta", "testo": (riga or {}).get("testo") or ""}
+        return {"esito": "letta", "testo": riga.get("testo") or ""}
 
     async def _aggiungi_colloqui(self, data: dict) -> None:
         """Colloqui con i docenti, in sola lettura, per oggi e i 27 giorni dopo.
