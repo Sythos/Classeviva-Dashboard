@@ -37,6 +37,7 @@ Each section has the version number and the date of the release.
 - An unread notice keeps its read button after the card loads its text.
 - The guides now describe the automatic school-year selection correctly.
 - The guides and the README now describe the label of the active tab on narrow cards.
+- A malformed or slow notice text answer no longer stops the update. The notice stays in the list without its text.
 
 ## 0.4.22 - 2026-12-21
 
