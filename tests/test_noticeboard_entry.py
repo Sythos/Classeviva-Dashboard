@@ -46,7 +46,7 @@ def _carica(istanze, anni=None):
     fine = sorgente.index("    hass.services.async_register(", inizio)
     codice = textwrap.dedent(sorgente[inizio:fine])
 
-    async def coordinatore_anno(hass, entry_id, base, anno):
+    async def coordinatore_anno(hass, entry_id, base, anno, forza):
         chiave = f"{entry_id}:{anno}"
         if chiave not in (anni or {}):
             raise HomeAssistantError("year not available")
