@@ -12,6 +12,8 @@ Each section has the version number and the date of the release.
 - A notice with an absent or unknown read status does not count as unread. You can still open it.
 - The string value `false` no longer counts as read.
 - A notice text that is not a string makes the noticeboard read invalid. The card still loads.
+- In Automatic mode, the card now selects the year again after it gets the list of years.
+- The card requests a newer year before it shows data. The year menu and the data show the same year.
 - A valid empty notes page or report page now removes the old rows of that school year.
 - A failed request or an unknown page keeps the old rows. The sensors `Note` and `Scrutini` show `stato_dati: errore`.
 - The card shows a warning for such rows. It does not show an empty list after a failed read.
