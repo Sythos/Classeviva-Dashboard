@@ -13,6 +13,9 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- A lesson with an impossible or absent date is now ignored. The valid lessons stay.
+- A lesson row with an unreadable field no longer makes the full answer invalid.
+- A lesson list with only invalid rows is now an error. The last good list stays.
 - The unread counter, the notice list, and the automatic text read now use the same read status.
 - The integration reads a notice text automatically only if the notice is certainly read.
 - A notice with an absent or unknown read status does not count as unread. You can still open it.

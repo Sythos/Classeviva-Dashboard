@@ -242,6 +242,24 @@ class LessonReadTests(unittest.TestCase):
             attributi = self._sensore(account)
             self.assertEqual((attributi["anno"], attributi["stato"]), (2026, "errore"))
 
+    def test_answer_without_usable_dates_keeps_the_last_good_list(self):
+        account = _Account()
+        buone = self._leggi(account, self.BUONA)["lezioni"]
+        data = self._leggi(account, {"lessons": [{"evtDate": "2026-02-31"}, {}]})
+        self.assertEqual(data["lezioni"], buone)
+        self.assertEqual(data["lezioni_stato"], "errore")
+        self.assertEqual(self._sensore(account)["items"], buone)
+
+    def test_mixed_answer_keeps_the_usable_rows(self):
+        account = _Account()
+        data = self._leggi(account, {"lessons": [
+            {"evtDate": "2026-02-31"}, {"evtDate": "20261211"}, {},
+        ]})
+        self.assertEqual(data["lezioni_stato"], "ok")
+        attributi = self._sensore(account)
+        self.assertEqual(attributi["totale"], 1)
+        self.assertEqual([v["data"] for v in attributi["items"]], ["2026-12-11"])
+
     def test_valid_empty_list_replaces_the_old_list(self):
         for body in ([], {"lessons": []}):
             account = _Account()
