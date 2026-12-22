@@ -13,6 +13,8 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- An invalid REST grades answer no longer shows that the new school year has started.
+- The integration then keeps the data of the previous year and continues to read it.
 - A temporary failure to load a school year now has its own error code.
 - The card then asks for the year again after the server pause.
 - An unsupported year or a refused password starts no automatic request.
