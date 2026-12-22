@@ -4,7 +4,7 @@
 
 # CVV Dashboard
 
-[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration)
+[![Disponibile nel Marketplace di Home Assistant](https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Sythos&repository=Classeviva-Dashboard&category=integration)
 [![Versione](https://img.shields.io/github/v/release/Sythos/Classeviva-Dashboard?label=versione&style=flat)](https://github.com/Sythos/Classeviva-Dashboard/releases)
 [![Validation](https://github.com/Sythos/Classeviva-Dashboard/actions/workflows/validate.yml/badge.svg?branch=main&event=push)](https://github.com/Sythos/Classeviva-Dashboard/actions/workflows/validate.yml)
 
