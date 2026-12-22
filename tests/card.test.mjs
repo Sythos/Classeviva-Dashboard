@@ -1255,3 +1255,49 @@ test("a change of the Agenda sensor state redraws the card", () => {
   card.hass = stato("2026-10-01T11:00:00Z");
   assert.equal(disegni, 2);
 });
+
+/** Card of a year on demand, with fake timers. */
+async function cardConTimer(risposte) {
+  const { contesto, definiti } = nuovoContesto();
+  const timer = new Map();
+  let id = 0;
+  contesto.setTimeout = (funzione, ms) => { timer.set(++id, { funzione, ms }); return id; };
+  contesto.clearTimeout = (n) => timer.delete(n);
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  let richieste = 0;
+  card.setConfig({ anno_scolastico: "25/26" });
+  card.hass = hassCon(() => Promise.resolve({
+    nome: "Mario", anno: 2025, anni: [2026, 2025], entita: {},
+    aggiornamento: risposte[richieste++],
+  }));
+  await new Promise((r) => setImmediate(r));
+  return { card, timer, richieste: () => richieste };
+}
+
+const FALLITO = { stato: "errore", ultimo: "2026-12-22T09:05:00+01:00", riprova_tra: 300 };
+
+test("a failed refresh shows a warning and the card asks again after the pause", async () => {
+  const { card, timer, richieste } = await cardConTimer([FALLITO, { stato: "ok", riprova_tra: 0 }]);
+  assert.match(card.shadowRoot.innerHTML, /non sono aggiornati\. Ultimo aggiornamento riuscito: 22\/12\/2026 alle 09:05/);
+  assert.equal(timer.size, 1);
+  const [{ funzione, ms }] = timer.values();
+  assert.ok(ms > 300000 && ms <= 301000);
+  timer.clear();
+  funzione();
+  // the saved data and the warning stay until the answer
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /Caricamento anno/);
+  assert.match(card.shadowRoot.innerHTML, /non sono aggiornati/);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(richieste(), 2);
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /non sono aggiornati/);
+  assert.equal(timer.size, 0);
+});
+
+test("a card that leaves the page stops the retry and starts it again on return", async () => {
+  const { card, timer } = await cardConTimer([FALLITO]);
+  card.disconnectedCallback();
+  assert.equal(timer.size, 0);
+  card.connectedCallback();
+  assert.equal(timer.size, 1);
+});

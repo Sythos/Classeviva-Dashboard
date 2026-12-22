@@ -28,6 +28,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import logging
+import math
 import time
 from datetime import timedelta
 
@@ -48,7 +49,14 @@ from .api import (
     CvvDashboardLoginRifiutato,
     parse_anno,
 )
-from .const import BASE_HOST, DOMAIN, PAUSA_422, TOLLERANZA_422, UPDATE_MINUTES
+from .const import (
+    ATTESA_DOPO_ERRORE,
+    BASE_HOST,
+    DOMAIN,
+    PAUSA_422,
+    TOLLERANZA_422,
+    UPDATE_MINUTES,
+)
 from .first_read import STORE_VERSION, PrimaLettura, chiave_ambito
 from .lessons import intervallo as intervallo_lezioni
 from .notes import stato_nota, stessa_riga, trova
@@ -90,6 +98,11 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         )
         self.anno = anno
         self._condiviso = condiviso
+        # Esito degli aggiornamenti. Non usa last_update_success, che torna vero
+        # anche con async_set_updated_data (lettura di una nota o comunicazione).
+        self.successo_a: float | None = None
+        self.errore_a: float | None = None
+        self.aggiornato_il: str | None = None
         # Identifica una voce Home Assistant senza usare credenziali nella chiave.
         self._retry_scope = retry_scope or f"coordinator:{id(self)}"
         if condiviso is not None:
@@ -135,7 +148,24 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         base = self.api.student_id or "unknown"
         return f"{base}_{self.anno}" if self.anno is not None else base
 
+    def attesa_riprova(self) -> int:
+        """Secondi di pausa che restano dopo un aggiornamento fallito."""
+        if self.errore_a is None:
+            return 0
+        return max(0, math.ceil(self.errore_a + ATTESA_DOPO_ERRORE - time.monotonic()))
+
     async def _async_update_data(self) -> dict:
+        try:
+            data = await self._aggiorna_con_sessione()
+        except Exception:
+            self.errore_a = time.monotonic()
+            raise
+        self.errore_a = None
+        self.successo_a = time.monotonic()
+        self.aggiornato_il = dt_util.now().isoformat(timespec="seconds")
+        return data
+
+    async def _aggiorna_con_sessione(self) -> dict:
         async with self._lock:
             if self._condiviso is not None:
                 self.api.copia_sessione_da(self._condiviso.api)

@@ -910,8 +910,16 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
         limit=None, year_start=year_start
     )
 
+    # un aggiornamento fallito lascia i dati dell'ultima lettura buona: va detto
+    errore = getattr(coordinator, "errore_a", None) is not None
+
     return {
         "nome": coordinator.first_name,
+        "aggiornamento": {
+            "stato": "errore" if errore else "ok",
+            "ultimo": getattr(coordinator, "aggiornato_il", None),
+            "riprova_tra": coordinator.attesa_riprova() if errore else 0,
+        },
         "anno": year_start,
         "anni": coordinator.api.anni_disponibili(),
         "entita": {
