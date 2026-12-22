@@ -748,6 +748,61 @@ class SelectedYearTests(unittest.TestCase):
         self.assertIn((OLD, "voti"), account.portale)
         self.assertNotIn((NOW, "voti"), account.portale)
 
+    def _fisso(self, anno):
+        account = _Account()
+        account.coordinator.anno = account.coordinator.api.anno = anno
+        account.coordinator.api.login = mock.AsyncMock()
+        return account
+
+    def test_a_confirmed_current_year_uses_the_current_server(self):
+        account = self._fisso(2026)
+        account.aggiorna()
+        self.assertEqual(account.server_chiamati(), {NOW})
+        account.coordinator.api.login.assert_not_awaited()
+
+    def test_an_unconfirmed_year_sends_no_data_request(self):
+        fallito = _MODULI["coordinator"].UpdateFailed
+        for anno, newest in ((2025, None), (2026, None), (2027, 2026)):
+            with self.subTest(anno=anno, newest=newest):
+                account = self._fisso(anno)
+                account.coordinator.api.newest_yy = newest
+                with self.assertRaises(fallito):
+                    account.aggiorna()
+                self.assertEqual(account.server_chiamati(), set())
+                # The login reads the portfolio again.
+                account.coordinator.api.login.assert_awaited_once()
+
+    def test_a_failed_year_check_keeps_the_data_and_the_first_read_records(self):
+        account = self._fisso(2025)
+        account.pagine[(OLD, "voti")] = _pagina_voti("7")
+        prima = account.aggiorna()
+        registro = account.coordinator.hass.data["cvv_dashboard_prima_lettura"]
+        tracker = dict(registro)
+        data_voto = prima["voti"][0]["data"]
+        account.coordinator.api.newest_yy = None
+        with mock.patch.object(
+            _MODULI["first_read"].PrimaLettura, "async_aggiorna"
+        ) as aggiorna:
+            with self.assertRaises(_MODULI["coordinator"].UpdateFailed):
+                account.aggiorna()
+        aggiorna.assert_not_called()
+        self.assertEqual(registro, tracker)
+        self.assertIs(account.coordinator.data, prima)
+        self.assertEqual(account.coordinator.data["voti"][0]["data"], data_voto)
+
+    def test_a_later_portfolio_answer_makes_the_year_available(self):
+        account = self._fisso(2025)
+        api = account.coordinator.api
+        api.newest_yy = None
+
+        async def login():
+            api.newest_yy = 2026
+
+        api.login = login
+        account.aggiorna()
+        self.assertEqual(account.server_chiamati(), {OLD, NOW})
+        self.assertNotIn((NOW, "voti"), account.portale)
+
 
 class _RispostaPortale:
     """One noticeboard answer of the portal."""

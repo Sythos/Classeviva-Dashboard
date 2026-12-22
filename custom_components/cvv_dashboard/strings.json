@@ -32,6 +32,7 @@
       "invalid_auth": "Credenziali errate o account bloccato.",
       "cannot_connect": "Impossibile connettersi a ClasseViva.",
       "anno_non_valido": "Anno scolastico non riconosciuto. Usa \"Ultimo\", oppure un formato come 25/26, 2025/2026 o 25.",
+      "anno_non_disponibile": "Anno scolastico non disponibile per questo account. Scegli un altro anno, oppure riprova più tardi.",
       "wrong_account": "Questo account è diverso da quello già configurato."
     },
     "abort": {
@@ -62,6 +63,7 @@
       "invalid_auth": "Credenziali errate o account bloccato.",
       "cannot_connect": "Impossibile connettersi a ClasseViva.",
       "anno_non_valido": "Anno scolastico non riconosciuto. Usa \"Ultimo\", oppure un formato come 25/26, 2025/2026 o 25.",
+      "anno_non_disponibile": "Anno scolastico non disponibile per questo account. Scegli un altro anno, oppure riprova più tardi.",
       "wrong_account": "Questo account è diverso da quello già configurato.",
       "already_configured": "Esiste già un'istanza per questo anno scolastico."
     }
