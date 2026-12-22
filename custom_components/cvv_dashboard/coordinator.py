@@ -332,7 +332,9 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         ("note_anno", {"note_web": [], "note_anno": None, "note_fonte": "rest"}),
         ("scrutini_anno", {"scrutini": [], "scrutini_anno": None}),
         ("assenze_anno", {"assenze": [], "assenze_anno": None, "assenze_stato": "errore"}),
-        ("didactics_anno", {"didactics": [], "didactics_anno": None}),
+        ("didactics_anno", {
+            "didactics": [], "didactics_anno": None, "didactics_stato": "errore",
+        }),
         ("notes_anno", {"notes": [], "notes_anno": None}),
     )
 
@@ -415,6 +417,8 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 continue
             if chiave == "lezioni" and data.get("lezioni_stato") != "errore":
                 continue
+            if chiave == "didactics" and data.get("didactics_stato") != "errore":
+                continue
             if chiave == "compiti" and data.get("compiti_stato") != "errore":
                 continue
             if chiave == "agenda" and data.get("agenda_stato") != "errore":
@@ -424,6 +428,8 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 if chiave == "assenze":
                     # l'anno dell'elenco tenuto resta quello della lettura buona
                     data["assenze_anno"] = vecchi.get("assenze_anno")
+                elif chiave == "didactics":
+                    data["didactics_anno"] = vecchi.get("didactics_anno")
                 elif chiave == "agenda":
                     data["agenda_anno"] = vecchi.get("agenda_anno")
                     data["agenda_fonte"] = vecchi.get("agenda_fonte")

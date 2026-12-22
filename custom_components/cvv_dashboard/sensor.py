@@ -295,7 +295,8 @@ class DidacticsSensor(_Base):
                         entry["link"] = c.get("link")
                     files.append(entry)
             teachers.append({"docente": (t.get("teacherName") or "").strip(), "file": files})
-        return {"items": teachers}
+        # "errore": l'ultima lettura e' fallita o non valida
+        return {"stato_dati": self._data.get("didactics_stato"), "items": teachers}
 
 
 class NoticeboardSensor(_Base):

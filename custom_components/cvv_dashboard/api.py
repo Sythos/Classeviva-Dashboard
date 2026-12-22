@@ -186,6 +186,66 @@ def _righe_valide(body, chiave: str, valida) -> list:
     return buone
 
 
+# il JSON scrive "didacticts" (refuso lato Spaggiari): la forma corretta resta ammessa
+_CHIAVI_MATERIALE = ("didacticts", "didactics")
+
+
+def _campi(voce: dict, **tipi) -> dict:
+    """Copia della voce in cui un campo di tipo errato diventa None."""
+    pulita = dict(voce)
+    for chiave, ammessi in tipi.items():
+        if not isinstance(pulita.get(chiave), ammessi):
+            pulita[chiave] = None
+    return pulita
+
+
+def _materiale(body) -> tuple[list[dict], str]:
+    """Albero docenti, cartelle e contenuti di una risposta, con l'esito.
+
+    Un ramo di forma errata viene scartato senza toccare gli altri. L'esito e'
+    "errore" se la risposta non e' utilizzabile, oppure se gli scarti non
+    lasciano nessun contenuto: non e' un elenco vuoto valido.
+    """
+    elenchi = [
+        body[k] for k in _CHIAVI_MATERIALE if isinstance(body, dict) and isinstance(body.get(k), list)
+    ]
+    if not elenchi:
+        _LOGGER.warning("didactics: risposta REST non utilizzabile")
+        return [], "errore"
+
+    scartati = contati = 0
+    docenti = []
+    for docente in next(filter(None, elenchi), []):
+        # una chiave assente vale un elenco vuoto; null o un altro tipo no
+        cartelle = docente.get("folders", []) if isinstance(docente, dict) else None
+        if not isinstance(cartelle, list):
+            scartati += 1
+            continue
+        buone = []
+        for cartella in cartelle:
+            contenuti = cartella.get("contents", []) if isinstance(cartella, dict) else None
+            if not isinstance(contenuti, list):
+                scartati += 1
+                continue
+            voci = [
+                _campi(
+                    c, contentName=str, shareDT=str, objectType=str, link=str,
+                    contentId=(str, int),
+                )
+                for c in contenuti if isinstance(c, dict)
+            ]
+            scartati += len(contenuti) - len(voci)
+            contati += len(voci)
+            buone.append({**_campi(cartella, folderName=str), "contents": voci})
+        docenti.append({**_campi(docente, teacherName=str), "folders": buone})
+
+    if scartati:
+        _LOGGER.warning("didactics: scartati %d rami non validi", scartati)
+        if not contati:
+            return [], "errore"
+    return docenti, "ok"
+
+
 class CvvDashboardApi:
     """Gestisce login, scelta del server/anno e download dei dati."""
 
@@ -515,12 +575,12 @@ class CvvDashboardApi:
         result["media"] = _average(grades)
 
         # --- File / materiale dei docenti (didattica) ----------------------
-        did_body, _, result["didactics_anno"] = await self._get_year_bound("didactics")
-        # nel JSON la chiave è scritta "didacticts" (refuso lato Spaggiari)
-        if isinstance(did_body, dict):
-            result["didactics"] = did_body.get("didacticts") or did_body.get("didactics") or []
-        else:
-            result["didactics"] = []
+        did_body, did_host, did_anno = await self._get_year_bound("didactics")
+        # senza host la richiesta e' fallita ed e' gia' nel log
+        result["didactics"], result["didactics_stato"] = (
+            _materiale(did_body) if did_host else ([], "errore")
+        )
+        result["didactics_anno"] = did_anno if result["didactics_stato"] == "ok" else None
 
         # --- Note disciplinari ---------------------------------------------
         notes_body, _, result["notes_anno"] = await self._get_year_bound("notes/all")
