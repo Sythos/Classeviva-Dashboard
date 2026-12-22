@@ -13,6 +13,7 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- Absences and lessons with the same hour are now sorted by the minutes.
 - A lesson with an impossible or absent date is now ignored. The valid lessons stay.
 - A lesson row with an unreadable field no longer makes the full answer invalid.
 - A lesson list with only invalid rows is now an error. The last good list stays.
@@ -128,6 +129,10 @@ Each section has the version number and the date of the release.
 - The guides now explain the service fields `entry_id` and `anno`. They give an example for each service.
 - A failed read of the first-read store no longer replaces the saved grade dates with a new baseline.
 - The grades then show no received date. The next update reads the store again.
+- The Colloqui view does not accept an impossible time, for example `29:70`.
+- The integration does not read the day and the month of a date as a time.
+- A free slot does not get the start time or the end time of its frame.
+- A booked talk with an unknown start time or end time shows as partial data.
 - The changelog no longer contains a second copy of the versions 0.4.15 to 0.1.0.
 - The validation and the release notes command now fail if a version has more than one heading.
 

@@ -101,6 +101,10 @@ _CHIAVI_PRENOTATO = ("prenotato", "booked", "isBooked", "reserved", "taken")
 _TESTI_PRENOTATO = {"true": True, "1": True, "false": False, "0": False}
 _LISTE_SLOT = ("teacher", "teachers", "frames", "slots", "items")
 _LISTE_PRENOTATI = ("talks", "mytalks", "items", "bookings")
+# a clock time, with optional seconds and time zone
+_ORARIO = re.compile(r"(\d{1,2})[:.](\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?")
+# the dashes of a date do not separate two times
+_SEPARATORE_ORARI = re.compile(r"\s+-\s+|\s*[–—]\s*|(?<=[:.]\d\d)-\s*")
 
 
 def intervallo(oggi: date) -> tuple[date, date]:
@@ -177,34 +181,48 @@ def _testo(valore) -> str:
     return str(valore).strip()
 
 
+def _orario(testo: str) -> str:
+    """Da un testo che e' solo un orario ricava HH:MM; vuoto se non e' un orario valido."""
+    m = _ORARIO.fullmatch(testo)
+    if not m:
+        return ""
+    ore, minuti = int(m.group(1)), int(m.group(2))
+    return f"{ore:02d}:{minuti:02d}" if ore <= 23 and minuti <= 59 else ""
+
+
 def _data_ora(valore) -> tuple[str, str]:
-    """Da un testo data/ora ricava (AAAA-MM-GG, HH:MM); vuoto se non riconosce."""
+    """Da un testo data/ora ricava (AAAA-MM-GG, HH:MM); vuoto se non riconosce.
+
+    L'orario si legge solo dopo la data e il separatore ("T" o spazio).
+    """
     testo = _testo(valore)
-    g = re.match(r"^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:[T ](\d{1,2}):(\d{2}))?", testo)
+    g = re.match(r"^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})", testo)
     if g:
-        try:
-            iso = date(int(g.group(3)), int(g.group(2)), int(g.group(1))).isoformat()
-        except ValueError:
+        parti, trovata = (g.group(3), g.group(2), g.group(1)), g
+    else:
+        m = re.match(r"^(\d{4})-?(\d{2})-?(\d{2})", testo)
+        if not m:
             return "", ""
-        ora = f"{int(g.group(4)):02d}:{g.group(5)}" if g.group(4) else ""
-        return iso, ora
-    m = re.match(r"^(\d{4})-?(\d{2})-?(\d{2})(?:[T ](\d{2}):(\d{2}))?", testo)
-    if m:
-        try:
-            iso = date(int(m.group(1)), int(m.group(2)), int(m.group(3))).isoformat()
-        except ValueError:
-            return "", ""
-        ora = f"{m.group(4)}:{m.group(5)}" if m.group(4) else ""
-        return iso, ora
-    return "", ""
+        parti, trovata = m.groups(), m
+    try:
+        iso = date(*(int(p) for p in parti)).isoformat()
+    except ValueError:
+        return "", ""
+    resto = testo[trovata.end():]
+    return iso, _orario(resto[1:].strip()) if resto[:1] in ("T", " ") else ""
 
 
 def _ora(valore) -> str:
+    """Orario HH:MM di un orario o di una data con orario; vuoto se non riconosce."""
     testo = _testo(valore)
-    m = re.search(r"(\d{1,2})[:.](\d{2})", testo)
-    if m:
-        return f"{int(m.group(1)):02d}:{m.group(2)}"
-    return ""
+    iso, ora_data = _data_ora(testo)
+    return ora_data if iso else _orario(testo)
+
+
+def _inizio_fine(testo: str) -> tuple[str, str]:
+    """Inizio e fine di un intervallo "HH:MM - HH:MM"; vuoto l'estremo non riconosciuto."""
+    inizio, *fine = _SEPARATORE_ORARI.split(testo, maxsplit=1)
+    return _ora(inizio), _ora(fine[0]) if fine else ""
 
 
 def _materia(valore) -> str:
@@ -267,6 +285,8 @@ def _elenco(corpo, chiavi: tuple[str, ...]) -> list:
 def _orari(voce: dict) -> list[dict]:
     """Un frame con orari liberi diventa una voce per ogni orario libero.
 
+    Uno slot libero ha solo i propri orari: quelli del frame non passano allo slot.
+
     Uno slot libero non eredita il flag di prenotazione del frame: e' prenotato
     solo se lo dice un flag dello slot stesso.
     """
@@ -283,17 +303,18 @@ def _orari(voce: dict) -> list[dict]:
         liberi = [liberi] if liberi else []
     # the ID and the booking flags of the frame are not values of a single slot
     del_frame = {"id", "frameid", *(c.lower() for c in _CHIAVI_PRENOTATO)}
+    # the times of the frame too; a key that can also give the date stays
+    del_frame |= {c.lower() for c in _CHIAVI_INIZIO + _CHIAVI_FINE} - {
+        c.lower() for c in _CHIAVI_DATA
+    }
     risultato = []
     for libero in liberi:
-        ora_inizio = ora_fine = ""
         testo_orario = _testo(_prima(libero, ("time",))) if isinstance(libero, dict) else ""
         if isinstance(libero, dict) and not testo_orario:
-            ora_inizio = _ora(_prima(libero, _CHIAVI_INIZIO))
-            ora_fine = _ora(_prima(libero, _CHIAVI_FINE))
+            ora_inizio = _ora(_prima(libero, _CHIAVI_INIZIO_PRENOTATO))
+            ora_fine = _ora(_prima(libero, _CHIAVI_FINE_PRENOTATO))
         else:
-            ore = re.findall(r"\d{1,2}[:.]\d{2}", testo_orario or _testo(libero))
-            ora_inizio = _ora(ore[0]) if ore else ""
-            ora_fine = _ora(ore[1]) if len(ore) > 1 else ""
+            ora_inizio, ora_fine = _inizio_fine(testo_orario or _testo(libero))
         if ora_inizio:
             copia = {k: v for k, v in voce.items() if str(k).lower() not in del_frame}
             copia["ora_inizio"] = ora_inizio
@@ -402,6 +423,7 @@ def _prenotato(voce, materie: dict[str, str]) -> dict:
         docente_id = _testo(_prima(voce, _CHIAVI_DOCENTE_ID))
         link = link_valido(_prima(voce, _CHIAVI_LINK))
         inizio = _ora(_prima(voce, _CHIAVI_INIZIO_PRENOTATO)) or ora_data
+        fine = _ora(_prima(voce, _CHIAVI_FINE_PRENOTATO))
         docente = _testo(_prima(voce, _CHIAVI_DOCENTE))
         materia = materie.get(docente_id, "")
         messaggi = _messaggi(voce)
@@ -412,7 +434,7 @@ def _prenotato(voce, materie: dict[str, str]) -> dict:
             "docente_id": docente_id,
             "data": iso,
             "ora_inizio": inizio,
-            "ora_fine": _ora(_prima(voce, _CHIAVI_FINE_PRENOTATO)),
+            "ora_fine": fine,
             "docente": docente,
             "materia": materia,
             "modalita": modo_testo,
@@ -421,10 +443,10 @@ def _prenotato(voce, materie: dict[str, str]) -> dict:
             "ha_link": bool(link),
             "messaggi": messaggi,
             "ha_messaggi": bool(messaggi),
-            "dati": "" if (iso and inizio and docente) else "parziali",
+            "dati": "" if (iso and inizio and fine and docente) else "parziali",
         })
     except Exception:  # noqa: BLE001 - una riga strana non deve far fallire l'elenco
-        return {**riga, "data": "", "ora_inizio": "", "dati": "parziali"}
+        return {**riga, "data": "", "ora_inizio": "", "ora_fine": "", "dati": "parziali"}
     return riga
 
 
@@ -471,7 +493,7 @@ def _completa(base: dict, altra: dict) -> None:
             base[campo] = altra[campo]
     base["ha_link"] = bool(base["link"])
     base["ha_messaggi"] = bool(base["messaggi"])
-    if base["data"] and base["ora_inizio"] and base["docente"]:
+    if all(base[c] for c in ("data", "ora_inizio", "ora_fine", "docente")):
         base["dati"] = ""
 
 
