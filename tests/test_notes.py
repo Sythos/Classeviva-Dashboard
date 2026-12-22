@@ -113,6 +113,10 @@ def _bottone(nota_id, codice="NTTE"):
     return f'<button class="btn leggi_nota" nota_id="{nota_id}" evento_codice="{codice}">Leggi</button>'
 
 
+def _letta(nota_id, codice="NTTE"):
+    return f'<span nota_id="{nota_id}" evento_codice="{codice}">testo dal portale</span>'
+
+
 def _note(*righe, host=HOST, anno=2026):
     elenco = web.parse_note(_pagina(*righe))
     for nota in elenco:
@@ -260,12 +264,30 @@ class KeyTests(unittest.TestCase):
         for cella in (_bottone(""), _bottone("5/../6"), _bottone("55", "ALTRO")):
             self.assertEqual(notes.chiave_nota("1", _note(cella)[0]), "")
 
-    def test_the_state_needs_a_complete_list(self):
-        prima = _note(_bottone("55"), "altro testo")
-        self.assertEqual(notes.stato_nota(prima, _note("testo", "altro testo"), prima[0]), "letta")
-        self.assertEqual(notes.stato_nota(prima, prima, prima[0]), "non_letta")
-        for dopo in (None, [], _note("testo"), _note(_bottone(""), "altro testo")):
-            self.assertEqual(notes.stato_nota(prima, dopo, prima[0]), "ignoto")
+    def test_only_the_exact_row_gives_the_state(self):
+        nota = _note(_bottone("55"))[0]
+        # the position of the row and the length of the list have no effect
+        for dopo in (_note(_letta("55")), _note("altro testo", _letta("56"), _letta("55"))):
+            self.assertEqual(notes.stato_nota(dopo, nota), "letta")
+        for dopo in (_note(_bottone("55")), _note(_letta("56"), _bottone("55"))):
+            self.assertEqual(notes.stato_nota(dopo, nota), "non_letta")
+
+    def test_a_missing_or_conflicting_identity_is_unknown(self):
+        nota = _note(_bottone("55"))[0]
+        for dopo in (
+            None,
+            [],
+            _note("testo", "altro testo"),
+            _note("altro testo", _letta("56")),
+            _note(_letta("55", codice="NTCL")),
+            _note(_bottone("56"), "altro testo"),
+            _note(_bottone(""), "altro testo"),
+            _note(_letta("55"), _bottone("55")),
+            _note(_letta("55"), _letta("55")),
+        ):
+            self.assertEqual(notes.stato_nota(dopo, nota), "ignoto")
+        senza_id = _note(_bottone(""))[0]
+        self.assertEqual(notes.stato_nota(_note("testo"), senza_id), "ignoto")
 
 
 class _Web:
@@ -349,7 +371,7 @@ class CoordinatorTests(unittest.TestCase):
     def test_an_uncertain_result_is_checked_before_a_new_request(self):
         non_letta = _note(_bottone("55"))
         portale = _Web(
-            [non_letta, _ClientError(), _note("testo dal portale")], ("incerta", "")
+            [non_letta, _ClientError(), _note(_letta("55"))], ("incerta", "")
         )
         c = _coordinatore(portale, _note(_bottone("55")))
         chiave = notes.chiave_nota("1", c.data["note_web"][0])
@@ -361,7 +383,7 @@ class CoordinatorTests(unittest.TestCase):
         self.assertEqual(_attributi(c)["da_leggere"], 0)
 
     def test_a_confirmed_read_without_text_reads_the_list_again(self):
-        dopo = _note(f'<span nota_id="55" evento_codice="NTTE">testo dal portale</span>')
+        dopo = _note(_letta("55"))
         portale = _Web([_note(_bottone("55")), dopo], ("ok", ""))
         c = _coordinatore(portale, _note(_bottone("55")))
         self.assertEqual(_leggi(c), {"esito": "letta", "testo": "testo dal portale"})
@@ -380,6 +402,41 @@ class CoordinatorTests(unittest.TestCase):
         self.assertEqual(_attributi(c)["da_leggere"], 1)
         self.assertEqual(c.pubblicazioni, 0)
         portale.async_segna_nota_letta.assert_awaited_once()
+
+    def test_a_different_note_does_not_confirm_the_target(self):
+        # same length, the target is gone and a note with another ID is there
+        dopo = _note("testo", _letta("57"))
+        portale = _Web([dopo])
+        c = _coordinatore(portale, _note(_bottone("55"), "testo"))
+        self.assertEqual(_leggi(c), {"esito": "incerta", "testo": ""})
+        portale.async_segna_nota_letta.assert_not_awaited()
+        self.assertFalse(c.data["note_web"][0]["letta"])
+        self.assertEqual(c.pubblicazioni, 0)
+
+    def test_a_removed_id_after_an_uncertain_request_stays_uncertain(self):
+        senza_id = _note("testo dal portale")
+        portale = _Web([_note(_bottone("55")), senza_id, senza_id], ("incerta", ""))
+        c = _coordinatore(portale, _note(_bottone("55")))
+        for _ in range(2):
+            self.assertEqual(_leggi(c), {"esito": "incerta", "testo": ""})
+        portale.async_segna_nota_letta.assert_awaited_once()
+        self.assertFalse(c.data["note_web"][0]["letta"])
+        self.assertEqual(c.pubblicazioni, 0)
+
+    def test_a_repeated_request_after_a_confirmed_read_sends_nothing(self):
+        for risposta, elenchi in (
+            (("ok", "testo completo"), [_note(_bottone("55"))]),
+            (("incerta", ""), [_note(_bottone("55")), _note(_letta("55"))]),
+        ):
+            portale = _Web(elenchi, risposta)
+            c = _coordinatore(portale, _note(_bottone("55")))
+            chiave = notes.chiave_nota("1", c.data["note_web"][0])
+            primo = asyncio.run(c.async_leggi_nota(chiave))
+            letture = len(portale.piani)
+            self.assertEqual(asyncio.run(c.async_leggi_nota(chiave)), primo)
+            self.assertEqual(primo["esito"], "letta")
+            self.assertEqual(len(portale.piani), letture)
+            portale.async_segna_nota_letta.assert_awaited_once()
 
     def test_two_clicks_at_the_same_time_send_one_request(self):
         portale = _Web([_note(_bottone("55"))])
