@@ -38,8 +38,9 @@ più pagine. La card trova da sola le entità dell'integrazione: non serve indic
 | **Colloqui** | Slot di ricevimento dei docenti per oggi e i 27 giorni dopo, in sola lettura (account genitore). Un colloquio prenotato mostra lo stato **Prenotato**; aprendo la riga compaiono i dettagli che il registro restituisce (docente, materia, data, orario, luogo, modalità). Link della riunione e messaggi compaiono solo se il registro li restituisce. Se la lettura non riesce, le righe salvate restano visibili con un avviso e sono segnate come non aggiornate. |
 
 Il colore va in modo continuo dal rosso al verde in base al voto, con animazioni di
-ingresso e un layout che si adatta alla larghezza della card. Sotto i 460 px le schede
-mostrano le sole icone.
+ingresso e un layout che si adatta alla larghezza della card. Quando la card è larga da
+301 a 460 px, le schede mostrano le icone e solo la scheda attiva mostra anche il nome.
+A 300 px e meno le schede mostrano le sole icone.
 
 ## Novità dall'inizio
 
