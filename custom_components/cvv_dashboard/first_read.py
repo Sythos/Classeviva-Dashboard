@@ -7,6 +7,7 @@ The integration records the day when a grade first appears in a complete
 update from the web portal. The date is not a date of ClasseViva.
 The first complete read of a scope (student and school year) is a baseline:
 the grades that are already present get no date.
+A confirmed empty web page is also a complete read: its baseline is empty.
 The store keeps only opaque keys and dates. It keeps no copy of a grade.
 """
 from __future__ import annotations
@@ -75,6 +76,30 @@ class PrimaLettura:
         async with self._blocco:
             await self._aggiorna(voti, oggi)
 
+    async def async_baseline_vuota(self) -> None:
+        """Save an empty baseline. Call it only after a confirmed empty web page.
+
+        It never replaces a baseline. If the store does not load, it saves
+        nothing, because the store can contain a baseline.
+        """
+        async with self._blocco:
+            if not self._caricato:
+                try:
+                    self._visti = _leggi(await self._archivio.async_load())
+                except Exception:  # noqa: BLE001 - try again at the next read
+                    _LOGGER.debug("The first-read dates are not loaded")
+                    return
+                self._caricato = True
+            if self._visti is None:
+                await self._salva({})
+
+    async def _salva(self, visti: dict[str, str | None]) -> None:
+        self._visti = visti
+        try:
+            await self._archivio.async_save({"v": STORE_VERSION, "visti": visti})
+        except Exception:  # noqa: BLE001 - the date may be lost, the update goes on
+            _LOGGER.debug("The first-read dates are not saved")
+
     async def _aggiorna(self, voti: list[dict], oggi: str) -> None:
         if not voti:
             return  # an empty answer proves nothing: no identity is deleted
@@ -110,8 +135,4 @@ class PrimaLettura:
             v["ricevuto_il"] = visti[chiave]
 
         if baseline or nuovi:
-            self._visti = visti
-            try:
-                await self._archivio.async_save({"v": STORE_VERSION, "visti": visti})
-            except Exception:  # noqa: BLE001 - the date may be lost, the update goes on
-                _LOGGER.debug("The first-read dates are not saved")
+            await self._salva(visti)

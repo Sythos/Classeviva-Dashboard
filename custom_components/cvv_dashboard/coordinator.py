@@ -656,6 +656,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         data.setdefault("voti_fonte", "rest")
         web = await self._chiedi_al_portale("voti", self.web.async_fetch_voti)
         data["voti_web_stato"] = (web or {}).get("stato", "errore")
+        data["voti_anni_vuoti"] = (web or {}).get("anni_vuoti", [])
         if not web or not web.get("voti"):
             return
 
@@ -670,17 +671,28 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
     async def _segna_prima_lettura(self, data: dict) -> None:
         """Add the date of the first read to each grade of a complete web read.
 
+        A confirmed empty web page saves an empty baseline for its school year.
         The REST grades have no safe identity: they get no date.
         """
+        for anno_vuoto in data.pop("voti_anni_vuoti", []):
+            prima = self._prima_lettura(anno_vuoto)
+            if prima is not None:
+                await prima.async_baseline_vuota()
         if data.get("voti_fonte") == "rest" or not data.get("voti"):
             return
         try:
             anno = parse_anno(data.get("grades_year"))
         except ValueError:
             return
+        prima = self._prima_lettura(anno)
+        if prima is not None:
+            await prima.async_aggiorna(data["voti"], dt_util.now().date().isoformat())
+
+    def _prima_lettura(self, anno: int | None) -> PrimaLettura | None:
+        """Return the first-read tracker of the student and the school year."""
         studente = self.api.student_id
         if anno is None or not studente:
-            return
+            return None
         ambito = chiave_ambito(str(studente), anno)
         # One tracker for each scope in hass.data: every coordinator of the
         # scope shares it, so no coordinator keeps a stale copy of the store.
@@ -691,7 +703,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         if prima is None:
             archivio = Store(self.hass, STORE_VERSION, f"{DOMAIN}.first_read_{ambito}")
             prima = registro[ambito] = PrimaLettura(archivio, ambito)
-        await prima.async_aggiorna(data["voti"], dt_util.now().date().isoformat())
+        return prima
 
     async def _aggiungi_agenda_web(self, data: dict) -> None:
         """Integra compiti, annotazioni e prenotazioni d'aula presi dal portale web.
