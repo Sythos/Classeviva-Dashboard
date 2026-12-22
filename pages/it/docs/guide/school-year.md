@@ -45,6 +45,8 @@ Il menu dell'anno compare quando la card può usare più di un anno. Seleziona u
 
 Quando selezioni un altro anno, la card può caricarne i dati. Usa il login già attivo e mantiene i dati in cache per 30 minuti. Il primo caricamento di un anno passato può richiedere alcuni secondi.
 
+Se l'aggiornamento di quell'anno non riesce, la card tiene i dati salvati e mostra un avviso. L'integrazione aspetta cinque minuti prima di riprovare. Un aggiornamento riuscito toglie l'avviso.
+
 Puoi usare uno di questi formati nella configurazione:
 
 - `25/26`

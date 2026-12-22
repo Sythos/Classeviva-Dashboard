@@ -93,9 +93,8 @@ WS_READ_NOTE = f"{DOMAIN}/read_note"
 CARD_SENSOR_KEYS = ("media", "grades", "noticeboard", "notes", "scrutini", "agenda", "talks", "absences")
 
 # Anni scelti al volo nella card: i dati restano in cache quanto un aggiornamento
-# normale, e dopo un errore non si riprova prima di qualche minuto.
+# normale. Dopo un errore vale la pausa del coordinatore (ATTESA_DOPO_ERRORE).
 CACHE_ANNO_SECONDI = UPDATE_MINUTES * 60
-ATTESA_DOPO_ERRORE = 300
 
 
 def leggi(dati: dict, chiave: str, default=None):
@@ -392,32 +391,26 @@ async def _coordinatore_anno(
             "coord": CvvDashboardCoordinator(
                 hass, username, password, anno, condiviso=base, retry_scope=entry_id
             ),
-            "ts": None,
-            "errore": None,
             "lock": asyncio.Lock(),
         }
 
     coordinatore = voce["coord"]
     async with voce["lock"]:
-        adesso = time.monotonic()
-        fresco = voce["ts"] is not None and adesso - voce["ts"] < CACHE_ANNO_SECONDI
-        if not fresco:
-            if (
-                coordinatore.data is None
-                and voce["errore"] is not None
-                and adesso - voce["errore"] < ATTESA_DOPO_ERRORE
-            ):
-                raise HomeAssistantError(
-                    "Dati dell'anno non disponibili. Riprova tra qualche minuto."
-                )
+        if coordinatore.errore_a is not None:
+            # dopo un errore la pausa vale anche con dati in cache
+            attendi = coordinatore.attesa_riprova() > 0
+        else:
+            attendi = (
+                coordinatore.successo_a is not None
+                and time.monotonic() - coordinatore.successo_a < CACHE_ANNO_SECONDI
+            )
+        if not attendi:
             await coordinatore.async_refresh()
-            if coordinatore.last_update_success:
-                voce["ts"] = adesso
-                voce["errore"] = None
-            else:
-                voce["errore"] = adesso
-                if coordinatore.data is None:
-                    raise HomeAssistantError("Dati dell'anno non disponibili.")
+        # con dati in cache si risponde comunque: card_data li segna come non aggiornati
+        if coordinatore.data is None:
+            raise HomeAssistantError(
+                "Dati dell'anno non disponibili. Riprova tra qualche minuto."
+            )
     return chiave, coordinatore
 
 
