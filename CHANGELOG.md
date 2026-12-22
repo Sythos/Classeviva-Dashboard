@@ -9,6 +9,9 @@ Each section has the version number and the date of the release.
 
 - A school year that you open in the card can now start the password request after three hours of 422 answers.
 - A failed request for that year does not restart the three-hour wait.
+- A fixed school year no longer reads the current server when the portfolio does not confirm the year.
+- The update of a fixed year fails and keeps the previous data if the portfolio is empty or not available.
+- The setup and the options reject a school year that the portfolio does not confirm.
 
 ## 0.4.22 - 2026-12-21
 
