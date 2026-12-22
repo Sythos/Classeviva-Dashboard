@@ -190,7 +190,10 @@ class NoteRowTests(_Base):
     def test_real_empty_answer_replaces_the_old_notes(self):
         for body in ({}, {"NTTE": [], "NTCL": []}):
             with self.subTest(body=body):
-                account, _ = self._note({"NTTE": [NOTA]})
+                account = _Account()
+                # the portal confirms that it has no note: a failed read is an error
+                account.pagine[(NOW, "note")] = '<table id="sort_table"><tbody></tbody></table>'
+                self._note({"NTTE": [NOTA]}, account)
                 _, data = self._note(body, account)
                 self.assertEqual(data["notes"], [])
                 self.assertEqual(data["notes_stato"], "ok")
