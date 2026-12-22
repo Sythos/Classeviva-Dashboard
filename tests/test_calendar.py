@@ -126,5 +126,19 @@ class CalendarRangeTest(unittest.TestCase):
             self.assertEqual(_eventi(evento), [evento])
 
 
+class LessonsCalendarTest(unittest.TestCase):
+    def test_year_status_and_kept_lessons_are_shown(self):
+        entita = calendario.CvvDashboardLessonsCalendar.__new__(
+            calendario.CvvDashboardLessonsCalendar
+        )
+        entita.coordinator = types.SimpleNamespace(data={
+            "lezioni": [{"data": "2026-12-11", "materia": "Materia"}],
+            "lezioni_anno": 2026,
+            "lezioni_stato": "errore",
+        })
+        self.assertEqual(entita.extra_state_attributes, {"anno": 2026, "stato": "errore"})
+        self.assertEqual([e.summary for e in entita._all_events()], ["Materia"])
+
+
 if __name__ == "__main__":
     unittest.main()

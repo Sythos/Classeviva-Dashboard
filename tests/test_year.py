@@ -158,7 +158,7 @@ class _Account:
 
         async def get(host, path, token):
             for risorsa in ("grades", "didactics", "notes/all", "absences/details",
-                            "noticeboard", "agenda"):
+                            "noticeboard", "agenda", "lessons"):
                 if f"/{risorsa}" in path:
                     self.rest.append((host, risorsa))
                     return self.risposte.get((host, risorsa), (404, {}))
@@ -183,6 +183,50 @@ class _Account:
 
     def server_chiamati(self):
         return {host for host, _ in self.rest + self.portale}
+
+
+class LessonReadTests(unittest.TestCase):
+    """A malformed lesson answer is a failed read, not an empty list."""
+
+    BUONA = {"lessons": [{"evtDate": "2026-12-11", "subjectDesc": "Materia"}]}
+
+    def _leggi(self, account, body):
+        account.risposte[(NOW, "lessons")] = (200, body)
+        return account.aggiorna()
+
+    def _sensore(self, account):
+        return sensor.LessonsSensor(account.coordinator, "entry").extra_state_attributes
+
+    def test_malformed_answer_keeps_the_last_good_list(self):
+        account = _Account()
+        buone = self._leggi(account, self.BUONA)["lezioni"]
+        self.assertEqual(len(buone), 1)
+        for body in ({"error": "x"}, {"lessons": "x"}, [1], "x"):
+            data = self._leggi(account, body)
+            self.assertEqual(data["lezioni"], buone, body)
+            self.assertEqual(data["lezioni_stato"], "errore", body)
+            attributi = self._sensore(account)
+            self.assertEqual((attributi["anno"], attributi["stato"]), (2026, "errore"))
+
+    def test_valid_empty_list_replaces_the_old_list(self):
+        for body in ([], {"lessons": []}):
+            account = _Account()
+            self._leggi(account, self.BUONA)
+            data = self._leggi(account, body)
+            self.assertEqual(data["lezioni"], [])
+            self.assertEqual(data["lezioni_stato"], "ok")
+
+    def test_change_of_the_data_year_keeps_the_lessons(self):
+        account = _Account()
+        buone = self._leggi(account, self.BUONA)["lezioni"]
+        account.coordinator.data["anno_dati"] = 2025
+        self.assertEqual(self._leggi(account, {"error": "x"})["lezioni"], buone)
+
+    def test_lessons_of_another_year_are_not_kept(self):
+        account = _Account()
+        self._leggi(account, self.BUONA)
+        account.coordinator.api.newest_yy = 2027
+        self.assertEqual(self._leggi(account, {"error": "x"})["lezioni"], [])
 
 
 class SharedFirstReadTests(unittest.TestCase):

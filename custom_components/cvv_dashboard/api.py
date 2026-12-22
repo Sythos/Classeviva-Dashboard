@@ -57,6 +57,7 @@ from .const import ANNO_ULTIMO, API_KEY, USER_AGENT, BASE_HOST
 from .absences import normalizza as normalizza_assenze
 from .absences import valido as assenze_valide
 from .lessons import normalizza as normalizza_lezioni
+from .lessons import valido as lezioni_valide
 from .talks import RispostaNonRiconosciuta, descrivi, formato_richiesta, unisci
 
 _LOGGER = logging.getLogger(__name__)
@@ -532,7 +533,7 @@ class CvvDashboardApi:
         )
         if status in (401, 403, 404):
             return "non_disponibile", []
-        if status != 200 or not isinstance(body, (dict, list)):
+        if status != 200 or not lezioni_valide(body):
             _LOGGER.debug("Lezioni: richiesta fallita (%s)", status)
             return "errore", []
         return "ok", normalizza_lezioni(body)

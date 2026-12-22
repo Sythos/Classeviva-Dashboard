@@ -240,6 +240,11 @@ class CvvDashboardLessonsCalendar(CvvDashboardCalendar):
     def __init__(self, coordinator: CvvDashboardCoordinator) -> None:
         super().__init__(coordinator, "lezioni", "Lezioni", "mdi:book-open-page-variant", set())
 
+    @property
+    def extra_state_attributes(self) -> dict:
+        data = self.coordinator.data or {}
+        return {"anno": data.get("lezioni_anno"), "stato": data.get("lezioni_stato")}
+
     def _all_events(self) -> list[CalendarEvent]:
         voci = (self.coordinator.data or {}).get("lezioni") or []
         eventi = (_lesson_event(v) for v in voci if isinstance(v, dict))
