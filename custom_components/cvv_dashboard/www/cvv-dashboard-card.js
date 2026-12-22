@@ -1097,7 +1097,15 @@ class CvvDashboardCard extends HTMLElement {
             const ricco = this._comunicazioneHtml(testo, this._paginaServer(ent.bacheca));
             if (ricco) div.innerHTML = ricco.html;
             else div.textContent = testo;
-            box.insertBefore(div, b);
+            // un testo già caricato va sostituito, con il suo «Leggi tutto»
+            const anteprima = box.querySelector(".testo");
+            if (anteprima) {
+              const espandi = box.querySelector("[data-espandi]");
+              if (espandi) espandi.remove();
+              anteprima.replaceWith(div);
+            } else box.insertBefore(div, b);
+            b.remove();
+          } else if (box && box.querySelector(".testo")) {
             b.remove();
           } else {
             b.textContent = "Nessun testo.";
@@ -1459,12 +1467,12 @@ class CvvDashboardCard extends HTMLElement {
             : ""
         }
         ${
-          !testo && !c.letto
+          !c.letto
             ? `<button class="apri" data-entry="${this._esc(
                 entryId
-              )}" data-leggi="${this._esc(
-                c.pub_id
-              )}">Apri (la segna come letta)</button>`
+              )}" data-leggi="${this._esc(c.pub_id)}">${
+                testo ? "Segna come letta" : "Apri (la segna come letta)"
+              }</button>`
             : ""
         }
         ${(c.allegati || [])
