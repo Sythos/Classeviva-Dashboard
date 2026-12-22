@@ -126,6 +126,10 @@ Each section has the version number and the date of the release.
 - The Agenda keeps the valid events when other events in the same answer have an invalid date.
 - A malformed or slow notice text answer no longer stops the update. The notice stays in the list without its text.
 - The guides now explain the service fields `entry_id` and `anno`. They give an example for each service.
+- The Colloqui view does not accept an impossible time, for example `29:70`.
+- The integration does not read the day and the month of a date as a time.
+- A free slot does not get the start time or the end time of its frame.
+- A booked talk with an unknown start time or end time shows as partial data.
 
 ## 0.4.22 - 2026-12-21
 
