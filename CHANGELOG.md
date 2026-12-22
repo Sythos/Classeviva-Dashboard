@@ -18,6 +18,8 @@ Each section has the version number and the date of the release.
 - A notice with an absent or unknown read status does not count as unread. You can still open it.
 - The string value `false` no longer counts as read.
 - A notice text that is not a string makes the noticeboard read invalid. The card still loads.
+- An invalid REST grades answer no longer shows that the new school year has started.
+- The integration then keeps the data of the previous year and continues to read it.
 - A temporary failure to load a school year now has its own error code.
 - The card then asks for the year again after the server pause.
 - An unsupported year or a refused password starts no automatic request.
@@ -68,7 +70,10 @@ Each section has the version number and the date of the release.
 - A new grade list without a grade for the average no longer shows an old average.
 - After a failed grade read, the integration keeps the full previous grade data.
 - A valid empty grade page now removes the old grades of the same year.
-- After a login answer 422, the integration waits at least 25 minutes before the next automatic login.
+- The first login answer 422 starts a tolerance of three hours.
+- While the tolerance is active, the integration waits at least 25 minutes after a 422 before an automatic login.
+- After the tolerance, the next data update can try the login before the 25 minutes end.
+- If the answer is still 422, the integration asks for the password.
 - The Agenda and homework views show a warning when saved rows remain after a failed refresh.
 - A change of only the Agenda status now redraws the card.
 - A malformed row in the REST answer for the grades or the agenda does not stop the update.

@@ -156,13 +156,17 @@ istanza crea un dispositivo distinto).
 - A volte il registro risponde 422 al login anche con la password giusta. Durante gli **aggiornamenti dei dati**
   (quello al caricamento dell'istanza, quelli periodici e **Aggiorna**) l'integrazione riprova e chiede la
   password al primo aggiornamento in cui il 422 dura da almeno 3 ore.
-- Dopo un 422 passano almeno 25 minuti prima di un nuovo login automatico, anche all'avvio di Home
-  Assistant: tanti login ravvicinati possono far bloccare l'indirizzo IP.
+- Il primo 422 avvia la tolleranza di 3 ore. Finché è attiva, passano almeno 25 minuti tra un 422 e il login
+  automatico successivo, anche nei tentativi di avvio di Home Assistant: tanti login ravvicinati possono far
+  bloccare l'indirizzo IP.
+- Scadute le 3 ore, l'aggiornamento successivo può tentare il login anche prima di 25 minuti dall'ultimo 422.
+  Se il registro risponde ancora 422, l'integrazione chiede la password.
 - Le 3 ore **non valgono nei moduli** che controllano l'account (aggiunta dell'integrazione,
   *Riautenticazione* e *Configura* quando cambi password, anno o server): qui un 422 dà subito l'errore
   *Credenziali errate o account bloccato*. Un solo 422 in un modulo non dimostra che la password sia sbagliata.
-- Il conteggio delle 3 ore è separato per ogni istanza configurata e resta solo in memoria: riavviando
-  Home Assistant si azzera e riparte dal 422 successivo.
+- Il conteggio delle 3 ore e la pausa di 25 minuti sono separati per ogni istanza configurata e restano solo
+  in memoria. Un riavvio di Home Assistant o la ricarica di un'istanza caricata li azzera: il 422 successivo
+  li fa ripartire.
 
 ### Cambiare password, anno o server
 
