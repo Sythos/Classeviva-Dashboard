@@ -30,6 +30,8 @@ python -m mkdocs build --strict --config-file pages/it/mkdocs.yml
 
 The English site is in `.pages-build/en/`. The Italian site is in `.pages-build/it/`.
 
+The `Pages` job of the `Validation` workflow runs the same two builds on each pull request. The job does not deploy the sites.
+
 ## Publish the first site
 
 1. Set the Pages source to **GitHub Actions** in the repository settings.
