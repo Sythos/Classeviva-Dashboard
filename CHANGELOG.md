@@ -20,10 +20,14 @@ Each section has the version number and the date of the release.
 - A lesson answer with an error object or a wrong type is a failed read. It is not an empty list.
 - After a failed read, the integration keeps the last good lesson list of the same school year.
 - The lesson sensor and the lesson calendar show the school year and the status of the list.
+- An HTTP error or an invalid answer of the web agenda is a failed read. It is not an empty agenda.
+- After a failed read, the integration keeps the last good agenda if REST gives no events.
 - The card shows that the noticeboard is not available after a failed first read.
 - The card shows a warning above an old noticeboard list.
 - The update button stays available when the noticeboard list is empty.
 - A noticeboard list request without an answer stops after 10 seconds. The other data stays available.
+- The Colloqui view shows a warning when a read fails and saved rows remain.
+- The view then does not show a saved free slot as available.
 
 ## 0.4.22 - 2026-12-21
 
