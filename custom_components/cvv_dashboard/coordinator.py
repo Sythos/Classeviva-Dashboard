@@ -48,7 +48,7 @@ from .api import (
     CvvDashboardLoginRifiutato,
     parse_anno,
 )
-from .const import BASE_HOST, DOMAIN, TOLLERANZA_422, UPDATE_MINUTES
+from .const import BASE_HOST, DOMAIN, PAUSA_422, TOLLERANZA_422, UPDATE_MINUTES
 from .first_read import STORE_VERSION, PrimaLettura, chiave_ambito
 from .lessons import intervallo as intervallo_lezioni
 from .notes import stato_nota, stessa_riga, trova
@@ -59,14 +59,14 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def _rimuovi_timer_422(hass: HomeAssistant, retry_scope: str) -> None:
-    """Rimuove il timer 422 di una voce e il contenitore quando è vuoto."""
-    chiave = f"{DOMAIN}_primo_422"
-    timer = hass.data.get(chiave)
-    if not isinstance(timer, dict):
-        return
-    timer.pop(retry_scope, None)
-    if not timer:
-        hass.data.pop(chiave, None)
+    """Rimuove il timer 422 di una voce e i contenitori quando sono vuoti."""
+    for chiave in (f"{DOMAIN}_primo_422", f"{DOMAIN}_ultimo_422"):
+        timer = hass.data.get(chiave)
+        if not isinstance(timer, dict):
+            continue
+        timer.pop(retry_scope, None)
+        if not timer:
+            hass.data.pop(chiave, None)
 
 
 class CvvDashboardCoordinator(DataUpdateCoordinator):
@@ -175,12 +175,31 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             self._azzera_422()
         return True
 
+    def _login_in_pausa(self) -> bool:
+        """True se dopo un 422 e' presto per tentare un altro login.
+
+        ClasseViva blocca l'indirizzo IP se i login si susseguono, e i primi
+        tentativi di avvio di Home Assistant sono a pochi secondi l'uno dall'altro.
+        Scadute le ore di tolleranza la pausa non vale: il login successivo
+        decide se chiedere la password.
+        """
+        ultimo = self.hass.data.get(f"{DOMAIN}_ultimo_422", {}).get(self._retry_scope)
+        if ultimo is None:
+            return False
+        adesso = time.monotonic()
+        primo = self._primi_422().get(self._retry_scope, ultimo)
+        return adesso - ultimo < PAUSA_422 and adesso - primo < TOLLERANZA_422
+
     async def _scarica_dati(self) -> dict:
+        if not self.api.token and self._login_in_pausa():
+            raise UpdateFailed("Login in pausa dopo un 422: riprovo piu' tardi.")
         try:
             async with asyncio.timeout(30):
                 data = await self.api.async_fetch()
         except CvvDashboardLoginRifiutato as err:
             self.api.token = None
+            ultimi = self.hass.data.setdefault(f"{DOMAIN}_ultimo_422", {})
+            ultimi[self._retry_scope] = time.monotonic()
             if self._rifiuto_persistente():
                 raise ConfigEntryAuthFailed(str(err)) from err
             raise UpdateFailed(f"{err} Riprovo piu' tardi.") from err
