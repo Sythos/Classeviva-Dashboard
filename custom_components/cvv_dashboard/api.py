@@ -72,6 +72,9 @@ TESTI_PER_CICLO = 25
 # Seconds for the noticeboard list. It is shorter than the limit of the whole
 # update, so a slow noticeboard does not stop the other data.
 TIMEOUT_BACHECA = 10
+# Seconds for one notice text and for all notice texts of one update.
+TIMEOUT_TESTO = 5
+TIMEOUT_TESTI = 10
 
 # Stati sotto 500 che indicano un problema temporaneo, non un rifiuto del registro.
 STATI_TEMPORANEI = (408, 420, 429)
@@ -645,12 +648,17 @@ class CvvDashboardApi:
                 _LOGGER.debug("Lettura comunicazione %s fallita su %s: %s", pub, host, err)
                 continue
             except ValueError:
+                _LOGGER.warning("Comunicazione %s: la risposta non e' JSON", pub)
                 continue
 
-            testo = (body.get("item") or {}).get("text")
-            if testo is not None:
+            # HTTP 200 non garantisce la forma: si controlla ogni livello.
+            item = body.get("item") if isinstance(body, dict) else None
+            testo = item.get("text") if isinstance(item, dict) else None
+            if isinstance(testo, str):
                 self._testi[chiave] = testo
                 return testo
+            # nel log niente della risposta: puo' contenere testo privato
+            _LOGGER.warning("Comunicazione %s: risposta senza un testo valido", pub)
         return None
 
     async def _aggiungi_testi(self, comunicazioni: list) -> None:
@@ -662,6 +670,8 @@ class CvvDashboardApi:
         dell'aggiornamento automatico.
         """
         scaricati = 0
+        orologio = asyncio.get_running_loop()
+        scadenza = orologio.time() + TIMEOUT_TESTI
         for c in comunicazioni[:TESTI_COMUNICAZIONI]:
             chiave = str(c.get("pubId"))
             if chiave in self._testi:
@@ -669,7 +679,19 @@ class CvvDashboardApi:
                 continue
             if not c.get("readStatus") or scaricati >= TESTI_PER_CICLO:
                 continue
-            testo = await self.leggi_comunicazione(c.get("evtCode"), c.get("pubId"))
+            adesso = orologio.time()
+            if adesso >= scadenza:
+                continue
+            # l'errore di un testo resta su quella comunicazione
+            try:
+                async with asyncio.timeout_at(min(adesso + TIMEOUT_TESTO, scadenza)):
+                    testo = await self.leggi_comunicazione(c.get("evtCode"), c.get("pubId"))
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.warning(
+                    "Testo della comunicazione %s non disponibile (%s)",
+                    chiave, type(err).__name__,
+                )
+                continue
             if testo is not None:
                 c["text"] = testo
                 scaricati += 1

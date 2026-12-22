@@ -785,6 +785,34 @@ class SectionYearTests(unittest.TestCase):
         self.assertEqual(len(corrente["entita"]["agenda"]["attributes"]["items"]), 1)
 
 
+class NoticeDetailUpdateTests(unittest.TestCase):
+    """A malformed notice detail does not stop the update."""
+
+    def test_other_notice_and_other_sections_still_update(self):
+        account = _Account()
+        account.risposte[(NOW, "noticeboard")] = (200, {"items": [
+            {"pubDT": "2026-10-05T08:00:00", "cntTitle": titolo, "pubId": numero,
+             "readStatus": True}
+            for numero, titolo in enumerate(("Uno", "Due"), 1)
+        ]})
+        corpi = {"1": {"item": "private"}, "2": {"item": {"text": "testo"}}}
+
+        def post(url, headers=None):
+            risposta = _RispostaPortale("")
+            risposta.json = mock.AsyncMock(return_value=corpi[url.split("/")[-2]])
+            return risposta
+
+        account.coordinator.api._session = types.SimpleNamespace(post=post)
+        data = account.aggiorna()
+        self.assertEqual(
+            [(c["cntTitle"], c.get("text")) for c in data["noticeboard"]],
+            [("Uno", None), ("Due", "testo")],
+        )
+        self.assertEqual(data["noticeboard_stato"], "ok")
+        self.assertEqual(data["assenze_stato"], "ok")
+        self.assertEqual(len(data["assenze"]), 1)
+
+
 class AbsenceStateTests(unittest.TestCase):
     CHIAVE = (NOW, "absences/details")
 
