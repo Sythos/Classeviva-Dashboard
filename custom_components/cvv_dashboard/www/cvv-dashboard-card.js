@@ -1385,16 +1385,28 @@ class CvvDashboardCard extends HTMLElement {
 
   _vistaBacheca(ent) {
     const items = this._attr(ent.bacheca, "items", []) || [];
-    if (!items.length) return `<div class="vuoto">Nessuna comunicazione.</div>`;
-    const totale = this._attr(ent.bacheca, "totale", items.length);
     // the config entry of the student that owns these notices
     const entryId = this._attr(ent.bacheca, "entry_id", "") || "";
+    const aggiorna = `<button class="chip" data-azione="aggiorna" data-entry="${this._esc(entryId)}" title="Rileggi subito i dati da ClasseViva">↻ Aggiorna</button>`;
+    // a failed read or a missing sensor never counts as a confirmed empty list
+    const errore = this._attr(ent.bacheca, "stato_dati", "ok") === "errore";
+    if (!items.length) {
+      const nonDisponibile = errore || !ent.bacheca || ent.bacheca.state === "unavailable";
+      // without the entry the action would update every account
+      const barraVuota = entryId ? `<div class="barra-azioni">${aggiorna}</div>` : "";
+      const messaggio = nonDisponibile ? "Comunicazioni non disponibili." : "Nessuna comunicazione.";
+      return `${barraVuota}<div class="vuoto">${messaggio}</div>`;
+    }
+    const avviso = errore
+      ? `<div class="avviso">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
+      : "";
+    const totale = this._attr(ent.bacheca, "totale", items.length);
     const daLeggere = items.filter((c) => !c.letto).length;
     // il portale restituisce il testo solo delle comunicazioni ancora in corso:
     // per quelle in archivio l'unica via è "Apri", che le segna come lette
     const senzaTesto = items.filter((c) => !c.testo && c.attiva).length;
 
-    const barra = `<div class="barra-azioni">
+    const barra = `${avviso}<div class="barra-azioni">
       <button class="chip ${this._soloNonLette ? "acceso" : ""}" data-filtro="nonlette">
         Solo da leggere${daLeggere ? ` (${daLeggere})` : ""}
       </button>
@@ -1405,7 +1417,7 @@ class CvvDashboardCard extends HTMLElement {
              </button>`
           : ""
       }
-      <button class="chip" data-azione="aggiorna" data-entry="${this._esc(entryId)}" title="Rileggi subito i dati da ClasseViva">↻ Aggiorna</button>
+      ${aggiorna}
     </div>`;
 
     const riga = (c, i) => {

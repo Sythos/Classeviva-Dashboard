@@ -384,6 +384,43 @@ test("the noticeboard actions carry the entry and the year of the displayed noti
   assert.deepEqual({ ...bersaglio("") }, {});
 });
 
+function vistaBacheca(attributes, state = "0") {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({});
+  return card._vistaBacheca({ bacheca: { state, attributes: { entry_id: "entry_a", ...attributes } } });
+}
+
+test("a valid empty noticeboard answer shows the empty state", () => {
+  const html = vistaBacheca({ items: [], stato_dati: "ok" });
+  assert.match(html, /Nessuna comunicazione\./);
+  assert.match(html, /data-azione="aggiorna" data-entry="entry_a"/);
+  assert.doesNotMatch(html, /non disponibili|Aggiornamento non riuscito/);
+});
+
+test("a failed first noticeboard read does not show an empty state", () => {
+  const html = vistaBacheca({ items: [], stato_dati: "errore" });
+  assert.match(html, /Comunicazioni non disponibili\./);
+  assert.doesNotMatch(html, /Nessuna comunicazione/);
+  assert.match(html, /data-azione="aggiorna" data-entry="entry_a"/);
+});
+
+test("an unavailable noticeboard sensor shows no empty state and no action", () => {
+  const html = vistaBacheca({ entry_id: undefined }, "unavailable");
+  assert.match(html, /Comunicazioni non disponibili\./);
+  assert.doesNotMatch(html, /Nessuna comunicazione|data-azione/);
+});
+
+test("an old noticeboard list is marked until a later valid answer", () => {
+  const items = [{ pub_id: "1", titolo: "T", letto: true, testo: "x" }];
+  const vecchio = vistaBacheca({ items, stato_dati: "errore" });
+  assert.match(vecchio, /Aggiornamento non riuscito/);
+  assert.match(vecchio, /data-azione="aggiorna" data-entry="entry_a"/);
+  assert.match(vecchio, /class="com /);
+  assert.doesNotMatch(vistaBacheca({ items, stato_dati: "ok" }), /Aggiornamento non riuscito|non disponibili/);
+});
+
 /** Clicks one noticeboard button on the given year. Gives the calls that follow the click. */
 async function clicBacheca({ anno, azione = "aggiorna", servizio = () => Promise.resolve() }) {
   const { contesto, definiti } = nuovoContesto();
