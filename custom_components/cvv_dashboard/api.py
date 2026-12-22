@@ -73,6 +73,9 @@ TESTI_PER_CICLO = 25
 # Seconds for the noticeboard list. It is shorter than the limit of the whole
 # update, so a slow noticeboard does not stop the other data.
 TIMEOUT_BACHECA = 10
+# Seconds for one notice text and for all notice texts of one update.
+TIMEOUT_TESTO = 5
+TIMEOUT_TESTI = 10
 
 # Stati sotto 500 che indicano un problema temporaneo, non un rifiuto del registro.
 STATI_TEMPORANEI = (408, 420, 429)
@@ -142,6 +145,45 @@ def _comunicazione_valida(voce) -> bool:
     return allegati is None or (
         isinstance(allegati, list) and all(isinstance(a, dict) for a in allegati)
     )
+
+
+_TESTI_VOTO = ("evtDate", "subjectDesc", "componentDesc", "evtCode", "notesForFamily")
+_VALORI_VOTO = ("displayValue", "decimalValue")
+_TESTI_AGENDA = (
+    "evtDatetimeBegin", "evtDatetimeEnd", "evtDateBegin", "evtDateEnd", "evtDate",
+    "subjectDesc", "notes", "authorName", "evtCode", "tipo",
+)
+
+
+def _voto_valido(voce) -> bool:
+    """True se la riga REST di un voto ha una forma leggibile. Assenti o null ammessi."""
+    return (
+        isinstance(voce, dict)
+        and all(isinstance(voce.get(k), (str, type(None))) for k in _TESTI_VOTO)
+        and all(isinstance(voce.get(k), (str, int, float, type(None))) for k in _VALORI_VOTO)
+    )
+
+
+def _evento_valido(voce) -> bool:
+    """True se la riga REST dell'agenda ha una forma leggibile. Assenti o null ammessi."""
+    return isinstance(voce, dict) and all(
+        isinstance(voce.get(k), (str, type(None))) for k in _TESTI_AGENDA
+    )
+
+
+def _righe_valide(body, chiave: str, valida) -> list:
+    """Righe leggibili di una risposta REST; una riga errata non scarta le altre.
+
+    I messaggi non contengono mai valori della risposta.
+    """
+    righe = body.get(chiave) if isinstance(body, dict) else None
+    if not isinstance(righe, list):
+        _LOGGER.warning("%s: risposta REST non utilizzabile", chiave)
+        return []
+    buone = [riga for riga in righe if valida(riga)]
+    if len(buone) < len(righe):
+        _LOGGER.warning("%s: scartate %d righe REST non valide", chiave, len(righe) - len(buone))
+    return buone
 
 
 class CvvDashboardApi:
@@ -458,7 +500,8 @@ class CvvDashboardApi:
 
         # --- Voti (+ media) --- risorsa legata all'anno ---------------------
         grades_body, gr_host, gr_year = await self._get_year_bound("grades")
-        grades = (grades_body or {}).get("grades", []) if isinstance(grades_body, dict) else []
+        # senza host la richiesta e' fallita ed e' gia' nel log
+        grades = _righe_valide(grades_body, "grades", _voto_valido) if gr_host else []
         result["grades"] = grades
         result["grades_year"] = gr_year
         result["media"] = _average(grades)
@@ -525,8 +568,10 @@ class CvvDashboardApi:
                 f"/rest/v1/students/{self.student_id}/agenda/all/{anno}0901/{anno + 1}0831",
                 self._token_per(host),
             )
-            if ag_status == 200 and isinstance(ag_body, dict):
-                result["agenda"] = eventi_rest(ag_body.get("agenda", []))
+            if ag_status == 200:
+                result["agenda"] = eventi_rest(
+                    _righe_valide(ag_body, "agenda", _evento_valido)
+                )
 
         return result
 
@@ -646,12 +691,17 @@ class CvvDashboardApi:
                 _LOGGER.debug("Lettura comunicazione %s fallita su %s: %s", pub, host, err)
                 continue
             except ValueError:
+                _LOGGER.warning("Comunicazione %s: la risposta non e' JSON", pub)
                 continue
 
-            testo = (body.get("item") or {}).get("text")
-            if testo is not None:
+            # HTTP 200 non garantisce la forma: si controlla ogni livello.
+            item = body.get("item") if isinstance(body, dict) else None
+            testo = item.get("text") if isinstance(item, dict) else None
+            if isinstance(testo, str):
                 self._testi[chiave] = testo
                 return testo
+            # nel log niente della risposta: puo' contenere testo privato
+            _LOGGER.warning("Comunicazione %s: risposta senza un testo valido", pub)
         return None
 
     async def _aggiungi_testi(self, comunicazioni: list) -> None:
@@ -663,6 +713,8 @@ class CvvDashboardApi:
         dell'aggiornamento automatico.
         """
         scaricati = 0
+        orologio = asyncio.get_running_loop()
+        scadenza = orologio.time() + TIMEOUT_TESTI
         for c in comunicazioni[:TESTI_COMUNICAZIONI]:
             chiave = str(c.get("pubId"))
             if chiave in self._testi:
@@ -670,7 +722,19 @@ class CvvDashboardApi:
                 continue
             if not c.get("readStatus") or scaricati >= TESTI_PER_CICLO:
                 continue
-            testo = await self.leggi_comunicazione(c.get("evtCode"), c.get("pubId"))
+            adesso = orologio.time()
+            if adesso >= scadenza:
+                continue
+            # l'errore di un testo resta su quella comunicazione
+            try:
+                async with asyncio.timeout_at(min(adesso + TIMEOUT_TESTO, scadenza)):
+                    testo = await self.leggi_comunicazione(c.get("evtCode"), c.get("pubId"))
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.warning(
+                    "Testo della comunicazione %s non disponibile (%s)",
+                    chiave, type(err).__name__,
+                )
+                continue
             if testo is not None:
                 c["text"] = testo
                 scaricati += 1

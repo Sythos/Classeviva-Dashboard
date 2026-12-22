@@ -7,6 +7,9 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- A malformed row in the REST answer for the grades or the agenda does not stop the update.
+- The integration skips that row and keeps the valid rows. It writes a warning in the log.
+- The integration also writes a warning when it cannot use the full answer.
 - The grades of the previous school year no longer stay in the data of the current year. Select the previous year to see them.
 - The card sends the selected school year with each data request.
 - The card keeps a separate school year for each student, also in the side menu page.
@@ -43,6 +46,7 @@ Each section has the version number and the date of the release.
 - The guides and the README now describe the label of the active tab on narrow cards.
 - The Agenda does not accept an event with a date that is impossible or has a wrong format.
 - The Agenda keeps the valid events when other events in the same answer have an invalid date.
+- A malformed or slow notice text answer no longer stops the update. The notice stays in the list without its text.
 
 ## 0.4.22 - 2026-12-21
 
