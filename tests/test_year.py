@@ -827,6 +827,51 @@ class YearNotStartedTests(unittest.TestCase):
         self.assertEqual(dopo["voti"], prima["voti"])
         self.assertEqual(account.card()["anno"], 2025)
 
+    def test_an_invalid_current_answer_keeps_the_previous_year(self):
+        for body in ({"grades": [None]}, "<html></html>", {}):
+            for portale in (True, False):
+                with self.subTest(body=body, portale=portale):
+                    account = self._account()
+                    if not portale:
+                        del account.pagine[(OLD, "voti")]
+                    prima = account.aggiorna()
+                    account.risposte[(NOW, "grades")] = (200, body)
+                    with self.assertLogs(level="WARNING"):
+                        dopo = account.aggiorna()
+                    self.assertTrue(account.coordinator.api.anno_non_iniziato)
+                    self.assertEqual(dopo["grades"], prima["grades"])
+                    self.assertEqual(dopo.get("voti"), prima.get("voti"))
+                    self.assertEqual(dopo["grades_year"], prima["grades_year"])
+                    self.assertEqual(account.card()["anno"], 2025)
+                    for risorsa in ("grades", "didactics", "notes/all", "absences/details"):
+                        self.assertIn((OLD, risorsa), account.rest)
+
+    def test_an_invalid_current_answer_and_a_failed_fallback_keep_the_data(self):
+        account = self._account()
+        del account.pagine[(OLD, "voti")]
+        prima = account.aggiorna()
+        account.risposte[(NOW, "grades")] = (200, {"grades": [None]})
+        account.risposte[(OLD, "grades")] = (503, "")
+        with self.assertLogs(level="WARNING"):
+            dopo = account.aggiorna()
+        self.assertEqual(dopo["grades"], prima["grades"])
+        self.assertEqual(dopo["grades_year"], prima["grades_year"])
+        self.assertEqual(account.card()["anno"], 2025)
+
+    def test_a_valid_current_answer_starts_the_year(self):
+        for righe in ([], _risposte()[(OLD, "grades")][1]["grades"]):
+            with self.subTest(righe=righe):
+                account = self._account()
+                account.aggiorna()
+                account.risposte[(NOW, "grades")] = (200, {"grades": righe})
+                data = account.aggiorna()
+                self.assertFalse(account.coordinator.api.anno_non_iniziato)
+                self.assertEqual(data["grades"], righe)
+                self.assertEqual(data["grades_stato"], "ok")
+                self.assertEqual(data["grades_year"], 2026)
+                self.assertEqual(account.card()["anno"], 2026)
+                self.assertNotIn((OLD, "didactics"), account.rest)
+
     def test_current_portal_grades_set_the_current_year(self):
         account = self._account()
         account.pagine[(NOW, "voti")] = _pagina_voti("8")
