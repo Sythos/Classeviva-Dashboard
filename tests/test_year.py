@@ -26,6 +26,7 @@ class _Coordinator:
     def __init__(self, hass, logger, **kwargs):
         self.hass = hass
         self.data = None
+        self.config_entry = None
 
 
 class _CoordinatorEntity:
@@ -270,6 +271,70 @@ class Login422Tests(unittest.TestCase):
         errore = self.api.CvvDashboardLoginRifiutato("422")
         self.assertEqual(self._aggiorna_coord(base, 100, errore), "riprova")
         self.assertEqual(self._aggiorna_coord(year, 100 + ore, errore), "password")
+
+    def _voce(self, retry_scope):
+        """A main coordinator with its entry, and one on-demand year of it."""
+        base = self.modulo.CvvDashboardCoordinator(
+            self.hass, "user", "password", retry_scope=retry_scope
+        )
+        base.config_entry = mock.Mock()
+        year = self.modulo.CvvDashboardCoordinator(
+            self.hass, "user", "password", 2025, condiviso=base,
+            retry_scope=retry_scope,
+        )
+        return base, year
+
+    def _richiesta(self, c, ora, errore):
+        """The path of async_refresh: _async_update_data."""
+        c.api.async_fetch = mock.AsyncMock(side_effect=errore)
+        with mock.patch.object(self.modulo.time, "monotonic", return_value=ora):
+            try:
+                asyncio.run(c._async_update_data())
+            except self.modulo.ConfigEntryAuthFailed:
+                return "password"
+            except self.modulo.UpdateFailed:
+                return "riprova"
+        return "ok"
+
+    def test_an_on_demand_year_starts_reauth_for_its_entry_only(self):
+        ore = 3 * 3600
+        errore = self.api.CvvDashboardLoginRifiutato("422")
+        base_a, year_a = self._voce("entry-a")
+        base_b, _ = self._voce("entry-b")
+        self.assertEqual(self._richiesta(base_a, 100, errore), "riprova")
+        self.assertEqual(self._richiesta(base_b, 200, errore), "riprova")
+        base_a.config_entry.async_start_reauth.assert_not_called()
+
+        self.assertEqual(self._richiesta(year_a, 100 + ore, errore), "password")
+
+        base_a.config_entry.async_start_reauth.assert_called_once_with(self.hass)
+        base_b.config_entry.async_start_reauth.assert_not_called()
+        self.assertEqual(
+            self.hass.data["cvv_dashboard_primo_422"],
+            {"entry-a": 100, "entry-b": 200},
+        )
+        # The main coordinator sees the same expired deadline. It does not wait again.
+        self.assertEqual(self._richiesta(base_a, 101 + ore, errore), "password")
+
+    def test_an_error_of_an_on_demand_year_keeps_the_deadline(self):
+        ore = 3 * 3600
+        rifiuto = self.api.CvvDashboardLoginRifiutato("422")
+        for errore in (self.api.CvvDashboardApiError("offline"), TimeoutError()):
+            with self.subTest(errore=type(errore).__name__):
+                self.hass.data = {}
+                base, year = self._voce("entry-a")
+                self.assertEqual(self._richiesta(base, 100, rifiuto), "riprova")
+                self.assertEqual(self._richiesta(year, 100 + ore, errore), "riprova")
+                self.assertEqual(self._richiesta(base, 101 + ore, rifiuto), "password")
+                base.config_entry.async_start_reauth.assert_not_called()
+
+    def test_401_and_403_of_an_on_demand_year_start_reauth(self):
+        for status in ("401", "403"):
+            with self.subTest(status=status):
+                base, year = self._voce("entry-a")
+                errore = self.api.CvvDashboardAuthError(status)
+                self.assertEqual(self._richiesta(year, 0, errore), "password")
+                base.config_entry.async_start_reauth.assert_called_once_with(self.hass)
 
     def test_entries_with_the_same_credentials_keep_separate_timers(self):
         ore = 3 * 3600
