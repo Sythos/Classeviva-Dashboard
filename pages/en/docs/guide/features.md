@@ -13,12 +13,23 @@ CVV Dashboard uses Italian labels because these are the labels in the card. The 
 | ◎ | Medie | General average and term results. |
 | ▤ | Voti | General average, subject results, and recent marks. Select a subject to see its marks. |
 | ✉ | Bacheca | School notices, text, and attachments. Use the unread filter to show unread notices. |
-| ▦ | Agenda | Events and notes by date. Events start from today and use ascending date and time order. |
+| ▦ | Agenda | Events and notes by date, in ascending date and time order. The [date range](#agenda-and-compiti-dates) depends on the school year. |
 | ✎ | Annotazioni | Teacher comments and disciplinary notes. |
 | ★ | Scrutini | Published report cards. Download a report card from the card. |
-| 📝 | Compiti | Homework by date. |
+| 📝 | Compiti | Homework by date, [from today](#agenda-and-compiti-dates). |
 | ⏱ | Assenze e Ritardi | Absences, late arrivals, and early exits of the school year, newest first. Green means justified. Red means it needs justification. The view is read-only. |
 | ☎ | Colloqui | Teacher meeting slots for today and the next 27 days. The view is read-only and is for parent accounts. A booked talk shows the **Prenotato** status. Open the row to see the details that the register returns, such as teacher, subject, date, time, place, and mode. A meeting link and messages appear only when the register returns them. If a read fails, the saved rows stay visible with a warning. The view marks them as not up to date. |
+
+## Agenda and Compiti dates
+
+The Agenda dates depend on the school year that the card shows. A school year is completed after 31 August.
+
+| School year | Agenda |
+|---|---|
+| Active | Shows the dates from today. It hides earlier dates. |
+| Completed | Shows all available dates of that year, also the dates before today. |
+
+Compiti has a separate rule. For each school year, it shows only the homework dated today or later. For a completed year, Compiti thus shows **Nessun compito con scadenza da oggi in poi.** To see the earlier homework of that year, open Agenda.
 
 ## Examples
 
