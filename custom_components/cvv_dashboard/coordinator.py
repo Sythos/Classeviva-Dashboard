@@ -190,6 +190,15 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         primo = self._primi_422().get(self._retry_scope, ultimo)
         return adesso - ultimo < PAUSA_422 and adesso - primo < TOLLERANZA_422
 
+    def _avvia_pausa_422(self) -> None:
+        """Dopo un login con risposta 422 toglie il token e avvia la pausa."""
+        self.api.token = None
+        # anche l'istanza principale: con il token scaduto salterebbe la pausa
+        if self._condiviso is not None:
+            self._condiviso.api.token = None
+        ultimi = self.hass.data.setdefault(f"{DOMAIN}_ultimo_422", {})
+        ultimi[self._retry_scope] = time.monotonic()
+
     async def _scarica_dati(self) -> dict:
         if not self.api.token and self._login_in_pausa():
             raise UpdateFailed("Login in pausa dopo un 422: riprovo piu' tardi.")
@@ -197,9 +206,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             async with asyncio.timeout(30):
                 data = await self.api.async_fetch()
         except CvvDashboardLoginRifiutato as err:
-            self.api.token = None
-            ultimi = self.hass.data.setdefault(f"{DOMAIN}_ultimo_422", {})
-            ultimi[self._retry_scope] = time.monotonic()
+            self._avvia_pausa_422()
             if self._rifiuto_persistente():
                 raise ConfigEntryAuthFailed(str(err)) from err
             raise UpdateFailed(f"{err} Riprovo piu' tardi.") from err
@@ -493,6 +500,9 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             async with asyncio.timeout(30):
                 esito, voci = await self.api.async_fetch_colloqui(inizio, fine)
         except Exception as err:  # noqa: BLE001
+            # anche il login rifatto per i colloqui avvia la pausa
+            if isinstance(err, CvvDashboardLoginRifiutato):
+                self._avvia_pausa_422()
             _LOGGER.warning("Colloqui non disponibili: %s", err)
             esito, voci = "errore", []
         data["colloqui_stato"] = esito
