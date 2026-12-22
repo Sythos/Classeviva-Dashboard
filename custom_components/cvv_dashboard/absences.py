@@ -4,15 +4,34 @@
 """Assenze, ritardi e uscite: normalizzazione e ordine, senza dipendenze di rete."""
 from __future__ import annotations
 
+import re
+from datetime import date
+
 # I codici sono quelli dei client pubblici e non sono confermati sul registro reale.
 _TIPI = {"ABA0": "assenza", "ABR0": "ritardo", "ABU0": "uscita"}
 
+# AAAAMMGG, oppure AAAA-MM-GG seguita al piu' da un orario
+_DATA = re.compile(r"(\d{4})(\d{2})(\d{2})|(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?")
 
-def _data_iso(valore) -> str:
-    testo = str(valore or "")[:10]
-    if len(testo) == 8 and testo.isdigit():
-        return f"{testo[:4]}-{testo[4:6]}-{testo[6:]}"
-    return testo
+
+def _data_iso(valore) -> str | None:
+    """La data in forma AAAA-MM-GG, o None se manca o non esiste."""
+    trovata = _DATA.fullmatch(valore) if isinstance(valore, str) else None
+    if trovata is None:
+        return None
+    anno, mese, giorno = (parte for parte in trovata.groups() if parte)
+    try:
+        return date(int(anno), int(mese), int(giorno)).isoformat()
+    except ValueError:
+        return None
+
+
+def _giustificata(valore) -> bool | None:
+    """True o False solo per un booleano; ogni altro valore e' non confermato (None).
+
+    Testi e numeri non hanno un significato noto: la truthiness non vale.
+    """
+    return valore if isinstance(valore, bool) else None
 
 
 def _eventi(body):
@@ -27,18 +46,22 @@ def _eventi(body):
 
 
 def valido(body) -> bool:
-    """True solo per una forma supportata: un elenco vuoto ma valido conta."""
-    return _eventi(body) is not None
+    """True per un elenco vuoto o con almeno un evento leggibile."""
+    eventi = _eventi(body)
+    return eventi is not None and (not eventi or bool(normalizza(body)))
 
 
 def normalizza(body) -> list[dict]:
-    """Porta gli eventi a un elenco uniforme, senza fermarsi sui campi mancanti."""
+    """Porta gli eventi a un elenco uniforme; scarta quelli senza una data valida."""
     eventi = _eventi(body)
     if eventi is None:
         return []
     out = []
     for e in eventi:
         if not isinstance(e, dict):
+            continue
+        data = _data_iso(e.get("evtDate"))
+        if data is None:
             continue
         codice = str(e.get("evtCode") or "")
         ora = e.get("evtHPos")
@@ -47,10 +70,10 @@ def normalizza(body) -> list[dict]:
             ora = valore if isinstance(valore, str) and ":" in valore else ""
         out.append(
             {
-                "data": _data_iso(e.get("evtDate")),
+                "data": data,
                 "ora": ora,
                 "tipo": _TIPI.get(codice.upper(), "altro"),
-                "giustificata": bool(e.get("isJustified")),
+                "giustificata": _giustificata(e.get("isJustified")),
                 "motivo": str(e.get("justifReasonDesc") or ""),
                 "codice": codice,
             }

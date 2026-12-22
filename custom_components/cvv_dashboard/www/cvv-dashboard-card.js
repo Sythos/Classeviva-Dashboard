@@ -205,12 +205,12 @@ const GIALLO = "#D7D765";
 const AZZURRO = "#A5D7FD";
 
 const STILE_AVVISO = `
-  .avviso-hacs { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  .avviso-aggiornamento { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
                  width: 1.35em; height: 1.35em; margin: 0 8px 0 0; padding: 0; border: none;
                  border-radius: 50%; background: #ffc107; color: #000; font: inherit;
                  font-size: .8em; font-weight: 700; line-height: 1; cursor: pointer;
                  vertical-align: middle; }
-  .avviso-hacs:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  .avviso-aggiornamento:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 `;
 
 const STILE = `
@@ -363,6 +363,7 @@ const STILE = `
   .assenza .stato-assenza { font-weight: 600; }
   .assenza.giustificata .stato-assenza { color: var(--success-color, #2e7d32); }
   .assenza.da-giustificare .stato-assenza { color: var(--error-color, #c62828); }
+  .assenza.non-confermata .stato-assenza { color: var(--warning-color, #b26a00); }
   .colloquio { padding: 8px 0; border-bottom: 1px solid var(--divider-color); }
   .anima .colloquio { animation: entra .4s ease both; animation-delay: var(--ritardo); }
   .riga-colloquio { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%;
@@ -483,15 +484,15 @@ const STILE = `
   ${STILE_AVVISO}
 `;
 
-// Avviso di aggiornamento HACS: un "!" giallo prima del nome dello studente.
-const REPOSITORY_HACS = "sythos/classeviva-dashboard";
+// Avviso di aggiornamento dal Marketplace: un "!" giallo prima del nome dello studente.
+const REPOSITORY_AVVISO = "sythos/classeviva-dashboard";
 const ETICHETTA_AVVISO = "Open Home Assistant updates";
 
 // Stato condiviso da tutte le card e dal pannello. Solo un amministratore vede l'avviso:
-// il comando HACS richiede i diritti di amministratore e solo lui può aggiornare.
-// Nessun polling: la lista HACS si rilegge quando cambia lo stato di un'entità update di HACS.
-const avvisoHacs = {
-  idRepository: null,   // id HACS di questo repository se HACS segnala un aggiornamento
+// il comando del Marketplace richiede i diritti di amministratore e solo lui può aggiornare.
+// Nessun polling: la lista si rilegge quando cambia lo stato di un'entità update del Marketplace.
+const avvisoAggiornamento = {
+  idRepository: null,   // id di questo repository se il Marketplace segnala un aggiornamento
   impronta: null,
   ascoltatori: new Set(),
 
@@ -500,7 +501,7 @@ const avvisoHacs = {
     const stati = hass.states || {};
     const entita = hass.entities || {};
     const update = Object.keys(stati)
-      .filter((id) => id.startsWith("update.") && entita[id] && entita[id].platform === "hacs")
+      .filter((id) => id.startsWith("update.") && entita[id] && entita[id].platform === "marketplace")
       .map((id) => `${id}:${stati[id].state}:${(stati[id].attributes || {}).latest_version}`);
     return `admin|${update.join("|")}`;
   },
@@ -515,18 +516,18 @@ const avvisoHacs = {
     }
     let chiamata;
     try {
-      chiamata = Promise.resolve(hass.callWS({ type: "hacs/repositories/list" }));
+      chiamata = Promise.resolve(hass.callWS({ type: "marketplace/repositories/list" }));
     } catch (err) {
       chiamata = Promise.reject(err);
     }
     chiamata.then((lista) => {
       if (this.impronta !== impronta) return;
       const repo = Array.isArray(lista)
-        ? lista.find((r) => r && String(r.full_name || "").toLowerCase() === REPOSITORY_HACS)
+        ? lista.find((r) => r && String(r.full_name || "").toLowerCase() === REPOSITORY_AVVISO)
         : null;
       this._imposta(repo && repo.pending_upgrade && repo.id !== undefined ? String(repo.id) : null);
     }).catch(() => {
-      // HACS assente o non raggiungibile: niente avviso, nuovo tentativo al cambio di stato.
+      // Marketplace assente o non raggiungibile: niente avviso, nuovo tentativo al cambio di stato.
       if (this.impronta === impronta) this._imposta(null);
     });
   },
@@ -547,7 +548,7 @@ const avvisoHacs = {
   crea() {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "avviso-hacs";
+    b.className = "avviso-aggiornamento";
     b.textContent = "!";
     b.title = ETICHETTA_AVVISO;
     b.setAttribute("aria-label", ETICHETTA_AVVISO);
@@ -562,7 +563,7 @@ const avvisoHacs = {
   /** Mette o toglie l'avviso come primo figlio di `contenitore`. */
   sincronizza(contenitore) {
     if (!contenitore) return;
-    const presente = contenitore.querySelector(".avviso-hacs");
+    const presente = contenitore.querySelector(".avviso-aggiornamento");
     if (Boolean(presente) === Boolean(this.idRepository)) return;
     if (presente) presente.remove();
     else contenitore.prepend(this.crea());
@@ -635,13 +636,13 @@ class CvvDashboardCard extends HTMLElement {
 
   connectedCallback() {
     if (!this._aggiornaAvviso) this._aggiornaAvviso = () => this._sincronizzaAvviso();
-    avvisoHacs.ascoltatori.add(this._aggiornaAvviso);
+    avvisoAggiornamento.ascoltatori.add(this._aggiornaAvviso);
     this._sincronizzaAvviso();
     this._programmaRiprova();
   }
 
   disconnectedCallback() {
-    if (this._aggiornaAvviso) avvisoHacs.ascoltatori.delete(this._aggiornaAvviso);
+    if (this._aggiornaAvviso) avvisoAggiornamento.ascoltatori.delete(this._aggiornaAvviso);
     this._fermaRiprova();
   }
 
@@ -682,12 +683,12 @@ class CvvDashboardCard extends HTMLElement {
   }
 
   _sincronizzaAvviso() {
-    avvisoHacs.sincronizza(this.shadowRoot.querySelector(".titolo"));
+    avvisoAggiornamento.sincronizza(this.shadowRoot.querySelector(".titolo"));
   }
 
   set hass(hass) {
     this._hass = hass;
-    avvisoHacs.aggiorna(hass);
+    avvisoAggiornamento.aggiorna(hass);
     const scelto = this._selezionaAnno();
     if (!scelto) {
       this._azzeraAggiornamento();
@@ -1804,12 +1805,18 @@ class CvvDashboardCard extends HTMLElement {
         const giorno = isNaN(d)
           ? a.data || ""
           : d.toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
-        const ok = !!a.giustificata;
-        return `<div class="assenza ${ok ? "giustificata" : "da-giustificare"}" style="--ritardo:${Math.min(i * 0.04, 0.4)}s">
+        // only the booleans are a confirmed state
+        const [classe, stato] =
+          a.giustificata === true
+            ? ["giustificata", "✔ Giustificata"]
+            : a.giustificata === false
+              ? ["da-giustificare", "✖ Da giustificare"]
+              : ["non-confermata", "? Stato non confermato"];
+        return `<div class="assenza ${classe}" style="--ritardo:${Math.min(i * 0.04, 0.4)}s">
           <span class="data">${this._esc(giorno)}</span>
           <span class="ora">${this._esc(a.ora || "")}</span>
           <span class="tit">${tipi[a.tipo] || "Evento"}</span>
-          <span class="stato-assenza">${ok ? "✔ Giustificata" : "✖ Da giustificare"}</span>
+          <span class="stato-assenza">${stato}</span>
           ${a.motivo ? `<span class="motivo">${this._esc(a.motivo)}</span>` : ""}
         </div>`;
       })
@@ -2359,7 +2366,7 @@ class CvvDashboardCardPanel extends HTMLElement {
           :host([narrow]) .menu { display: block; }
           .studenti { --pad: clamp(8px, 2.5vw, 18px); display: flex; gap: 2px; height: 100%; }
           .voce { display: flex; align-items: center; }
-          .voce .avviso-hacs { margin: 0 -10px 0 12px; }
+          .voce .avviso-aggiornamento { margin: 0 -10px 0 12px; }
           ${STILE_AVVISO}
           .studente { position: relative; display: flex; align-items: center; gap: 10px; background: none;
                       border: none; color: var(--secondary-text-color); cursor: pointer; padding: 0 var(--pad);
@@ -2392,17 +2399,17 @@ class CvvDashboardCardPanel extends HTMLElement {
       });
     }
     if (!this._aggiornaAvvisi) this._aggiornaAvvisi = () => this._sincronizzaAvvisi();
-    avvisoHacs.ascoltatori.add(this._aggiornaAvvisi);
+    avvisoAggiornamento.ascoltatori.add(this._aggiornaAvvisi);
     this._aggiorna();
   }
 
   disconnectedCallback() {
-    if (this._aggiornaAvvisi) avvisoHacs.ascoltatori.delete(this._aggiornaAvvisi);
+    if (this._aggiornaAvvisi) avvisoAggiornamento.ascoltatori.delete(this._aggiornaAvvisi);
   }
 
   set hass(hass) {
     this._hass = hass;
-    avvisoHacs.aggiorna(hass);
+    avvisoAggiornamento.aggiorna(hass);
     this._aggiorna();
   }
 
@@ -2510,7 +2517,7 @@ class CvvDashboardCardPanel extends HTMLElement {
   }
 
   _sincronizzaAvvisi() {
-    this.shadowRoot.querySelectorAll(".voce").forEach((v) => avvisoHacs.sincronizza(v));
+    this.shadowRoot.querySelectorAll(".voce").forEach((v) => avvisoAggiornamento.sincronizza(v));
   }
 
   _segnaAttivo() {

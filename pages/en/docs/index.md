@@ -7,7 +7,7 @@ The integration reads the data for the account that you set up. Home Assistant s
 ## Start here
 
 1. [Install Home Assistant](install/home-assistant.md).
-2. [Install HACS](install/hacs.md).
+2. [Open the Marketplace](install/hacs.md).
 3. [Install and set up CVV Dashboard](install/cvv-dashboard.md).
 4. [Add the card to a Lovelace dashboard](install/lovelace.md).
 5. Read the guide for [one student](guide/single-student.md) or [two or more students](guide/multiple-students.md).
@@ -25,8 +25,7 @@ The [Views and symbols](guide/features.md) page lists every card view, symbol, a
 
 ## Requirements
 
-- Home Assistant 2024.7.0 or later.
-- HACS installed in Home Assistant.
+- Home Assistant 2026.11.0 or later, with its built-in Marketplace.
 - A valid ClasseViva parent or student account.
 
 CVV Dashboard is an independent project. It is not affiliated with or supported by Gruppo Spaggiari.

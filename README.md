@@ -34,7 +34,7 @@ più pagine. La card trova da sola le entità dell'integrazione: non serve indic
 | **Annotazioni** | Annotazioni dei docenti e note disciplinari |
 | **Scrutini** | Pagelle e pagellini pubblicati, scaricabili |
 | **Compiti** | Compiti assegnati, raggruppati per giorno |
-| **Assenze e Ritardi** | Assenze, ritardi e uscite dell'anno, dalla più recente; verde se giustificate, rosso se da giustificare (in sola lettura) |
+| **Assenze e Ritardi** | Assenze, ritardi e uscite dell'anno, dalla più recente; verde se giustificate, rosso se da giustificare, **Stato non confermato** se il registro non lo indica in modo chiaro (in sola lettura) |
 | **Colloqui** | Slot di ricevimento dei docenti per oggi e i 27 giorni dopo, in sola lettura (account genitore). Un colloquio prenotato mostra lo stato **Prenotato**; aprendo la riga compaiono i dettagli che il registro restituisce (docente, materia, data, orario, luogo, modalità). Link della riunione e messaggi compaiono solo se il registro li restituisce. Se la lettura non riesce, le righe salvate restano visibili con un avviso e sono segnate come non aggiornate. |
 
 Il colore va in modo continuo dal rosso al verde in base al voto, con animazioni di
@@ -90,25 +90,29 @@ Il dettaglio di ogni versione, in inglese, è nel [changelog](CHANGELOG.md).
 >
 > **Requisito di accesso:** CVV Dashboard usa l'accesso standard a ClasseViva con nome utente e password. Funziona solo se l'istituto consente questo metodo e non impone l'accesso tramite SPID o CIE.
 
-- Home Assistant 2024.7.0 o successivo.
+- Home Assistant 2026.11.0 o successivo.
 - Un account ClasseViva (genitore o studente) con nome utente e password.
 
-[HACS](https://hacs.xyz) è il metodo di installazione consigliato, ma non serve per far
-funzionare l'integrazione: puoi anche installarla a mano.
+Il **Marketplace** integrato in Home Assistant è il metodo di installazione consigliato, ma non
+serve per far funzionare l'integrazione: puoi anche installarla a mano.
 
 ## Installazione
 
-### HACS
+### Marketplace
 
-CVV Dashboard è nell'elenco standard delle integrazioni di HACS.
+CVV Dashboard è nel catalogo standard del Marketplace. Non devi installare HACS come
+integrazione separata: la vecchia pagina di configurazione di HACS non è più un passaggio richiesto.
 
-1. Apri **HACS** e cerca **CVV Dashboard** tra le integrazioni.
-2. Scarica **CVV Dashboard** e riavvia Home Assistant.
+1. Apri **Impostazioni → Marketplace**, leggi l'avvertenza e accettala.
+2. Cerca **CVV Dashboard**, installalo e riavvia Home Assistant.
 3. *Impostazioni → Dispositivi e servizi → Aggiungi integrazione → CVV Dashboard*.
 
-In alternativa, clicca il pulsante per aprire CVV Dashboard nel tuo HACS:
+Se arrivi da HACS, Home Assistant sposta i repository installati nel Marketplace. Crea un
+backup prima di aggiornare Home Assistant.
 
-[![Apri il repository in HACS su My Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Sythos&repository=Classeviva-Dashboard&category=integration)
+In alternativa, clicca il pulsante per aprire CVV Dashboard nel tuo Marketplace:
+
+[![Apri il repository nel Marketplace su My Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Sythos&repository=Classeviva-Dashboard&category=integration)
 
 La card Lovelace è inclusa nell'integrazione e viene caricata da sola: non serve
 registrare nessuna risorsa.
@@ -353,7 +357,7 @@ Controlla i nomi esatti delle entità in *Strumenti per sviluppatori → Stati*.
 | Scrutini | documenti pubblicati | `items` con `download_url` |
 | File Docenti | file condivisi | `items` per docente, `stato_dati` |
 | Colloqui | colloqui prenotati | `items`, `dal`, `al`, `stato_dati` |
-| Assenze e ritardi | assenze da giustificare | `items` |
+| Assenze e ritardi | assenze da giustificare | `items`, `non_confermate` |
 | Lezioni | lezioni di oggi | `items` |
 
 | Servizio | Cosa fa |
@@ -421,7 +425,7 @@ la voce **CVV Dashboard**.
   se la nota si può identificare. Se l'esito è incerto, la richiesta non viene ripetuta da sola.
   La richiesta usa una rotta REST non ufficiale, non ancora verificata su un account famiglia
   reale.
-- Il banner, gli screenshot e la documentazione non fanno parte della release HACS: l'archivio
+- Il banner, gli screenshot e la documentazione non fanno parte della release: l'archivio
   installato contiene solo `custom_components/cvv_dashboard`.
 
 ## Licenza
