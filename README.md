@@ -148,6 +148,8 @@ istanza crea un dispositivo distinto).
   il login: non devi fare niente e non devi mai inserire un token. I dati si aggiornano ogni 30 minuti.
 - Il token resta solo in memoria. In Home Assistant si salvano soltanto utente e password.
 - Se la password è cambiata sul registro, il login non riesce più: parte la riautenticazione descritta qui sotto.
+- A volte il registro risponde 422 al login anche con la password giusta. L'integrazione riprova da sola e
+  chiede la password solo se il 422 dura da 3 ore.
 
 ### Cambiare password, anno o server
 

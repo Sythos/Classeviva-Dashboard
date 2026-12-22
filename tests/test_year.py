@@ -211,6 +211,47 @@ class SharedFirstReadTests(unittest.TestCase):
         self.assertIsNot(base, self._tracker(self._coordinator(hass, "2"), 2026))
 
 
+class Login422Tests(unittest.TestCase):
+    def setUp(self):
+        self.hass = types.SimpleNamespace(data={})
+        self.modulo = _MODULI["coordinator"]
+        self.api = _MODULI["api"]
+
+    def _aggiorna(self, ora, errore):
+        """Un aggiornamento con un coordinatore nuovo, come nei tentativi di avvio."""
+        c = self.modulo.CvvDashboardCoordinator(self.hass, "user", "password")
+        c.api.async_fetch = mock.AsyncMock(side_effect=errore)
+        with mock.patch.object(self.modulo.time, "monotonic", return_value=ora):
+            try:
+                asyncio.run(c._scarica_dati())
+            except self.modulo.ConfigEntryAuthFailed:
+                return "password"
+            except self.modulo.UpdateFailed:
+                return "riprova"
+        return "ok"
+
+    def _rifiuto(self, ora):
+        return self._aggiorna(ora, self.api.CvvDashboardLoginRifiutato("422"))
+
+    def test_the_password_is_asked_only_after_a_long_run_of_422(self):
+        ore = 3 * 3600
+        self.assertEqual(self._rifiuto(100), "riprova")
+        self.assertEqual(self._rifiuto(100 + ore - 1), "riprova")
+        self.assertEqual(self._rifiuto(100 + ore), "password")
+        # After the new password the count starts again.
+        self.assertEqual(self._rifiuto(101 + ore), "riprova")
+
+    def test_another_communication_error_restarts_the_count(self):
+        self.assertEqual(self._rifiuto(0), "riprova")
+        errore = self.api.CvvDashboardApiError("offline")
+        self.assertEqual(self._aggiorna(60, errore), "riprova")
+        self.assertEqual(self._rifiuto(4 * 3600), "riprova")
+
+    def test_wrong_credentials_ask_the_password_at_once(self):
+        errore = self.api.CvvDashboardAuthError("401")
+        self.assertEqual(self._aggiorna(0, errore), "password")
+
+
 class NoGradeTests(unittest.TestCase):
     def test_a_started_year_without_grades_keeps_the_current_year(self):
         account = _Account()

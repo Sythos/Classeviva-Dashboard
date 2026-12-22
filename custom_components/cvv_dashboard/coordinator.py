@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import timedelta
 
 from homeassistant.core import HomeAssistant
@@ -39,8 +40,14 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import CvvDashboardApi, CvvDashboardAuthError, CvvDashboardApiError, parse_anno
-from .const import BASE_HOST, DOMAIN, UPDATE_MINUTES
+from .api import (
+    CvvDashboardApi,
+    CvvDashboardApiError,
+    CvvDashboardAuthError,
+    CvvDashboardLoginRifiutato,
+    parse_anno,
+)
+from .const import BASE_HOST, DOMAIN, TOLLERANZA_422, UPDATE_MINUTES
 from .first_read import STORE_VERSION, PrimaLettura, chiave_ambito
 from .lessons import intervallo as intervallo_lezioni
 from .notes import stato_nota, stessa_riga, trova
@@ -123,10 +130,36 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 if self._condiviso is not None and self.api.token:
                     self._condiviso.api.copia_sessione_da(self.api)
 
+    def _primi_422(self) -> dict:
+        """Ora del primo 422 di ogni account.
+
+        Sta in hass.data: se il primo aggiornamento fallisce, Home Assistant
+        ricrea il coordinatore a ogni nuovo tentativo.
+        """
+        return self.hass.data.setdefault(f"{DOMAIN}_primo_422", {})
+
+    def _azzera_422(self) -> None:
+        self._primi_422().pop((self.api.server, self.api.credenziali[0]), None)
+
+    def _rifiuto_persistente(self) -> bool:
+        """True se il login risponde 422 da troppo tempo: va chiesta la password."""
+        adesso = time.monotonic()
+        account = (self.api.server, self.api.credenziali[0])
+        if adesso - self._primi_422().setdefault(account, adesso) < TOLLERANZA_422:
+            return False
+        # Dopo la riautenticazione si riparte da zero.
+        self._azzera_422()
+        return True
+
     async def _scarica_dati(self) -> dict:
         try:
             async with asyncio.timeout(30):
                 data = await self.api.async_fetch()
+        except CvvDashboardLoginRifiutato as err:
+            self.api.token = None
+            if self._rifiuto_persistente():
+                raise ConfigEntryAuthFailed(str(err)) from err
+            raise UpdateFailed(f"{err} Riprovo piu' tardi.") from err
         except CvvDashboardAuthError as err:
             # Solo credenziali rifiutate: qui la riautenticazione ci sta, perche'
             # senza intervento dell'utente non si va avanti. Il token scaduto
@@ -134,9 +167,12 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             self.api.token = None
             raise ConfigEntryAuthFailed(str(err)) from err
         except CvvDashboardApiError as err:
+            self._azzera_422()
             raise UpdateFailed(str(err)) from err
         except Exception as err:  # noqa: BLE001
             raise UpdateFailed(f"Errore imprevisto ClasseViva: {err}") from err
+
+        self._azzera_422()
 
         await self._aggiungi_voti_web(data)
         await self._segna_prima_lettura(data)

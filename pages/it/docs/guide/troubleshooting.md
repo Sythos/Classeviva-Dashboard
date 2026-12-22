@@ -17,6 +17,7 @@ Apri **HACS** e cerca **CVV Dashboard** nell'elenco standard. Poi segui [Install
 - Verifica nome utente e password nell'app o nel sito ClasseViva.
 - Controlla il server selezionato. Usa **web.spaggiari.sm** solo per una scuola di San Marino, altrimenti **web.spaggiari.eu**. Puoi cambiarlo in **Configura**.
 - Se la password è cambiata, apri la richiesta di riautenticazione di Home Assistant e inserisci quella nuova.
+- ClasseViva può rispondere 422 al login anche se la password è corretta. L'integrazione riprova. Chiede la password solo se l'errore dura da 3 ore.
 - Non ripetere molti login errati. L'account può bloccarsi per circa 60 minuti.
 - Un errore di connessione o della chiave API può richiedere una versione più recente di CVV Dashboard. Controlla gli aggiornamenti in HACS.
 

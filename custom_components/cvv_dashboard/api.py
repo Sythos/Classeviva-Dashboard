@@ -80,6 +80,15 @@ class CvvDashboardAuthError(Exception):
     """Credenziali errate o account bloccato."""
 
 
+class CvvDashboardLoginRifiutato(CvvDashboardAuthError):
+    """Il login ha risposto 422.
+
+    Puo' essere una password da cambiare dal portale, ma il registro risponde
+    cosi' anche a tratti con credenziali buone: per questo il coordinatore
+    riprova per un po' prima di chiedere la password.
+    """
+
+
 class CvvDashboardApiError(Exception):
     """Errore generico di comunicazione."""
 
@@ -98,6 +107,21 @@ def host_storico(server: str, anno: int) -> str:
     """Server di un anno concluso: web.spaggiari.eu, 2025 -> web25.spaggiari.eu."""
     nome, dominio = server.split(".", 1)
     return f"{nome}{anno % 100:02d}.{dominio}"
+
+
+def _codice_errore(data, *segreti: str) -> str:
+    """Il campo "error" della risposta, ripulito, per capire dai log il rifiuto.
+
+    Il resto del corpo non va nei messaggi. Se il campo ripete utente o
+    password, si scarta.
+    """
+    errore = data.get("error") if isinstance(data, dict) else None
+    if not isinstance(errore, str):
+        return ""
+    if any(s and s.lower() in errore.lower() for s in segreti):
+        return ""
+    pulito = re.sub(r"[^A-Za-z0-9 :/._-]", "", errore).strip()[:80]
+    return f": {pulito}" if pulito else ""
 
 
 class CvvDashboardApi:
@@ -208,8 +232,9 @@ class CvvDashboardApi:
 
         # Il corpo della risposta non va nei messaggi: finirebbero nei log.
         if status == 422:
-            # Password scaduta / va cambiata dal portale
-            raise CvvDashboardAuthError("Login non processabile (422).")
+            # Password scaduta / va cambiata dal portale, oppure un rifiuto passeggero
+            codice = _codice_errore(data, self._username, self._password)
+            raise CvvDashboardLoginRifiutato(f"Login non processabile (422{codice}).")
         if status == 420:
             # temporaneo: riprovare piu' tardi, non chiedere di riautenticarsi
             raise CvvDashboardApiError(
