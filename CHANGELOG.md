@@ -9,6 +9,8 @@ Each section has the version number and the date of the release.
 
 - A school year that you open in the card can now start the password request after three hours of 422 answers.
 - A failed request for that year does not restart the three-hour wait.
+- A note read is uncertain when the portal answer does not contain the ID of the note.
+- A note stays unread when the answer has no text and the new list shows the note as unread.
 
 ## 0.4.22 - 2026-12-21
 
