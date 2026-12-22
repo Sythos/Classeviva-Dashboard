@@ -682,7 +682,8 @@ class CvvDashboardApi:
         if not self.token:
             await self.login()
 
-        chiave = str(pub)
+        # il pubId da solo puo' ripetersi: la cache distingue anche evtCode
+        chiave = f"{evt}/{pub}"
         if chiave in self._testi:
             return self._testi[chiave]
 
@@ -733,7 +734,7 @@ class CvvDashboardApi:
         orologio = asyncio.get_running_loop()
         scadenza = orologio.time() + TIMEOUT_TESTI
         for c in comunicazioni[:TESTI_COMUNICAZIONI]:
-            chiave = str(c.get("pubId"))
+            chiave = f"{c.get('evtCode')}/{c.get('pubId')}"
             if chiave in self._testi:
                 c["text"] = self._testi[chiave]
                 continue
