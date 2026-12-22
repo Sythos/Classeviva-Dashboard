@@ -459,6 +459,12 @@ test("a read notice has no read action", () => {
   }
 });
 
+test("a notice with an unknown read status is not unread and can still be opened", () => {
+  const html = vistaBacheca({ items: [{ pub_id: "7", titolo: "T", letto: null, testo: "x" }] });
+  assert.doesNotMatch(html, /tag nuovo|com nuova|Solo da leggere \(/);
+  assert.match(html, /data-entry="entry_a" data-leggi="7"/);
+});
+
 /** A notice box with loaded text, its expand button and its read button. */
 function riquadroConTesto() {
   const rimossi = [];

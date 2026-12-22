@@ -139,12 +139,30 @@ def _comunicazione_valida(voce) -> bool:
     """
     if not isinstance(voce, dict):
         return False
-    if any(not isinstance(voce.get(k), (str, type(None))) for k in ("pubDT", "cntTitle")):
+    testi = ("pubDT", "cntTitle", "text")
+    if any(not isinstance(voce.get(k), (str, type(None))) for k in testi):
         return False
     allegati = voce.get("attachments")
     return allegati is None or (
         isinstance(allegati, list) and all(isinstance(a, dict) for a in allegati)
     )
+
+
+_STATI_LETTURA = {"true": True, "1": True, "false": False, "0": False}
+
+
+def stato_lettura(voce: dict) -> bool | None:
+    """Stato di lettura di una comunicazione: True letta, False non letta.
+
+    Valgono i booleani, i numeri interi 0 e 1 e le stringhe in _STATI_LETTURA.
+    Ogni altro valore, o il campo assente, vale None: stato sconosciuto.
+    """
+    valore = voce.get("readStatus")
+    if isinstance(valore, int) and valore in (0, 1):
+        return bool(valore)
+    if isinstance(valore, str):
+        return _STATI_LETTURA.get(valore.strip().lower())
+    return None
 
 
 _TESTI_VOTO = ("evtDate", "subjectDesc", "componentDesc", "evtCode", "notesForFamily")
@@ -799,7 +817,8 @@ class CvvDashboardApi:
     async def _aggiungi_testi(self, comunicazioni: list) -> None:
         """Allega il testo alle comunicazioni della bacheca gia' lette.
 
-        Le NON lette vengono saltate di proposito: scaricarne il testo le
+        Si scarica solo se lo stato e' con certezza "letta". Le non lette e quelle
+        di stato sconosciuto vengono saltate di proposito: scaricarne il testo le
         marcherebbe come lette, e quella dev'essere una scelta dell'utente
         (servizio `cvv_dashboard.leggi_comunicazione`), non un effetto collaterale
         dell'aggiornamento automatico.
@@ -812,7 +831,7 @@ class CvvDashboardApi:
             if chiave in self._testi:
                 c["text"] = self._testi[chiave]
                 continue
-            if not c.get("readStatus") or scaricati >= TESTI_PER_CICLO:
+            if stato_lettura(c) is not True or scaricati >= TESTI_PER_CICLO:
                 continue
             adesso = orologio.time()
             if adesso >= scadenza:
