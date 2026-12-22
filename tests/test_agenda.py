@@ -239,5 +239,75 @@ class AgendaDateTests(unittest.TestCase):
         self.assertEqual([e["evtId"] for e in homeworks.normalizza([], voci)], [2])
 
 
+RIGA = {"evtId": 1, "expiryDate": "2026-10-07", "homeworkDesc": "Portal"}
+RIGA_AGENDA = {
+    "evtId": 1, "tipo": "compiti", "evtDatetimeBegin": "2026-10-08", "notes": "Agenda",
+}
+RIGHE_NON_VALIDE = (
+    None,
+    "row",
+    ["row"],
+    {"evtId": 1, "homeworkDesc": "Portal"},
+    dict(RIGA, expiryDate="2026-02-31"),
+    dict(RIGA, expiryDate="2026-10-07 junk"),
+    {"evtId": 1, "expiryDate": "2026-10-07"},
+    dict(RIGA, homeworkDesc="   ", subjectDesc=5),
+)
+
+
+def _leggi_compiti(corpo):
+    """Run the real homework read on a stub HTTP response."""
+    api = web.CvvDashboardWebApi.__new__(web.CvvDashboardWebApi)
+    risposta = _Risposta(200, "", "https://web.example/homeworks")
+
+    async def leggi_json(content_type=None):
+        return corpo
+
+    risposta.json = leggi_json
+    api._session = types.SimpleNamespace(get=lambda url, **kwargs: risposta)
+    api._headers = lambda **extra: extra
+
+    async def sessione(host, storico, azione, label="pagina", *, segna=True):
+        return await azione()
+
+    api._con_sessione = sessione
+    return asyncio.run(api.async_fetch_compiti(PIANI[:1], "1"))
+
+
+class HomeworkRowTests(unittest.TestCase):
+    def test_invalid_portal_row_keeps_the_agenda_copy(self):
+        for riga in RIGHE_NON_VALIDE:
+            with self.subTest(riga=riga):
+                eventi = homeworks.normalizza([riga], [RIGA_AGENDA])
+                self.assertEqual([e["notes"] for e in eventi], ["Agenda"])
+
+    def test_valid_portal_row_replaces_the_agenda_copy(self):
+        non_valida = dict(RIGA, expiryDate="2026-02-31")
+        eventi = homeworks.normalizza([non_valida, RIGA], [RIGA_AGENDA])
+        self.assertEqual(
+            [(e["notes"], e["evtDatetimeBegin"]) for e in eventi],
+            [("Portal", "2026-10-07")],
+        )
+
+    def test_empty_list_is_a_valid_response(self):
+        risultato = _leggi_compiti({"items": []})
+        self.assertEqual((risultato["stato"], risultato["compiti"]), ("ok", []))
+
+    def test_only_invalid_rows_are_a_failed_read(self):
+        for riga in RIGHE_NON_VALIDE:
+            with self.subTest(riga=riga):
+                self.assertEqual(_leggi_compiti({"items": [riga]})["stato"], "errore")
+
+    def test_invalid_top_level_is_a_failed_read(self):
+        for corpo in (None, [], {}, {"items": None}, {"items": {}}):
+            with self.subTest(corpo=corpo):
+                self.assertEqual(_leggi_compiti(corpo)["stato"], "errore")
+
+    def test_mixed_response_keeps_the_valid_rows(self):
+        with self.assertLogs(web._LOGGER, "WARNING"):
+            risultato = _leggi_compiti({"items": [*RIGHE_NON_VALIDE, RIGA]})
+        self.assertEqual((risultato["stato"], risultato["compiti"]), ("ok", [RIGA]))
+
+
 if __name__ == "__main__":
     unittest.main()

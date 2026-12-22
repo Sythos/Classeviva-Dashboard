@@ -12,13 +12,27 @@ from .dates import data_agenda
 TIPO_COMPITI = "compiti"
 
 
+def _text(value) -> str:
+    return value.strip() if isinstance(value, str) else ""
+
+
 def _date(value) -> str | None:
-    if not isinstance(value, str):
+    """Return "YYYY-MM-DD" when the full value is a real date, else None."""
+    data = data_agenda(value)
+    return data[:10] if data else None
+
+
+def scadenza_valida(voce) -> str | None:
+    """Return the due date of a portal row that can be shown, else None."""
+    if not isinstance(voce, dict):
         return None
-    value = value.strip()
-    if len(value) < 10:
+    if not any(_text(voce.get(k)) for k in ("subjectDesc", "homeworkDesc", "notes")):
         return None
-    return value[:10]
+    return _date(
+        voce.get("expiryDate")
+        or voce.get("evtDatetimeBegin")
+        or voce.get("assignmentDate")
+    )
 
 
 def _time(value) -> str | None:
@@ -39,18 +53,13 @@ def normalizza(
     identificativi: set[str] = set()
 
     for voce in compiti or []:
-        if not isinstance(voce, dict):
+        # An invalid row must not reserve its id: the Agenda copy can be valid.
+        scadenza = scadenza_valida(voce)
+        if not scadenza:
             continue
         identificativo = voce.get("evtId") or voce.get("homeworkId")
         chiave = str(identificativo) if identificativo is not None else ""
         if chiave and chiave in identificativi:
-            continue
-        scadenza = _date(
-            voce.get("expiryDate")
-            or voce.get("evtDatetimeBegin")
-            or voce.get("assignmentDate")
-        )
-        if not scadenza:
             continue
 
         ora = _time(voce.get("expiryTime"))
@@ -66,8 +75,8 @@ def normalizza(
                 "evtDatetimeBegin": inizio_compito,
                 "evtDatetimeEnd": inizio_compito,
                 "isFullDay": not bool(ora),
-                "subjectDesc": voce.get("subjectDesc") or "",
-                "notes": voce.get("homeworkDesc") or voce.get("notes") or "",
+                "subjectDesc": _text(voce.get("subjectDesc")),
+                "notes": _text(voce.get("homeworkDesc")) or _text(voce.get("notes")),
                 "authorName": voce.get("teacherName") or voce.get("authorName") or "",
                 "tipo": TIPO_COMPITI,
                 "assignmentDate": _date(voce.get("assignmentDate")),
