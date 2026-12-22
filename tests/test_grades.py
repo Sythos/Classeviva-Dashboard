@@ -187,8 +187,23 @@ class FirstReadTest(unittest.TestCase):
         voti[0]["evento_id"] = None
         self.assertEqual(_esegui(prima, voti, "2026-12-28"), [None, None, None, "2026-12-28"])
 
-    def test_lost_or_invalid_store_is_a_new_baseline(self):
-        for store in (FakeStore(fail_load=True), FakeStore({"v": 9}), FakeStore({"v": 1, "visti": {"a": "xx"}}), FakeStore("text")):
+    def test_failed_load_keeps_the_saved_dates_and_is_tried_again(self):
+        _esegui(self._prima(), _voti("1"), "2026-12-20")
+        _esegui(self._prima(), _voti("1", "2"), "2026-12-21")
+        saved, saves = self.store.content, self.store.saves
+        prima = self._prima()
+        self.store.fail_load = True
+        for _ in range(2):
+            self.assertEqual(_esegui(prima, _voti("1", "2", "3"), "2026-12-28"), [None, None, None])
+            self.assertEqual((self.store.content, self.store.saves), (saved, saves))
+        self.store.fail_load = False
+        self.assertEqual(
+            _esegui(prima, _voti("1", "2", "3"), "2026-12-29"),
+            [None, "2026-12-21", "2026-12-29"],
+        )
+
+    def test_missing_or_invalid_store_is_a_new_baseline(self):
+        for store in (FakeStore(), FakeStore({"v": 9}), FakeStore({"v": 1, "visti": {"a": "xx"}}), FakeStore("text")):
             with self.subTest(content=store.content):
                 prima = self._prima(store)
                 self.assertEqual(_esegui(prima, _voti("1", "2"), "2026-12-28"), [None, None])

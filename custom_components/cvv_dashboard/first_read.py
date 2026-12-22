@@ -83,15 +83,24 @@ class PrimaLettura:
         nothing, because the store can contain a baseline.
         """
         async with self._blocco:
-            if not self._caricato:
-                try:
-                    self._visti = _leggi(await self._archivio.async_load())
-                except Exception:  # noqa: BLE001 - try again at the next read
-                    _LOGGER.debug("The first-read dates are not loaded")
-                    return
-                self._caricato = True
-            if self._visti is None:
+            if await self._carica() and self._visti is None:
                 await self._salva({})
+
+    async def _carica(self) -> bool:
+        """Load the store one time. Return False when the store read fails.
+
+        A failed read is not a missing store: the store can contain dates.
+        The tracker stays not loaded and reads the store again at the next call.
+        """
+        if not self._caricato:
+            try:
+                grezzo = await self._archivio.async_load()
+            except Exception:  # noqa: BLE001 - try again at the next read
+                _LOGGER.debug("The first-read dates are not loaded")
+                return False
+            self._visti = _leggi(grezzo)
+            self._caricato = True
+        return True
 
     async def _salva(self, visti: dict[str, str | None]) -> None:
         self._visti = visti
@@ -103,12 +112,8 @@ class PrimaLettura:
     async def _aggiorna(self, voti: list[dict], oggi: str) -> None:
         if not voti:
             return  # an empty answer proves nothing: no identity is deleted
-        if not self._caricato:
-            try:
-                self._visti = _leggi(await self._archivio.async_load())
-            except Exception:  # noqa: BLE001 - a lost store means a new baseline
-                self._visti = None
-            self._caricato = True
+        if not await self._carica():
+            return  # no date and no save until the store loads
 
         conteggio = Counter(str(v.get("evento_id") or "") for v in voti)
         chiavi: dict[int, str | None] = {}
