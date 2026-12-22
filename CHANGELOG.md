@@ -9,6 +9,8 @@ Each section has the version number and the date of the release.
 
 - An invalid REST grades answer no longer shows that the new school year has started.
 - The integration then keeps the data of the previous year and continues to read it.
+- The Colloqui view no longer reads the values `false` and `0` as a booking.
+- A free slot no longer gets the booking flag of its frame. Only a flag of that slot marks it as booked.
 - An empty first grade page of the web portal now saves an empty first-read baseline.
 - A grade that appears later gets the date of its first read.
 - A grade page with an HTTP error status is now a failed read.
