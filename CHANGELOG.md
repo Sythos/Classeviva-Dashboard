@@ -10,6 +10,12 @@ Each section has the version number and the date of the release.
 - An empty first grade page of the web portal now saves an empty first-read baseline.
 - A grade that appears later gets the date of its first read.
 - A grade page with an HTTP error status is now a failed read.
+- The card editor now shows the configured year when no sensor has that year.
+- The editor marks this year as configured and not confirmed. You can then select `Automatico`.
+- The service `leggi_comunicazione` with `anno` now uses only the notices of that school year.
+- It does not mark a notice as read if the date is missing, not valid, or outside that year.
+- It also stops if more than one notice has the same ID.
+- The cache of notice texts now uses the event code and the ID.
 - The integration now checks each level of the teaching material answer.
 - It skips an invalid teacher, folder, or item and keeps the valid ones.
 - The sensor `File Docenti` has the new attribute `stato_dati`. The value `errore` shows a failed or invalid read.
@@ -21,6 +27,8 @@ Each section has the version number and the date of the release.
 - A failed refresh of a school year on demand now starts a pause of five minutes, also with saved data.
 - The card keeps the saved data and shows a warning with the time of the last successful refresh.
 - After the pause, the card asks for the data again. A successful refresh removes the warning.
+- The service `aggiorna` now reads a school year on demand only one time for each action.
+- For such a year, the service also obeys the pause of five minutes after a failed refresh.
 - The setup and the options now accept only the school years that the card can request.
 - These years are the portfolio years and the year before the latest one. Existing entries keep their year.
 - A card without an account filter requests a listed year for the account that gave the list.
