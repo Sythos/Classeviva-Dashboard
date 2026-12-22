@@ -48,6 +48,7 @@ Nessun TLS-fingerprint particolare: aiohttp/requests standard funzionano.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 
@@ -68,6 +69,9 @@ LOGIN_URL = "/rest/v1/auth/login"
 # nuovi scaricare per ciclo, per non fare raffiche di richieste a ogni update.
 TESTI_COMUNICAZIONI = 30
 TESTI_PER_CICLO = 25
+# Seconds for the noticeboard list. It is shorter than the limit of the whole
+# update, so a slow noticeboard does not stop the other data.
+TIMEOUT_BACHECA = 10
 
 # Stati sotto 500 che indicano un problema temporaneo, non un rifiuto del registro.
 STATI_TEMPORANEI = (408, 420, 429)
@@ -480,9 +484,15 @@ class CvvDashboardApi:
         result["assenze_stato"] = "ok" if valide else "errore"
 
         # --- Bacheca (globale: sta sempre sul server corrente) -------------
-        nb_status, nb_body = await self._get(
-            self.server, f"/rest/v1/students/{self.student_id}/noticeboard", self.token
-        )
+        try:
+            async with asyncio.timeout(TIMEOUT_BACHECA):
+                nb_status, nb_body = await self._get(
+                    self.server,
+                    f"/rest/v1/students/{self.student_id}/noticeboard",
+                    self.token,
+                )
+        except TimeoutError:
+            nb_status = nb_body = None
         nb_items = nb_body.get("items") if (nb_status == 200 and isinstance(nb_body, dict)) else None
         # una sola voce malformata rende non valida tutta la risposta
         nb_valida = isinstance(nb_items, list) and all(map(_comunicazione_valida, nb_items))

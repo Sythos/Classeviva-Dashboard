@@ -11,6 +11,8 @@ Each section has the version number and the date of the release.
 - The service `leggi_comunicazione` accepts the optional field `anno`. It needs `entry_id`.
 - A school year that you open in the card can now start the password request after three hours of 422 answers.
 - A failed request for that year does not restart the three-hour wait.
+- A note read is uncertain when the portal answer does not contain the ID of the note.
+- A note stays unread when the answer has no text and the new list shows the note as unread.
 - Errors of the web login and of the previous-year sign-on do not contain remote text or addresses.
 - These errors keep the HTTP status and the type of the exception for diagnosis.
 - A malformed item in the noticeboard answer does not stop the update of the other data.
@@ -18,6 +20,10 @@ Each section has the version number and the date of the release.
 - A lesson answer with an error object or a wrong type is a failed read. It is not an empty list.
 - After a failed read, the integration keeps the last good lesson list of the same school year.
 - The lesson sensor and the lesson calendar show the school year and the status of the list.
+- The card shows that the noticeboard is not available after a failed first read.
+- The card shows a warning above an old noticeboard list.
+- The update button stays available when the noticeboard list is empty.
+- A noticeboard list request without an answer stops after 10 seconds. The other data stays available.
 
 ## 0.4.22 - 2026-12-21
 
