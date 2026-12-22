@@ -504,6 +504,10 @@ class CvvDashboardApi:
         grades = _righe_valide(grades_body, "grades", _voto_valido) if gr_host else []
         result["grades"] = grades
         result["grades_year"] = gr_year
+        # una risposta senza nessuna riga leggibile non e' un elenco vuoto valido
+        righe = grades_body.get("grades") if isinstance(grades_body, dict) else None
+        valida = bool(gr_host) and isinstance(righe, list) and (bool(grades) or not righe)
+        result["grades_stato"] = "ok" if valida else "errore"
         result["media"] = _average(grades)
 
         # --- File / materiale dei docenti (didattica) ----------------------
