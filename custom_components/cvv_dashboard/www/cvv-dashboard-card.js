@@ -2245,6 +2245,11 @@ class CvvDashboardCardEditor extends HTMLElement {
     if (!this.shadowRoot || !this._config) return;
     const years = anniCard(this._hass, this._config.account || this._config.studente, this._config.voti);
     const current = annoInizio(this._config.anno_scolastico);
+    // A configured year without a sensor stays in the list: the card still uses it.
+    if (current !== null && !years.some((x) => x.anno === current)) {
+      years.push({ anno: current, etichetta: `${annoEtichetta(current)} · configurato, non confermato` });
+      years.sort((x, y) => y.anno - x.anno);
+    }
     const options = [
       `<option value="">Automatico (anno in corso)</option>`,
       ...years.map(({ anno, etichetta }) =>
