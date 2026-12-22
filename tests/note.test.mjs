@@ -75,6 +75,14 @@ test("only an identifiable unread note has a button, with a visible notice", () 
 test("a failed read is not shown as an empty list", () => {
   const { card } = nuovaScheda(() => Promise.resolve({}));
   const vista = (stato_dati) => card._vistaNote({ note: { attributes: { items: [], stato_dati } } });
+  const scrutini = (stato_dati, items = []) =>
+    card._vistaScrutini({ scrutini: { attributes: { items, stato_dati } } });
+  assert.match(scrutini("errore"), /Scrutini non disponibili/);
+  assert.match(scrutini("ok"), /Nessun documento di scrutinio/);
+  assert.match(scrutini("errore", [{ descrizione: "Pagella" }]), /Aggiornamento non riuscito/);
+  assert.doesNotMatch(scrutini("ok", [{ descrizione: "Pagella" }]), /Aggiornamento non riuscito/);
+  const righe = { items: [{ categoria: "annotazione", testo: "x", letta: true }], stato_dati: "errore" };
+  assert.match(card._vistaNote({ note: { attributes: righe } }), /Aggiornamento non riuscito/);
   assert.match(vista("errore"), /Annotazioni non disponibili/);
   assert.match(vista("ok"), /Nessuna nota/);
 });
