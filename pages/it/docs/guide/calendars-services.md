@@ -44,7 +44,80 @@ Gli attributi possono contenere dati scolastici personali. Non pubblicarli in un
 | `cvv_dashboard.carica_testi_bacheca` | Carica i testi mancanti. Non segna le comunicazioni come lette. |
 | `cvv_dashboard.leggi_comunicazione` | Carica il testo completo e segna la comunicazione come letta nel registro ClasseViva. |
 
-Se hai più di uno studente o anno configurato, scegli l'account corretto quando il servizio lo richiede.
+### I campi `entry_id` e `anno`
+
+Tutti e tre i servizi accettano `entry_id` e `anno`. `leggi_comunicazione` richiede anche `pub_id`, che trovi negli attributi del sensore Bacheca.
+
+`entry_id` è l'ID di una voce CVV Dashboard configurata. Per trovarlo:
+
+1. Apri **Strumenti per sviluppatori > Azioni**.
+2. Seleziona un'azione CVV Dashboard.
+3. Seleziona la voce nel campo **Account**.
+4. Passa alla modalità YAML.
+5. Copia il valore di `entry_id`.
+
+Non usare un ID entità, il nome di uno studente o una chiave interna di cache come `<entry_id>:2025`.
+
+| Campo | Regola |
+|---|---|
+| `entry_id` | Facoltativo senza `anno`. Obbligatorio con `anno`, anche se hai una sola voce. |
+| `anno` | Facoltativo. Un numero intero da 2000 a 2099: l'anno in cui inizia l'anno scolastico. |
+
+Per l'anno scolastico `25/26`, usa `anno: 2025`. I servizi non accettano `25/26` o `2025/2026`.
+
+Se ometti `anno`, il servizio usa l'anno scolastico della voce configurata. Se ometti `entry_id`:
+
+- `aggiorna` e `carica_testi_bacheca` usano tutte le voci che puoi leggere.
+- `leggi_comunicazione` si ferma con un errore se puoi leggere più di una voce.
+
+Un anno diverso da quello della voce deve essere disponibile per quell'account.
+
+### Errori
+
+| Causa | Risultato |
+|---|---|
+| `anno` senza `entry_id` | `Indica entry_id insieme all'anno.` |
+| ID sconosciuto, ID di un'altra integrazione, chiave di cache o voce non caricata | `Nessuna configurazione CVV Dashboard trovata.` |
+| Non hai il permesso di leggere la voce | Home Assistant rifiuta l'azione come non autorizzata. |
+| L'anno non è disponibile per l'account | `Anno scolastico non disponibile per questo account.` |
+| `leggi_comunicazione` senza `entry_id`, con più di una voce | `Indica entry_id: ci sono più configurazioni CVV Dashboard.` |
+| La comunicazione non è nella voce e nell'anno selezionati | `Comunicazione <pub_id> non trovata in bacheca.` |
+
+Home Assistant rifiuta anche un valore di `anno` che non è un numero intero nell'intervallo permesso.
+
+### Esempi
+
+Sostituisci `01ARZ3NDEKTSV4RRFFQ69G5FAV` con l'`entry_id` della tua voce. In Home Assistant 2024.7, usa la chiave `service:` al posto di `action:`.
+
+Aggiorna i dati di una voce per l'anno scolastico `25/26`:
+
+```yaml
+action: cvv_dashboard.aggiorna
+data:
+  entry_id: "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+  anno: 2025
+```
+
+Carica i testi mancanti per la stessa voce e lo stesso anno:
+
+```yaml
+action: cvv_dashboard.carica_testi_bacheca
+data:
+  entry_id: "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+  anno: 2025
+```
+
+**Attenzione:** l'azione successiva segna la comunicazione come letta nel registro ClasseViva.
+
+Carica una comunicazione. Sostituisci `12345678` con il `pub_id` della comunicazione:
+
+```yaml
+action: cvv_dashboard.leggi_comunicazione
+data:
+  pub_id: "12345678"
+  entry_id: "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+  anno: 2025
+```
 
 ## Allegati e pagelle
 
