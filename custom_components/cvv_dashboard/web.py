@@ -812,6 +812,9 @@ class CvvDashboardWebApi:
                 pagina = await resp.text()
                 if "login.php" in str(resp.url):
                     return self._fallita("redirect al login", resp.url)
+                # una pagina di errore non e' un elenco vuoto
+                if resp.status >= 400:
+                    return self._fallita(f"stato HTTP {resp.status}", resp.url)
                 return pagina
         except aiohttp.ClientError as err:
             _LOGGER.debug("Pagina voti non scaricata da %s: %s", host, err)
@@ -825,10 +828,13 @@ class CvvDashboardWebApi:
 
         "stato" e' "ok" se ci sono voti o se ogni pagina letta e' un elenco vuoto
         valido; altrimenti e' "errore".
+
+        "anni_vuoti" elenca gli anni con un elenco vuoto confermato, anche quando
+        i voti arrivano da un altro piano.
         """
         risultato: dict = {"voti": [], "periodi": {}, "media": None,
                            "medie_materia": [], "medie_periodo": {},
-                           "anno": None, "fonte": None}
+                           "anno": None, "fonte": None, "anni_vuoti": []}
         letture_valide = []
 
         for host, anno, storico in piani:
@@ -842,7 +848,10 @@ class CvvDashboardWebApi:
             dati = parse_voti(pagina, anno)
             if not dati["voti"]:
                 _LOGGER.debug("Nessun voto su %s (anno %s)", host, anno)
-                letture_valide.append(pagina_voti_vuota(pagina))
+                vuota = pagina_voti_vuota(pagina)
+                letture_valide.append(vuota)
+                if vuota and anno:
+                    risultato["anni_vuoti"].append(anno)
                 continue
 
             risultato.update(dati)
