@@ -68,7 +68,7 @@ class MergeTests(unittest.TestCase):
     def test_valid_booked_row_has_safe_details(self):
         prenotati = {"talks": [
             {"id": 1, "teacherName": "Docente A", "date": "2026-10-22", "startTime": "09:00",
-             "room": "Aula 3", "url": "https://example.org/m"},
+             "endTime": "09:10", "room": "Aula 3", "url": "https://example.org/m"},
         ]}
         voci = talks.unisci(self.SLOT, prenotati)
         self.assertEqual(len(voci), 3)
@@ -670,6 +670,91 @@ class FullDayTests(unittest.TestCase):
         vista = scheda[inizio:scheda.index("_vistaAgenda(ent, soloCompiti", inizio)]
         self.assertIn("[c.ora_inizio, c.ora_fine].filter(Boolean).join(", vista)
         self.assertNotIn("new Date", vista[vista.index("c.ora_inizio"):][:200])
+
+
+class TimeParsingTests(unittest.TestCase):
+    """Made-up values only."""
+
+    def _slot(self, *liberi, **frame):
+        frame = {"frameDate": "2026-10-22", "frameTimeFrom": "08:00", "frameTimeTo": "09:00",
+                 "freeSlotTimeRange": list(liberi), **frame}
+        return [(v["ora_inizio"], v["ora_fine"]) for v in talks.unisci({"frames": [frame]}, [])]
+
+    def test_impossible_times_are_rejected(self):
+        for testo in ("29:70", "24:00", "23:60", "99.99", "123:45", "12:345"):
+            with self.subTest(testo=testo):
+                self.assertEqual(talks._ora(testo), "")
+                self.assertEqual(talks._data_ora(f"2026-10-22T{testo}"), ("2026-10-22", ""))
+                self.assertEqual(self._slot({"time": f"{testo} - 09:10"}), [])
+                self.assertEqual(self._slot({"startHour": testo, "endHour": "09:10"}), [])
+                self.assertEqual(self._slot({"time": f"09:00 - {testo}"}), [("09:00", "")])
+
+    def test_supported_forms(self):
+        casi = {
+            "00:00": "00:00", "23:59": "23:59", "7:55": "07:55", "7.55": "07:55",
+            "07:55:00": "07:55", "2026-10-22T09:30:00+01:00": "09:30",
+            "2026-10-22 09:30": "09:30", "22.10.2026 09:30": "09:30", "22/10/2026 9.30": "09:30",
+        }
+        for testo, atteso in casi.items():
+            with self.subTest(testo=testo):
+                self.assertEqual(talks._ora(testo), atteso)
+
+    def test_date_digits_are_never_a_time(self):
+        for testo in ("22.10.2026", "22-10-2026", "2026-10-22"):
+            self.assertEqual(talks._ora(testo), "", testo)
+        for chiave in ("start", "begin"):
+            with self.subTest(chiave=chiave):
+                voce = {chiave: "22.10.2026 09:30"}
+                self.assertEqual(talks.normalizza(voce)["ora_inizio"], "09:30")
+                riga = talks.prenotati([voce])[0]
+                self.assertEqual((riga["data"], riga["ora_inizio"]), ("2026-10-22", "09:30"))
+                self.assertEqual(talks.normalizza({chiave: "22.10.2026"})["ora_inizio"], "")
+
+    def test_range_after_a_date(self):
+        for testo in ("22.10.2026 09:10 - 09:20", "22-10-2026 09:10-09:20",
+                      "2026-10-22T09:10 \u2013 09:20"):
+            with self.subTest(testo=testo):
+                self.assertEqual(self._slot(testo), [("09:10", "09:20")])
+
+    def test_slot_with_only_a_start_has_no_end(self):
+        for libero in ("08:10", {"time": "08:10"}, {"startHour": "08:10"}, {"startTime": "08:10"}):
+            with self.subTest(libero=libero):
+                self.assertEqual(self._slot(libero), [("08:10", "")])
+                self.assertEqual(
+                    self._slot(libero, endTime="09:00", endHour="09:00", to="09:00"),
+                    [("08:10", "")])
+
+    def test_slot_with_only_an_end_does_not_take_the_frame_start(self):
+        self.assertEqual(self._slot({"endHour": "08:20"}), [])
+        self.assertEqual(self._slot("- 08:20"), [])
+
+    def test_slot_with_both_endpoints_keeps_its_own_range(self):
+        self.assertEqual(
+            self._slot({"time": "08:10 - 08:20"}, {"startHour": "08.20", "endHour": "8:30"}),
+            [("08:10", "08:20"), ("08:20", "08:30")])
+
+    def test_frame_date_in_a_time_key_is_kept(self):
+        voci = talks.unisci({"frames": [{
+            "start": "2026-10-22T08:00", "freeSlotTimeRange": ["08:10"]}]}, [])
+        self.assertEqual(
+            [(v["data"], v["ora_inizio"], v["ora_fine"]) for v in voci],
+            [("2026-10-22", "08:10", "")])
+
+    def test_booked_row_with_one_unknown_time_is_partial(self):
+        for extra, orari in (({"endHour": None}, ("09:00", "")),
+                             ({"endHour": "29:70"}, ("09:00", "")),
+                             ({"startHour": "29:70"}, ("", "09:10"))):
+            with self.subTest(extra=extra):
+                riga = talks.prenotati([_prenotato(**extra)], SLOT_ID)[0]
+                self.assertEqual((riga["ora_inizio"], riga["ora_fine"]), orari)
+                self.assertEqual(riga["dati"], "parziali")
+                self.assertEqual(
+                    (riga["stato"], riga["docente"], riga["aula"]),
+                    ("prenotato", "Docente A", "Aula 4"))
+
+    def test_duplicate_completes_the_missing_end(self):
+        voci = talks.prenotati([_prenotato(endHour=None), _prenotato()])
+        self.assertEqual([(v["ora_fine"], v["dati"]) for v in voci], [("09:10", "")])
 
 
 class BookingFlagTests(unittest.TestCase):

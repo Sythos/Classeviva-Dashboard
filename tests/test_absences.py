@@ -107,6 +107,29 @@ class SortTests(unittest.TestCase):
             [("2026-10-05", ""), ("2026-10-01", 3), ("2026-10-01", 1)],
         )
 
+    def test_minutes_change_the_order_in_both_input_orders(self):
+        voci = [{"data": "2026-10-01", "ora": o} for o in ("11:05", "11:45")]
+        for ingresso in (voci, voci[::-1]):
+            self.assertEqual([v["ora"] for v in absences.ordina(ingresso)], ["11:45", "11:05"])
+
+    def test_periods_times_and_unknown_values(self):
+        # tests/assenze.test.mjs uses the same values and the same result
+        ore = ["", 2, "11:05", "x", 10, "11:45", "2a", "9:30"]
+        voci = [{"data": "2026-10-01", "ora": o} for o in ore]
+        self.assertEqual(
+            [v["ora"] for v in absences.ordina(voci)],
+            ["11:45", "11:05", 10, "9:30", 2, "", "x", "2a"],
+        )
+
+    def test_equal_keys_keep_the_input_order(self):
+        voci = [
+            {"data": "2026-10-01", "ora": "11:05", "id": 1},
+            {"data": "2026-10-01", "ora": "11:05:00", "id": 2},
+            {"data": "2026-10-01", "ora": 3, "id": 3},
+            {"data": "2026-10-01", "ora": "3", "id": 4},
+        ]
+        self.assertEqual([v["id"] for v in absences.ordina(voci)], [1, 2, 3, 4])
+
 
 class WiringTests(unittest.TestCase):
     def test_permission_key_and_kept_section(self):
