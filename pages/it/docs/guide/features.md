@@ -51,7 +51,7 @@ Il valore `vista` `combo` mostra tutte le viste disponibili. Il valore `note` ap
 | **Automatico** | Segue l'anno scolastico in corso. |
 | **Mostra nel menu laterale** | Aggiunge il pannello CVV Dashboard al menu laterale di Home Assistant. |
 
-Il selettore dell'anno compare quando è disponibile più di un anno. La scelta resta nel browser. Nel pannello studenti, vale per tutti gli studenti.
+Il selettore dell'anno compare quando è disponibile più di un anno. La scelta resta nel browser. Ogni studente ha una scelta separata.
 
 ## Avviso di aggiornamento HACS
 
