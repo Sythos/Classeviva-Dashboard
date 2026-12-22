@@ -289,6 +289,29 @@ class HomeworkRowTests(unittest.TestCase):
             [("Portal", "2026-10-07")],
         )
 
+    def test_first_text_author_is_used(self):
+        non_validi = ({"name": "x"}, ["x"], 5, True, "", "   ", None)
+        for valore in non_validi:
+            for altro, atteso in ((" Docente ", "Docente"), (valore, "")):
+                with self.subTest(teacherName=valore, authorName=altro):
+                    riga = dict(RIGA, teacherName=valore, authorName=altro)
+                    eventi = homeworks.normalizza([riga])
+                    self.assertEqual(
+                        [(e["authorName"], e["notes"]) for e in eventi],
+                        [(atteso, "Portal")],
+                    )
+        riga = dict(RIGA, teacherName="Prima", authorName="Seconda")
+        self.assertEqual(homeworks.normalizza([riga])[0]["authorName"], "Prima")
+
+    def test_agenda_copy_has_a_text_author(self):
+        riga = dict(RIGA_AGENDA, authorName=["x"])
+        self.assertEqual(homeworks.normalizza([], [riga])[0]["authorName"], "")
+
+    def test_bad_author_does_not_reject_the_portal_row(self):
+        riga = dict(RIGA, teacherName={"name": "x"}, authorName=5)
+        risultato = _leggi_compiti({"items": [riga]})
+        self.assertEqual((risultato["stato"], risultato["compiti"]), ("ok", [riga]))
+
     def test_empty_list_is_a_valid_response(self):
         risultato = _leggi_compiti({"items": []})
         self.assertEqual((risultato["stato"], risultato["compiti"]), ("ok", []))
