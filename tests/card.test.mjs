@@ -733,6 +733,24 @@ test("a saved choice wins over the configured year at cold start", () => {
   assert.equal(chiamate[0].anno, 2025);
 });
 
+for (const [titolo, attributo, anno] of [
+  ["a previous year with a local sensor", "25/26", 2025],
+  ["the current year with a local sensor", "26/27", 2026],
+]) {
+  test(`the data request names ${titolo}`, () => {
+    const chiamate = [];
+    const { card, hass } = cardAvvio({}, String(anno), (msg) => {
+      chiamate.push(msg);
+      return Promise.resolve({ ...RISPOSTA, anno, anni: [2026, 2025] });
+    });
+    hass.states["sensor.cvv_dashboard_mario_voti"].attributes.anno = attributo;
+    card.hass = hass;
+    assert.equal(chiamate.length, 1);
+    assert.equal(chiamate[0].type, "cvv_dashboard/card_data");
+    assert.equal(chiamate[0].anno, anno);
+  });
+}
+
 test("the card shows the server message when the configured year is rejected", async () => {
   const errore = Object.assign(new Error("Anno 2025 non disponibile per questo account."), {
     code: "anno_non_disponibile",

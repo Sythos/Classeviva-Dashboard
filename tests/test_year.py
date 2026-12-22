@@ -723,6 +723,68 @@ class YearNotStartedTests(unittest.TestCase):
         self.assertEqual(account.card()["anno"], 2026)
 
 
+class SectionYearTests(unittest.TestCase):
+    """A section of the previous year does not stay under the current year."""
+
+    def _fallback(self):
+        account = YearNotStartedTests._account(self)
+        account.aggiorna()
+        self.assertEqual(account.card()["anno"], 2025)
+        return account
+
+    def _voti_del_sensore(self, account):
+        return sensor.GradesSensor(account.coordinator, "entry").extra_state_attributes
+
+    def test_current_data_removes_the_grades_of_the_previous_year(self):
+        for risorsa, errore in (
+            ("agenda", 422), ("agenda", 503), ("absences/details", 422),
+        ):
+            with self.subTest(risorsa=risorsa, errore=errore):
+                account = self._fallback()
+                account.risposte[(NOW, "grades")] = (errore, {})
+                account.risposte[(NOW, risorsa)] = _risposte()[(NOW, risorsa)]
+                # the second update must not bring back the retained data
+                for _ in range(2):
+                    data = account.aggiorna()
+                    self.assertEqual(data["anno_dati"], 2026)
+                    for chiave in ("voti", "grades", "media", "note_web", "compiti",
+                                   "didactics"):
+                        self.assertFalse(data.get(chiave), chiave)
+                    attributi = self._voti_del_sensore(account)
+                    self.assertEqual(attributi["anno"], "2026/2027")
+                    self.assertEqual(attributi["items"], [])
+                    card = account.card()
+                    self.assertEqual(card["anno"], 2026)
+                    self.assertEqual(card["entita"]["voti"]["state"], 0)
+
+    def test_the_selected_previous_year_has_only_its_data(self):
+        account = self._fallback()
+        account.risposte[(NOW, "agenda")] = _risposte()[(NOW, "agenda")]
+        account.aggiorna()
+        base = account.coordinator
+        passato = _MODULI["coordinator"].CvvDashboardCoordinator(
+            base.hass, "user", "password", 2025, condiviso=base
+        )
+        passato.api._get = base.api._get
+        account.rest.clear()
+        account.portale.clear()
+        passato.data = asyncio.run(passato._scarica_dati())
+        # the noticeboard is global: it is always on the current server
+        self.assertEqual(
+            {host for host, risorsa in account.rest if risorsa != "noticeboard"}, {OLD}
+        )
+        self.assertEqual({host for host, _ in account.portale}, {OLD})
+        card = sensor.card_data(passato, "entry:2025")
+        self.assertEqual(card["anno"], 2025)
+        voti = card["entita"]["voti"]["attributes"]["items"]
+        self.assertEqual([v["data"] for v in voti], ["2025-10-23"])
+        self.assertEqual(card["entita"]["agenda"]["attributes"]["items"], [])
+        corrente = account.card()
+        self.assertEqual(corrente["anno"], 2026)
+        self.assertEqual(corrente["entita"]["voti"]["attributes"]["items"], [])
+        self.assertEqual(len(corrente["entita"]["agenda"]["attributes"]["items"]), 1)
+
+
 class AbsenceStateTests(unittest.TestCase):
     CHIAVE = (NOW, "absences/details")
 

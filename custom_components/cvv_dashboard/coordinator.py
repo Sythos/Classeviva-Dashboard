@@ -26,6 +26,7 @@
 from __future__ import annotations
 
 import asyncio
+import copy
 import logging
 import time
 from datetime import timedelta
@@ -215,7 +216,12 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         # NB: i testi delle comunicazioni non lette NON si scaricano qui.
         # Vedi async_testi_bacheca: si prendono solo su richiesta esplicita.
         data["anno_dati"] = self._anno_dati(data) or (self.data or {}).get("anno_dati")
+        self._togli_altri_anni(data)
         self._conserva_precedenti(data)
+        # il sensore Voti senza voti deve dire comunque l'anno: la card lo usa per il menu
+        anno = data["anno_dati"]
+        if anno and not data.get("grades_year"):
+            data["grades_year"] = f"{anno}/{anno + 1}"
         return data
 
     # sezioni legate a un anno, con il campo che dice quale server ha risposto
@@ -252,6 +258,42 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         if not self.api.anno_non_iniziato:
             return corrente
         return corrente if self.api.anno_con_dati == corrente else corrente - 1
+
+    # per ogni campo dell'anno, i valori di una sezione senza dati (il primo e' l'elenco)
+    _SEZIONI_VUOTE = (
+        ("grades_year", {
+            "voti": [], "grades": [], "medie_materia": [], "medie_periodo": {},
+            "periodi": {}, "media": None, "grades_year": None, "voti_fonte": "rest",
+        }),
+        ("agenda_anno", {
+            "agenda": [], "agenda_anno": None, "agenda_fonte": "rest", "agenda_stato": "errore",
+        }),
+        ("compiti_anno", {
+            "compiti": [], "compiti_anno": None, "compiti_fonte": None,
+            "compiti_stato": "errore",
+        }),
+        ("note_anno", {"note_web": [], "note_anno": None, "note_fonte": "rest"}),
+        ("scrutini_anno", {"scrutini": [], "scrutini_anno": None}),
+        ("assenze_anno", {"assenze": [], "assenze_anno": None, "assenze_stato": "errore"}),
+        ("didactics_anno", {"didactics": [], "didactics_anno": None}),
+        ("notes_anno", {"notes": [], "notes_anno": None}),
+    )
+
+    def _togli_altri_anni(self, data: dict) -> None:
+        """Toglie le sezioni che non sono dell'anno della scheda.
+
+        L'anno concluso resta disponibile nella card, scegliendolo dal menu. Un
+        elenco vuoto di un anno successivo resta: non porta dati di un altro anno.
+        """
+        anno_scheda = data.get("anno_dati")
+        if anno_scheda is None:
+            return
+        for campo, vuota in self._SEZIONI_VUOTE:
+            anno = parse_anno(data[campo]) if data.get(campo) else None
+            if anno is None or anno == anno_scheda:
+                continue
+            if anno < anno_scheda or data.get(next(iter(vuota))):
+                data.update(copy.deepcopy(vuota))
 
     # sezioni che possono restare vuote se una delle due fonti non risponde
     _SEZIONI = (
