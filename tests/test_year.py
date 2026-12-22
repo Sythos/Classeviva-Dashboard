@@ -185,6 +185,37 @@ class _Account:
         return {host for host, _ in self.rest + self.portale}
 
 
+class SavedAgendaTests(unittest.TestCase):
+    """A failed web read keeps the last valid agenda."""
+
+    EVENTO = {"evento_id": 1, "start": "2026-10-06T08:00:00", "tipo": "nota"}
+
+    def _account(self):
+        account = _Account()
+        account.risposte[(NOW, "agenda")] = (200, {"agenda": []})
+        account.pagine[(NOW, "agenda")] = [self.EVENTO]
+        return account
+
+    def test_failed_web_read_keeps_the_saved_agenda(self):
+        account = self._account()
+        prima = account.aggiorna()
+        del account.pagine[(NOW, "agenda")]
+        for _ in range(2):
+            dati = account.aggiorna()
+            self.assertEqual(dati["agenda_stato"], "errore")
+            for campo in ("agenda", "agenda_anno", "agenda_fonte"):
+                self.assertEqual(dati[campo], prima[campo])
+
+    def test_valid_empty_web_read_clears_the_saved_agenda(self):
+        account = self._account()
+        account.aggiorna()
+        account.pagine[(NOW, "agenda")] = []
+        account.pagine[(OLD, "agenda")] = []
+        dati = account.aggiorna()
+        self.assertEqual(dati["agenda_stato"], "ok")
+        self.assertEqual(dati["agenda"], [])
+
+
 class SharedFirstReadTests(unittest.TestCase):
     """Every coordinator of one student and year uses the same tracker."""
 
