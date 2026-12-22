@@ -109,19 +109,18 @@ def host_storico(server: str, anno: int) -> str:
     return f"{nome}{anno % 100:02d}.{dominio}"
 
 
-def _codice_errore(data, *segreti: str) -> str:
-    """Il campo "error" della risposta, ripulito, per capire dai log il rifiuto.
+_CODICI_422_CONSENTITI = {
+    # Risposta di ClasseViva già vista. Il testo restituito è costante:
+    # nessun carattere del valore remoto entra nel messaggio.
+    "120:<b>WsAuth</b>": "120: WsAuth",
+}
 
-    Il resto del corpo non va nei messaggi. Se il campo ripete utente o
-    password, si scarta.
-    """
+
+def _codice_errore(data) -> str:
+    """Restituisce solo un codice 422 noto, mai testo remoto libero."""
     errore = data.get("error") if isinstance(data, dict) else None
-    if not isinstance(errore, str):
-        return ""
-    if any(s and s.lower() in errore.lower() for s in segreti):
-        return ""
-    pulito = re.sub(r"[^A-Za-z0-9 :/._-]", "", errore).strip()[:80]
-    return f": {pulito}" if pulito else ""
+    codice = _CODICI_422_CONSENTITI.get(errore) if isinstance(errore, str) else None
+    return f": {codice}" if codice else ""
 
 
 class CvvDashboardApi:
@@ -233,7 +232,7 @@ class CvvDashboardApi:
         # Il corpo della risposta non va nei messaggi: finirebbero nei log.
         if status == 422:
             # Password scaduta / va cambiata dal portale, oppure un rifiuto passeggero
-            codice = _codice_errore(data, self._username, self._password)
+            codice = _codice_errore(data)
             raise CvvDashboardLoginRifiutato(f"Login non processabile (422{codice}).")
         if status == 420:
             # temporaneo: riprovare piu' tardi, non chiedere di riautenticarsi

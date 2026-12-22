@@ -57,6 +57,17 @@ from .web import CvvDashboardWebApi, CvvDashboardWebError, chiave_titolo
 _LOGGER = logging.getLogger(__name__)
 
 
+def _rimuovi_timer_422(hass: HomeAssistant, retry_scope: str) -> None:
+    """Rimuove il timer 422 di una voce e il contenitore quando è vuoto."""
+    chiave = f"{DOMAIN}_primo_422"
+    timer = hass.data.get(chiave)
+    if not isinstance(timer, dict):
+        return
+    timer.pop(retry_scope, None)
+    if not timer:
+        hass.data.pop(chiave, None)
+
+
 class CvvDashboardCoordinator(DataUpdateCoordinator):
     """Coordina il download periodico dei dati da ClasseViva."""
 
@@ -68,6 +79,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         anno: int | None = None,
         condiviso: CvvDashboardCoordinator | None = None,
         server: str = BASE_HOST,
+        retry_scope: str | None = None,
     ) -> None:
         super().__init__(
             hass,
@@ -77,6 +89,8 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         )
         self.anno = anno
         self._condiviso = condiviso
+        # Identifica una voce Home Assistant senza usare credenziali nella chiave.
+        self._retry_scope = retry_scope or f"coordinator:{id(self)}"
         if condiviso is not None:
             server = condiviso.api.server
         self.api = CvvDashboardApi(
@@ -131,7 +145,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                     self._condiviso.api.copia_sessione_da(self.api)
 
     def _primi_422(self) -> dict:
-        """Ora del primo 422 di ogni account e password.
+        """Ora del primo 422 per la voce Home Assistant.
 
         Sta in hass.data: se il primo aggiornamento fallisce, Home Assistant
         ricrea il coordinatore a ogni nuovo tentativo.
@@ -139,13 +153,13 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         return self.hass.data.setdefault(f"{DOMAIN}_primo_422", {})
 
     def _azzera_422(self) -> None:
-        self._primi_422().pop((self.api.server, *self.api.credenziali), None)
+        _rimuovi_timer_422(self.hass, self._retry_scope)
 
     def _rifiuto_persistente(self) -> bool:
         """True se il login risponde 422 da troppo tempo: va chiesta la password."""
         adesso = time.monotonic()
-        account = (self.api.server, *self.api.credenziali)
-        if adesso - self._primi_422().setdefault(account, adesso) < TOLLERANZA_422:
+        primo_422 = self._primi_422().setdefault(self._retry_scope, adesso)
+        if adesso - primo_422 < TOLLERANZA_422:
             return False
         # Dopo la riautenticazione si riparte da zero.
         self._azzera_422()
@@ -161,6 +175,8 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 raise ConfigEntryAuthFailed(str(err)) from err
             raise UpdateFailed(f"{err} Riprovo piu' tardi.") from err
         except CvvDashboardAuthError as err:
+            # Un risultato diverso da 422 interrompe la sequenza dei rifiuti 422.
+            self._azzera_422()
             # Solo credenziali rifiutate: qui la riautenticazione ci sta, perche'
             # senza intervento dell'utente non si va avanti. Il token scaduto
             # NON passa di qui: lo gestisce api.py rifacendo il login da solo.
