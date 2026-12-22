@@ -139,6 +139,24 @@ class LessonsCalendarTest(unittest.TestCase):
         self.assertEqual(entita.extra_state_attributes, {"anno": 2026, "stato": "errore"})
         self.assertEqual([e.summary for e in entita._all_events()], ["Materia"])
 
+    def test_calendar_shows_each_usable_row(self):
+        spec = importlib.util.spec_from_file_location(
+            "cvv_cal_pkg.lessons_reale", _DIR / "lessons.py"
+        )
+        lessons = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(lessons)
+        righe = lessons.normalizza([
+            {"evtDate": "2026-02-31"}, {"evtDate": "20261211"}, {},
+            {"evtDate": "2026-12-10"},
+        ])
+        entita = calendario.CvvDashboardLessonsCalendar.__new__(
+            calendario.CvvDashboardLessonsCalendar
+        )
+        entita.coordinator = types.SimpleNamespace(data={"lezioni": righe})
+        self.assertEqual(
+            [e.start for e in entita._all_events()], [date(2026, 12, 11), date(2026, 12, 10)]
+        )
+
 
 def _carica_compiti():
     """Load the real homeworks.py, next to the stub of the other tests."""
