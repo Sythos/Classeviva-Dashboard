@@ -5,6 +5,12 @@ Each section has the version number and the date of the release.
 
 ## Unreleased
 
+### Changed
+
+- CVV Dashboard now requires Home Assistant 2026.11.0 or later.
+- The yellow update alert now reads the Home Assistant Marketplace. It no longer reads HACS.
+- The guides now describe installation and updates with the Marketplace.
+
 ### Fixed
 
 - An invalid homework row from the portal no longer hides the valid Agenda copy.

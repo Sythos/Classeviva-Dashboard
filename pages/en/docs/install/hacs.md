@@ -1,28 +1,26 @@
-# Install HACS
+# Open the Marketplace
 
-HACS installs CVV Dashboard and other community items in Home Assistant.
+The Marketplace is part of Home Assistant 2026.11.0 or later. It installs CVV Dashboard and offers its updates. Do not install HACS as a separate integration.
 
 ## Before you start
 
 - Home Assistant must be installed and ready.
+- Home Assistant must run version 2026.11.0 or later.
 - Use a Home Assistant administrator account.
-- Read the official [HACS requirements](https://www.hacs.dev/docs/use/download/prerequisites/).
 
-## Install and set up HACS
+## Open the Marketplace
 
-HACS installation steps can change. Use the current [official HACS download guide](https://www.hacs.dev/docs/use/download/download/). Select the steps for your Home Assistant install type.
+1. Open **Settings > Marketplace**.
+2. Read the warning, then accept it. Installs and updates work only after you accept it.
 
-When the guide is complete:
+You do not need a GitHub account to install CVV Dashboard.
 
-1. Restart Home Assistant if the guide asks you to do this.
-2. Open **Settings > Devices & services**.
-3. Select **Add integration**.
-4. Search for **HACS** and select it.
-5. Follow the setup screen. Complete the GitHub step when it appears.
-6. Confirm that **HACS** appears in the Home Assistant sidebar.
+## Upgrade from HACS
 
-For more help, use the [official HACS documentation](https://www.hacs.dev/docs/use/).
+Create a backup before you upgrade Home Assistant.
+
+Home Assistant moves your HACS repositories to the Marketplace during the upgrade. Open **Settings > Marketplace** and confirm that **CVV Dashboard** is installed. The old HACS setup page is not a required step.
 
 ## Continue
 
-Install [CVV Dashboard from HACS](cvv-dashboard.md).
+Install [CVV Dashboard from the Marketplace](cvv-dashboard.md).
