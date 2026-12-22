@@ -142,5 +142,83 @@ class AgendaRowTests(_Base):
         self.assertEqual(len(data["agenda"]), 1)
 
 
+NOTA = {"evtDate": "2026-10-07", "evtText": "Testo", "authorName": "Docente"}
+
+
+class NoteRowTests(_Base):
+    def _note(self, body, account=None):
+        account = account or _Account()
+        account.risposte[(NOW, "notes/all")] = (200, body)
+        return account, account.aggiorna()
+
+    def _sensore(self, account):
+        sensore = sensor.NotesSensor(account.coordinator, "entry")
+        return sensore.native_value, sensore.extra_state_attributes
+
+    def test_bad_rows_are_skipped_and_valid_rows_stay(self):
+        errate = RIGHE_ERRATE + tuple(
+            {**NOTA, **campo} for campo in (
+                {"evtDate": 20261007}, {"evtText": 5}, {"evtText": {"a": 1}},
+                {"evtValue": []}, {"authorName": 1},
+            )
+        )
+        for riga in errate:
+            with self.subTest(riga=riga), self.assertLogs(level="WARNING"):
+                account, data = self._note({"NTTE": [riga, NOTA], "NTCL": []})
+                self.assertEqual(data["notes"], [{**NOTA, "_type": "NTTE"}])
+                self.assertEqual(data["notes_stato"], "ok")
+                numero, attributi = self._sensore(account)
+                self.assertEqual(numero, 1)
+                self.assertEqual([n["testo"] for n in attributi["items"]], ["Testo"])
+                self.assertEqual(account.card()["entita"]["note"]["state"], 1)
+                self._altre_sezioni(data)
+
+    def test_row_with_missing_text_is_safe(self):
+        account, data = self._note({"NTTE": [{"evtDate": "2026-10-07"}]})
+        self.assertEqual(data["notes_stato"], "ok")
+        self.assertEqual(self._sensore(account)[1]["items"][0]["testo"], "")
+        self.assertEqual(account.card()["entita"]["note"]["state"], 1)
+
+    def test_the_sensor_ignores_bad_values(self):
+        account, data = self._note({})
+        data["notes"] = [None, "riga", {**NOTA, "evtText": 5}]
+        numero, attributi = self._sensore(account)
+        self.assertEqual(numero, 1)
+        self.assertEqual(attributi["items"][0]["testo"], "")
+        account.card()
+
+    def test_real_empty_answer_replaces_the_old_notes(self):
+        for body in ({}, {"NTTE": [], "NTCL": []}):
+            with self.subTest(body=body):
+                account, _ = self._note({"NTTE": [NOTA]})
+                _, data = self._note(body, account)
+                self.assertEqual(data["notes"], [])
+                self.assertEqual(data["notes_stato"], "ok")
+                numero, attributi = self._sensore(account)
+                self.assertEqual((numero, attributi["stato_dati"]), (0, "ok"))
+
+    def test_unusable_answer_is_an_error(self):
+        for body in ({"NTTE": [None, "riga"]}, {"NTTE": [], "NTCL": [5]},
+                     {"error": "x"}, [NOTA], "testo", None):
+            with self.subTest(body=body), self.assertLogs(level="DEBUG"):
+                account, data = self._note(body)
+                self.assertEqual(data["notes"], [])
+                self.assertEqual(data["notes_stato"], "errore")
+                numero, attributi = self._sensore(account)
+                self.assertEqual((numero, attributi["stato_dati"]), (0, "errore"))
+                scheda = account.card()["entita"]["note"]["attributes"]
+                self.assertEqual(scheda["stato_dati"], "errore")
+                self._altre_sezioni(data)
+
+    def test_unusable_answer_keeps_the_old_notes(self):
+        account, data = self._note({"NTTE": [NOTA]})
+        vecchie = data["notes"]
+        with self.assertLogs(level="WARNING"):
+            _, data = self._note({"NTTE": [None]}, account)
+        self.assertEqual(data["notes"], vecchie)
+        self.assertEqual(data["notes_stato"], "errore")
+        self.assertEqual(data["notes_anno"], 2026)
+
+
 if __name__ == "__main__":
     unittest.main()

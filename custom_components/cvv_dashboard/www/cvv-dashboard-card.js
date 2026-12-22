@@ -1663,8 +1663,11 @@ class CvvDashboardCard extends HTMLElement {
 
   _vistaNote(ent) {
     const tutte = this._elencoNote(ent);
+    // a failed read never counts as a confirmed empty list
     if (!tutte.length)
-      return `<div class="vuoto">Nessuna nota né annotazione.</div>`;
+      return this._attr(ent.note, "stato_dati", "ok") === "errore"
+        ? `<div class="vuoto">Annotazioni non disponibili.</div>`
+        : `<div class="vuoto">Nessuna nota né annotazione.</div>`;
 
     if (!this._sottoNota) this._sottoNota = SOTTO_NOTE[0].id;
     const conta = (id) => tutte.filter((n) => n.categoria === id).length;
