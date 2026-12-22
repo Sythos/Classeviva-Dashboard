@@ -186,7 +186,7 @@ test("two cards in one page work with a shared hass object", async () => {
   for (const c of carte) assert.doesNotMatch(c.shadowRoot.innerHTML, /non disponibili/);
 });
 
-/** Contenitore minimo: tiene solo l'avviso HACS come primo figlio. */
+/** Contenitore minimo: tiene solo l'avviso di aggiornamento come primo figlio. */
 function contenitoreFinto() {
   const c = { figli: [] };
   c.querySelector = (sel) => c.figli.find((f) => sel === `.${f.className}`) || null;
@@ -194,7 +194,7 @@ function contenitoreFinto() {
   return c;
 }
 
-function hassHacs({ admin, lista, stato = "on" }) {
+function hassMarketplace({ admin, lista, stato = "on" }) {
   const voti = sensoreVoti();
   const chiamate = [];
   const hass = {
@@ -203,10 +203,10 @@ function hassHacs({ admin, lista, stato = "on" }) {
       [voti.entity_id]: voti,
       "update.cvv_dashboard_update": { entity_id: "update.cvv_dashboard_update", state: stato, attributes: { latest_version: "1.0" } },
     },
-    entities: { "update.cvv_dashboard_update": { platform: "hacs" } },
+    entities: { "update.cvv_dashboard_update": { platform: "marketplace" } },
     callWS: (msg) => {
       chiamate.push(msg.type);
-      return Promise.resolve(msg.type === "hacs/repositories/list" ? lista : RISPOSTA);
+      return Promise.resolve(msg.type === "marketplace/repositories/list" ? lista : RISPOSTA);
     },
   };
   return { hass, chiamate };
@@ -221,27 +221,30 @@ function cardConAvviso(definiti) {
   return { card, titolo };
 }
 
-const LISTA_HACS = [
+const LISTA = [
   { id: "111", full_name: "other/repo", pending_upgrade: true },
   { id: "222", full_name: "Sythos/Classeviva-Dashboard", pending_upgrade: true },
 ];
 
-test("an administrator sees the HACS alert when HACS reports an update for this repository", async () => {
+test("an administrator sees the alert when the Marketplace reports an update for this repository", async () => {
   const { contesto, definiti } = nuovoContesto();
   carica(contesto);
   const { card, titolo } = cardConAvviso(definiti);
-  const { hass } = hassHacs({ admin: true, lista: LISTA_HACS });
+  const { hass, chiamate } = hassMarketplace({ admin: true, lista: LISTA });
   card.hass = hass;
   await new Promise((r) => setImmediate(r));
   assert.equal(titolo.figli.length, 1);
   assert.equal(titolo.figli[0].getAttribute("aria-label"), "Open Home Assistant updates");
+  assert.ok(chiamate.includes("marketplace/repositories/list"));
+  assert.ok(!chiamate.some((t) => t.startsWith("hacs/")));
 });
 
-test("selecting the HACS alert opens the Home Assistant Updates page and does not call HACS again", async () => {
+test("selecting the alert opens the Home Assistant Updates page and does not call Home Assistant again", async () => {
   const { contesto, definiti, navigazioni, eventi } = nuovoContesto();
   carica(contesto);
   const { card, titolo } = cardConAvviso(definiti);
-  const { hass, chiamate } = hassHacs({ admin: true, lista: LISTA_HACS });
+  const { hass, chiamate } = hassMarketplace({ admin: true, lista: LISTA });
+  hass.callService = () => assert.fail("the card must not install an update");
   card.hass = hass;
   await new Promise((r) => setImmediate(r));
   const chiamateBase = chiamate.length;
@@ -255,62 +258,83 @@ test("selecting the HACS alert opens the Home Assistant Updates page and does no
   assert.equal(chiamate.length, chiamateBase);
 });
 
-test("the HACS alert is hidden when the permission data is missing", async () => {
+test("the alert is hidden when the permission data is missing", async () => {
   const { contesto, definiti } = nuovoContesto();
   carica(contesto);
   const { card, titolo } = cardConAvviso(definiti);
-  const { hass, chiamate } = hassHacs({ admin: true, lista: LISTA_HACS });
+  const { hass, chiamate } = hassMarketplace({ admin: true, lista: LISTA });
   delete hass.user;
   card.hass = hass;
   await new Promise((r) => setImmediate(r));
   assert.equal(titolo.figli.length, 0);
-  assert.ok(!chiamate.includes("hacs/repositories/list"));
+  assert.ok(!chiamate.includes("marketplace/repositories/list"));
 });
 
-test("the HACS alert is hidden for a user who is not an administrator", async () => {
+test("the alert is hidden for a user who is not an administrator", async () => {
   const { contesto, definiti } = nuovoContesto();
   carica(contesto);
   const { card, titolo } = cardConAvviso(definiti);
-  const { hass, chiamate } = hassHacs({ admin: false, lista: LISTA_HACS });
+  const { hass, chiamate } = hassMarketplace({ admin: false, lista: LISTA });
   card.hass = hass;
   await new Promise((r) => setImmediate(r));
   assert.equal(titolo.figli.length, 0);
-  assert.ok(!chiamate.includes("hacs/repositories/list"));
+  assert.ok(!chiamate.includes("marketplace/repositories/list"));
 });
 
-test("an update of another HACS repository does not show the alert", async () => {
+test("no available update for this repository shows no alert", async () => {
   const { contesto, definiti } = nuovoContesto();
   carica(contesto);
   const { card, titolo } = cardConAvviso(definiti);
-  const { hass } = hassHacs({ admin: true, lista: [LISTA_HACS[0], { ...LISTA_HACS[1], pending_upgrade: false }] });
+  const { hass } = hassMarketplace({ admin: true, lista: [{ ...LISTA[1], pending_upgrade: false }] });
   card.hass = hass;
   await new Promise((r) => setImmediate(r));
   assert.equal(titolo.figli.length, 0);
 });
 
-test("a state update of a HACS entity changes the alert without a reload", async () => {
+test("an update of a different repository does not show the alert", async () => {
   const { contesto, definiti } = nuovoContesto();
   carica(contesto);
   const { card, titolo } = cardConAvviso(definiti);
-  const primo = hassHacs({ admin: true, lista: LISTA_HACS });
+  const { hass } = hassMarketplace({ admin: true, lista: [LISTA[0]] });
+  card.hass = hass;
+  await new Promise((r) => setImmediate(r));
+  assert.equal(titolo.figli.length, 0);
+});
+
+test("a state update of a Marketplace entity changes the alert without a reload", async () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const { card, titolo } = cardConAvviso(definiti);
+  const primo = hassMarketplace({ admin: true, lista: LISTA });
   card.hass = primo.hass;
   await new Promise((r) => setImmediate(r));
   assert.equal(titolo.figli.length, 1);
 
-  const secondo = hassHacs({ admin: true, lista: [{ ...LISTA_HACS[1], pending_upgrade: false }], stato: "off" });
+  const secondo = hassMarketplace({ admin: true, lista: [{ ...LISTA[1], pending_upgrade: false }], stato: "off" });
   card.hass = secondo.hass;
   await new Promise((r) => setImmediate(r));
   assert.equal(titolo.figli.length, 0);
-  assert.equal(secondo.chiamate.filter((t) => t === "hacs/repositories/list").length, 1);
+  assert.equal(secondo.chiamate.filter((t) => t === "marketplace/repositories/list").length, 1);
 });
 
-test("a failing HACS command hides the alert and does not throw", async () => {
+test("a malformed Marketplace response shows no alert", async () => {
+  for (const lista of [null, {}, "text", [null, 1, {}], [{ full_name: LISTA[1].full_name, pending_upgrade: true }]]) {
+    const { contesto, definiti } = nuovoContesto();
+    carica(contesto);
+    const { card, titolo } = cardConAvviso(definiti);
+    card.hass = hassMarketplace({ admin: true, lista }).hass;
+    await new Promise((r) => setImmediate(r));
+    assert.equal(titolo.figli.length, 0, JSON.stringify(lista));
+  }
+});
+
+test("a failing Marketplace command hides the alert and does not throw", async () => {
   const { contesto, definiti } = nuovoContesto();
   carica(contesto);
   const { card, titolo } = cardConAvviso(definiti);
-  const { hass } = hassHacs({ admin: true, lista: LISTA_HACS });
+  const { hass } = hassMarketplace({ admin: true, lista: LISTA });
   const base = hass.callWS;
-  hass.callWS = (msg) => (msg.type === "hacs/repositories/list" ? Promise.reject({ code: "unknown_command" }) : base(msg));
+  hass.callWS = (msg) => (msg.type === "marketplace/repositories/list" ? Promise.reject({ code: "not_loaded" }) : base(msg));
   card.hass = hass;
   await new Promise((r) => setImmediate(r));
   assert.equal(titolo.figli.length, 0);
