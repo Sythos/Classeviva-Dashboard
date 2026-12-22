@@ -6,8 +6,9 @@
 # The real code runs. The stubs come from the tests of the school year.
 # Run: python -m unittest discover -s tests
 import unittest
+from unittest import mock
 
-from test_year import NOW, _Account, _pagina_voti, sensor
+from test_year import _MODULI, NOW, OLD, _Account, _pagina_voti, sensor
 
 SCHEDE = '<ul><li><a href="#S1">Primo periodo</a></li></ul>'
 CAMPI = ("voti", "grades", "medie_materia", "medie_periodo", "periodi", "media",
@@ -17,6 +18,91 @@ RIGA_REST = {"evtDate": "2026-10-05", "subjectDesc": "Materia", "decimalValue": 
 
 def _pagina(voto):
     return SCHEDE + _pagina_voti(voto)
+
+
+class _Store:
+    """Stands for the Home Assistant store. The content survives a restart."""
+
+    contenuti: dict = {}
+
+    def __init__(self, hass, version, key):
+        self.key = key
+
+    async def async_load(self):
+        return self.contenuti.get(self.key)
+
+    async def async_save(self, data):
+        self.contenuti[self.key] = data
+
+
+class EmptyBaselineTests(unittest.TestCase):
+    """A confirmed empty web page is the baseline of its school year."""
+
+    OGGI = "2026-12-11"
+
+    def setUp(self):
+        _Store.contenuti = {}
+        patch = mock.patch.object(_MODULI["coordinator"], "Store", _Store)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def _account(self, pagina):
+        account = _Account()
+        del account.pagine[(OLD, "voti")]
+        if pagina is None:
+            del account.pagine[(NOW, "voti")]
+        else:
+            account.pagine[(NOW, "voti")] = pagina
+        return account
+
+    def _date(self, account, voto="8"):
+        account.pagine[(NOW, "voti")] = _pagina(voto)
+        return [v.get("ricevuto_il") for v in account.aggiorna()["voti"]]
+
+    def test_grade_after_an_empty_page_gets_the_date(self):
+        account = self._account(SCHEDE)
+        data = account.aggiorna()
+        self.assertNotIn("voti_anni_vuoti", data)
+        self.assertEqual(self._date(account), [self.OGGI])
+
+    def test_empty_baseline_survives_a_restart(self):
+        self._account(SCHEDE).aggiorna()
+        self.assertEqual(self._date(self._account(None)), [self.OGGI])
+
+    def test_empty_current_year_with_grades_of_the_previous_year(self):
+        account = self._account(SCHEDE)
+        account.pagine[(OLD, "voti")] = _pagina("7")
+        # the server of the current year refuses the grades: both years are read
+        account.risposte[(NOW, "grades")] = (404, {})
+        # the current year has no other data: the card shows the previous year
+        del account.risposte[(NOW, "agenda")]
+        del account.risposte[(NOW, "absences/details")]
+        self.assertEqual(account.aggiorna()["grades_year"], "2025/2026")
+        self.assertEqual(self._date(account), [self.OGGI])
+
+    def test_failed_or_malformed_read_saves_no_baseline(self):
+        for pagina in (None, "<html>manutenzione</html>",
+                       SCHEDE + '<td class="nuova" evento_id="9"></td>'):
+            for rest in ((200, {"grades": []}), (200, {"grades": [RIGA_REST]})):
+                with self.subTest(pagina=pagina, rest=rest):
+                    _Store.contenuti = {}
+                    account = self._account(pagina)
+                    account.risposte[(NOW, "grades")] = rest
+                    account.aggiorna()
+                    self.assertEqual(_Store.contenuti, {})
+                    self.assertEqual(self._date(account), [None])
+
+    def test_first_read_with_grades_is_a_baseline(self):
+        self.assertEqual(self._date(self._account(None)), [None])
+
+    def test_later_empty_page_keeps_the_baseline(self):
+        account = self._account(_pagina("8"))
+        account.aggiorna()
+        salvati = dict(_Store.contenuti)
+        account.pagine[(NOW, "voti")] = SCHEDE
+        account.aggiorna()
+        self.assertEqual(_Store.contenuti, salvati)
+        self.assertEqual(self._date(account), [None])
 
 
 class GradeSnapshotTests(unittest.TestCase):

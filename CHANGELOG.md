@@ -7,6 +7,9 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- An empty first grade page of the web portal now saves an empty first-read baseline.
+- A grade that appears later gets the date of its first read.
+- A grade page with an HTTP error status is now a failed read.
 - The card editor now shows the configured year when no sensor has that year.
 - The editor marks this year as configured and not confirmed. You can then select `Automatico`.
 - The service `leggi_comunicazione` with `anno` now uses only the notices of that school year.
