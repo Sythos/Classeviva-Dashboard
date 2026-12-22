@@ -200,9 +200,9 @@ più di uno:
   quell'anno non è presente nel menu si usa il più recente. La card non esamina i dati per
   questa scelta, quindi all'inizio di un nuovo anno **Automatico** e **Ultimo** possono mostrare
   anni diversi.
-- Gli anni offerti sono quelli delle istanze configurate più quelli che il registro elenca
-  per lo studente. Se il registro ne elenca uno solo, il menu propone l'anno in corso e
-  quello appena concluso.
+- Gli anni supportati sono quelli che il registro elenca per lo studente, più quello che
+  precede il più recente. Il menu, il caricamento al momento, la configurazione e le opzioni
+  usano la stessa regola. Il menu mostra anche gli anni delle istanze già configurate.
 - La scelta resta nel browser ed è separata per ogni studente, anche nella pagina del menu
   laterale. Se l'anno salvato non è disponibile per lo studente, la card usa **Automatico**.
 - Un anno che non ha un'istanza viene scaricato **al momento**, riusando il login già

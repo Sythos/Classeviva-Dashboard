@@ -189,7 +189,7 @@ class CvvDashboardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     errors["base"] = "invalid_auth"
                 except CvvDashboardApiError:
                     errors["base"] = "cannot_connect"
-                if not errors and not api.piani_anno():
+                if not errors and not api.anno_supportato(anno):
                     errors[CONF_ANNO] = "anno_non_disponibile"
                 if not errors:
                     # Lo stesso studente può essere aggiunto più volte, purché su
@@ -313,7 +313,7 @@ class CvvDashboardOptionsFlow(config_entries.OptionsFlow):
                         errors["base"] = errore
                     elif str(api.student_id) != studente:
                         errors["base"] = "wrong_account"
-                    elif anno != anno_attuale and not api.piani_anno():
+                    elif anno != anno_attuale and not api.anno_supportato(anno):
                         # Solo per un anno nuovo: la password si cambia anche
                         # quando il portfolio non risponde.
                         errors[CONF_ANNO] = "anno_non_disponibile"

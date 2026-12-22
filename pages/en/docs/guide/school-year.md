@@ -25,6 +25,15 @@ If the current year already gave data, the card stays on the current year. A lat
 
 At the start of a school year, **Automatico** and **Ultimo** can show different years. **Automatico** can open the new year before ClasseViva starts it. The integration does not replace a selected year with a different year. Select the previous year in the menu to see its data.
 
+## Supported years
+
+The card menu, the on-demand load, the setup, and the options use these years:
+
+- the years that ClasseViva lists for the account;
+- the year before the latest listed year.
+
+The setup and the options reject all other years. An existing entry keeps its year, and the card can show the data of that entry.
+
 ## Select another year
 
 The year menu appears when the card can use more than one year. Select an available year, such as `25/26`. The selection stays in the browser.
