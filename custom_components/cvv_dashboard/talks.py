@@ -96,6 +96,9 @@ _CHIAVI_FRAME_ID = ("frameId",)
 _CHIAVI_POSIZIONE = ("pos", "slotPos", "position")
 _CHIAVI_DOCENTE_ID = ("teacherId", "docente_id", "idTeacher")
 _CHIAVI_PRENOTATO = ("prenotato", "booked", "isBooked", "reserved", "taken")
+# No real response confirms the booking flags: only these values are read, the
+# booleans, the integers 1 and 0, and the same values as text.
+_TESTI_PRENOTATO = {"true": True, "1": True, "false": False, "0": False}
 _LISTE_SLOT = ("teacher", "teachers", "frames", "slots", "items")
 _LISTE_PRENOTATI = ("talks", "mytalks", "items", "bookings")
 
@@ -146,6 +149,26 @@ def _modo(voce: dict) -> str:
             if testo in _MODO_PRESENZA:
                 return "presenza"
     return ""
+
+
+def _flag_prenotato(voce: dict) -> bool | None:
+    """Flag di prenotazione di una voce: vero, falso o `None` se non noto.
+
+    I campi si leggono in ordine di precedenza: il primo con un valore
+    riconosciuto vince. Un valore non riconosciuto non diventa mai "prenotato".
+    """
+    minuscole = {str(k).lower(): v for k, v in voce.items()}
+    for chiave in _CHIAVI_PRENOTATO:
+        valore = minuscole.get(chiave.lower())
+        if isinstance(valore, bool):
+            return valore
+        if isinstance(valore, int) and valore in (0, 1):
+            return valore == 1
+        if isinstance(valore, str):
+            flag = _TESTI_PRENOTATO.get(valore.strip().casefold())
+            if flag is not None:
+                return flag
+    return None
 
 
 def _testo(valore) -> str:
@@ -207,7 +230,7 @@ def normalizza(voce, stato: str | None = None) -> dict | None:
     if not iso:
         return None
     modo = _modo(voce)
-    prenotato = bool(_prima(voce, _CHIAVI_PRENOTATO))
+    prenotato = _flag_prenotato(voce) is True
     return {
         "id": _testo(_prima(voce, _CHIAVI_ID)),
         "docente_id": _testo(_prima(voce, _CHIAVI_DOCENTE_ID)),
@@ -242,7 +265,11 @@ def _elenco(corpo, chiavi: tuple[str, ...]) -> list:
 
 
 def _orari(voce: dict) -> list[dict]:
-    """Un frame con orari liberi diventa una voce per ogni orario libero."""
+    """Un frame con orari liberi diventa una voce per ogni orario libero.
+
+    Uno slot libero non eredita il flag di prenotazione del frame: e' prenotato
+    solo se lo dice un flag dello slot stesso.
+    """
     minuscole = {str(k).lower(): v for k, v in voce.items()}
     liberi = None
     for chiave in _CHIAVI_ORARI_LIBERI:
@@ -254,6 +281,8 @@ def _orari(voce: dict) -> list[dict]:
         return [voce]
     if not isinstance(liberi, list):
         liberi = [liberi] if liberi else []
+    # the ID and the booking flags of the frame are not values of a single slot
+    del_frame = {"id", "frameid", *(c.lower() for c in _CHIAVI_PRENOTATO)}
     risultato = []
     for libero in liberi:
         ora_inizio = ora_fine = ""
@@ -266,10 +295,11 @@ def _orari(voce: dict) -> list[dict]:
             ora_inizio = _ora(ore[0]) if ore else ""
             ora_fine = _ora(ore[1]) if len(ore) > 1 else ""
         if ora_inizio:
-            # senza id: l'id del frame vale per tutto il gruppo di orari
-            copia = {k: v for k, v in voce.items() if str(k).lower() not in ("id", "frameid")}
+            copia = {k: v for k, v in voce.items() if str(k).lower() not in del_frame}
             copia["ora_inizio"] = ora_inizio
             copia["ora_fine"] = ora_fine
+            if isinstance(libero, dict):
+                copia["prenotato"] = _flag_prenotato(libero)
             risultato.append(copia)
     # an empty list means that the frame has no free slot: no row
     return risultato
