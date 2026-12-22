@@ -30,6 +30,7 @@ If you use a manual `panel_custom` entry, update the version value in `module_ur
 ## A card view is empty
 
 - Confirm that the selected student has data for the selected year.
+- At the start of a school year, select the previous year in the menu. Read [School year](school-year.md).
 - Set the correct `account` value when more than one student is configured.
 - Select **Aggiorna** to request new data.
 - Some data appears only after the school publishes it.

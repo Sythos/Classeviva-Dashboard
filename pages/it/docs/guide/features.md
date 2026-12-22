@@ -61,7 +61,7 @@ Seleziona il simbolo per aprire la pagina Aggiornamenti di Home Assistant. Insta
 |---|---|---|
 | `vista` | `medie`, `voti`, `bacheca`, `agenda`, `note`, `scrutini`, `compiti`, `assenze`, `colloqui`, `combo` | `combo` |
 | `account` | Parte studente nell'ID dell'entità. La card usa solo i sensori con esattamente questa parte studente. | Account rilevato |
-| `anno_scolastico` | Un anno, per esempio `25/26` | Ultimo anno |
+| `anno_scolastico` | Un anno, per esempio `25/26` | Automatico. Se `selettore_anno` è `false`, l'ultimo anno dei sensori Voti. |
 | `titolo` | Testo dell'intestazione; un valore vuoto la nasconde | Nome dello studente |
 | `animazioni` | `true` o `false` | `true` |
 | `selettore_anno` | `true` o `false` | `true` |

@@ -46,4 +46,4 @@ Attiva questa opzione su una sola istanza. Il pannello può mostrare tutti gli s
 
 Apri HACS, seleziona **CVV Dashboard** e installa l'aggiornamento disponibile. Riavvia Home Assistant quando HACS te lo chiede.
 
-Alcune release possono mostrare un **!** giallo prima del nome dello studente quando HACS segnala un aggiornamento per questo repository. Seleziona il simbolo per aprire CVV Dashboard in HACS. Il simbolo non installa l'aggiornamento.
+In una versione che supporta questa funzione, un **!** giallo può comparire prima del nome dello studente. Significa che HACS segnala un aggiornamento di CVV Dashboard. Seleziona il simbolo per aprire la pagina Aggiornamenti di Home Assistant in **Impostazioni > Aggiornamenti** (`/config/updates`). Il simbolo non installa l'aggiornamento. Il simbolo compare solo se HACS è installato, se HACS segnala un aggiornamento e se l'utente Home Assistant ha i diritti di amministratore.

@@ -27,6 +27,7 @@ Each section has the version number and the date of the release.
 - The Colloqui view shows a warning when a read fails and saved rows remain.
 - The view then does not show a saved free slot as available.
 - An unread notice keeps its read button after the card loads its text.
+- The guides now describe the automatic school-year selection correctly.
 
 ## 0.4.22 - 2026-12-21
 

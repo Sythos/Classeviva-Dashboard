@@ -61,7 +61,7 @@ Select the symbol to open the Home Assistant Updates page. Install the update th
 |---|---|---|
 | `vista` | `medie`, `voti`, `bacheca`, `agenda`, `note`, `scrutini`, `compiti`, `assenze`, `colloqui`, `combo` | `combo` |
 | `account` | Student part of the entity ID. The card uses only the sensors with exactly this student part. | Detected account |
-| `anno_scolastico` | A year, for example `25/26` | Latest year |
+| `anno_scolastico` | A year, for example `25/26` | Automatic. If `selettore_anno` is `false`, the latest year of the Voti sensors. |
 | `titolo` | Heading text; an empty value hides the heading | Student name |
 | `animazioni` | `true` or `false` | `true` |
 | `selettore_anno` | `true` or `false` | `true` |
