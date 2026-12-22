@@ -13,6 +13,7 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- Absences and lessons with the same hour are now sorted by the minutes.
 - A lesson with an impossible or absent date is now ignored. The valid lessons stay.
 - A lesson row with an unreadable field no longer makes the full answer invalid.
 - A lesson list with only invalid rows is now an error. The last good list stays.
