@@ -9,6 +9,10 @@ Each section has the version number and the date of the release.
 
 - In Automatic mode, the card now selects the year again after it gets the list of years.
 - The card requests a newer year before it shows data. The year menu and the data show the same year.
+- A valid empty notes page or report page now removes the old rows of that school year.
+- A failed request or an unknown page keeps the old rows. The sensors `Note` and `Scrutini` show `stato_dati: errore`.
+- The card shows a warning for such rows. It does not show an empty list after a failed read.
+- A notes page or a report page with an HTTP error status is now a failed read.
 - An invalid homework row from the portal no longer hides the valid Agenda copy.
 - A homework row must have a real date and a subject or a text.
 - A homework answer without a usable row shows as a data error. The saved rows stay.
