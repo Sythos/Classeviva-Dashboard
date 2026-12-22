@@ -31,7 +31,7 @@ Attiva i calendari in **Calendario** in Home Assistant. Puoi usare i loro ID anc
 | Scrutini | Pagelle pubblicate e link di download. |
 | File Docenti | File condivisi dai docenti. |
 | Colloqui | Slot di ricevimento dei docenti e colloqui prenotati. Lo stato è il numero di colloqui prenotati. |
-| Assenze e ritardi | Assenze, ritardi e uscite. Lo stato è il numero di quelle da giustificare. |
+| Assenze e ritardi | Assenze, ritardi e uscite. Lo stato è il numero di quelle da giustificare. L'attributo `non_confermate` conta le voci senza uno stato chiaro. |
 | Lezioni | Lezioni dell'ultima settimana. Lo stato è il numero di lezioni di oggi. |
 
 Gli attributi possono contenere dati scolastici personali. Non pubblicarli in una issue.
@@ -97,8 +97,7 @@ Home Assistant rifiuta anche un valore di `anno` che non è un numero intero nel
 
 ### Esempi
 
-Sostituisci `01ARZ3NDEKTSV4RRFFQ69G5FAV` con l'`entry_id` della tua voce. In Home Assistant 2024.7, usa la chiave `service:` al posto di `action:`.
-
+Sostituisci `01ARZ3NDEKTSV4RRFFQ69G5FAV` con l'`entry_id` della tua voce.
 Aggiorna i dati di una voce per l'anno scolastico `25/26`:
 
 ```yaml
