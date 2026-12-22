@@ -1375,6 +1375,59 @@ test("a card that leaves the page stops the retry and starts it again on return"
   assert.equal(timer.size, 1);
 });
 
+/** Fixed-year card without a local sensor of that year. The first request fails. */
+async function cardConErrore(errore) {
+  const { contesto, definiti } = nuovoContesto();
+  const timer = new Map();
+  let id = 0;
+  contesto.setTimeout = (funzione, ms) => { timer.set(++id, { funzione, ms }); return id; };
+  contesto.clearTimeout = (n) => timer.delete(n);
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  let richieste = 0;
+  const hass = hassCon(() => {
+    richieste += 1;
+    return richieste === 1
+      ? Promise.reject(errore)
+      : Promise.resolve({ nome: "Mario", anno: 2025, anni: [2026, 2025], entita: {} });
+  });
+  card.setConfig({ anno_scolastico: "25/26" });
+  card.hass = hass;
+  await new Promise((r) => setImmediate(r));
+  return { card, hass, timer, richieste: () => richieste };
+}
+
+test("a temporary year failure is requested again after the pause", async () => {
+  const errore = Object.assign(new Error("Riprova tra qualche minuto."), {
+    code: "anno_errore_temporaneo",
+    translation_placeholders: { riprova_tra: "120" },
+  });
+  const { card, hass, timer, richieste } = await cardConErrore(errore);
+  assert.match(card.shadowRoot.innerHTML, /Riprova tra qualche minuto\./);
+  // a render without a change of the sensors does not ask again
+  card.hass = { ...hass };
+  assert.equal(richieste(), 1);
+  assert.equal(timer.size, 1);
+  const [{ funzione, ms }] = timer.values();
+  assert.ok(ms > 120000 && ms <= 121000);
+  timer.clear();
+  funzione();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(richieste(), 2);
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /Riprova tra qualche minuto/);
+  assert.equal(timer.size, 0);
+});
+
+test("an unsupported year is not requested again", async () => {
+  const errore = Object.assign(new Error("no year"), { code: "anno_non_disponibile" });
+  const { card, hass, timer, richieste } = await cardConErrore(errore);
+  card.hass = { ...hass };
+  card.disconnectedCallback();
+  card.connectedCallback();
+  assert.equal(timer.size, 0);
+  assert.equal(richieste(), 1);
+});
+
 /** Editor with stub controls. It records each event that the editor sends. */
 function editorAnni(config, anni = ["26/27"]) {
   const { contesto, definiti } = nuovoContesto();
