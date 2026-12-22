@@ -17,7 +17,7 @@ nav:
   - Home: index.md
   - Install:
       - Home Assistant: install/home-assistant.md
-      - HACS: install/hacs.md
+      - Marketplace: install/hacs.md
       - Lovelace card: install/lovelace.md
       - CVV Dashboard: install/cvv-dashboard.md
   - Guide:

@@ -9,7 +9,7 @@ For a version tag, the release workflow does these steps:
 3. The tag run creates the release.
 4. The job `start-pages-deploy` starts a second run on `main`.
 
-Only a `workflow_dispatch` run on `main` deploys the two sites to GitHub Pages (job `deploy-pages`). The HACS archive contains only `custom_components/cvv_dashboard/`.
+Only a `workflow_dispatch` run on `main` deploys the two sites to GitHub Pages (job `deploy-pages`). The Marketplace and the HACS catalog use the release archive. It contains only `custom_components/cvv_dashboard/`.
 
 ## Install the documentation tools
 
