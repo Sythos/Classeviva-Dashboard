@@ -452,6 +452,61 @@ test("a noticeboard action does not load its year again after a change of the ye
   assert.deepEqual(richieste.map((m) => m.anno), [2024]);
 });
 
+/** Clicks the button that opens notice "7". Gives the calls that follow the click. */
+async function clicApri({ anno, servizio }) {
+  const { contesto, definiti } = nuovoContesto();
+  contesto.localStorage.getItem = () => String(anno);
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const pulsante = {
+    dataset: { leggi: "7", entry: anno === 2026 ? "entry_a" : `entry_a:${anno}` },
+    textContent: "",
+    closest: () => null,
+    addEventListener(tipo, funzione) { this.clic = funzione; },
+  };
+  card.shadowRoot.querySelectorAll = (s) => (s === "[data-leggi]" ? [pulsante] : []);
+  const richieste = [];
+  const servizi = [];
+  const hass = hassCon((msg) => {
+    richieste.push({ ...msg });
+    return Promise.resolve({ ...RISPOSTA, anno: msg.anno || 2026, anni: [2026, 2025] });
+  });
+  hass.callService = (dominio, nome, dati) => {
+    servizi.push({ nome, dati: { ...dati } });
+    return servizio ? servizio() : Promise.resolve({ response: { testo: "testo" } });
+  };
+  card.setConfig({ vista: "bacheca" });
+  card.hass = hass;
+  await new Promise((r) => setImmediate(r));
+  await pulsante.clic();
+  await new Promise((r) => setImmediate(r));
+  return { servizi, richieste: richieste.slice(1), pulsante };
+}
+
+test("opening a notice of a configured year sends only the entry", async () => {
+  const { servizi, richieste } = await clicApri({ anno: 2026 });
+  assert.deepEqual(servizi, [{ nome: "leggi_comunicazione", dati: { pub_id: "7", entry_id: "entry_a" } }]);
+  assert.deepEqual(richieste, []);
+});
+
+test("opening a notice of an on-demand year sends the entry and the year apart", async () => {
+  const { servizi, richieste } = await clicApri({ anno: 2025 });
+  assert.deepEqual(servizi, [{
+    nome: "leggi_comunicazione", dati: { pub_id: "7", entry_id: "entry_a", anno: 2025 },
+  }]);
+  assert.deepEqual(richieste, [{
+    type: "cvv_dashboard/card_data", entity_id: "sensor.cvv_dashboard_mario_voti", anno: 2025,
+  }]);
+});
+
+test("a notice that does not open sends no extra data request", async () => {
+  const { richieste, pulsante } = await clicApri({
+    anno: 2025, servizio: () => Promise.reject(new Error("refused")),
+  });
+  assert.deepEqual(richieste, []);
+  assert.equal(pulsante.textContent, "Errore.");
+});
+
 function cardAnni(config, salvato = null) {
   const { contesto, definiti } = nuovoContesto();
   contesto.localStorage.getItem = () => salvato;
