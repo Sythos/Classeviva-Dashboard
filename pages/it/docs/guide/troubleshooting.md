@@ -30,6 +30,7 @@ Se usi una voce manuale `panel_custom`, aggiorna il valore della versione in `mo
 ## Una vista della card è vuota
 
 - Verifica che lo studente selezionato abbia dati per l'anno scelto.
+- All'inizio di un anno scolastico, seleziona l'anno precedente nel menu. Leggi [Anno scolastico](school-year.md).
 - Imposta il valore corretto di `account` se hai configurato più studenti.
 - Seleziona **Aggiorna** per richiedere nuovi dati.
 - Alcuni dati appaiono solo dopo che la scuola li pubblica.
