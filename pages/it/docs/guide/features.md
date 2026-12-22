@@ -89,7 +89,7 @@ massimo: 10
 
 ## Voti e comunicazioni
 
-I voti usano una scala di colore dal rosso al verde. Il testo della Bacheca è formattato per la visualizzazione. I link si aprono in una nuova scheda del browser. La card non esegue script contenuti in una comunicazione.
+I voti usano una scala di colore dal rosso al verde. Il testo della Bacheca è formattato per la visualizzazione. I link si aprono in una nuova scheda del browser. Una comunicazione breve mostra subito i link attivi. In una comunicazione lunga, selezionare **Leggi tutto** per usare i link. La card non esegue script contenuti in una comunicazione.
 
 Aprire una comunicazione con **Leggi tutto** la segna come letta nel registro ClasseViva. Aprire una pagella da questa card non registra la presa visione.
 

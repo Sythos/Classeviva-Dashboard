@@ -89,7 +89,7 @@ massimo: 10
 
 ## Grades and messages
 
-Grades use a colour scale from red to green. Bacheca text is formatted for display. Links open in a new browser tab. The card does not run scripts from a notice.
+Grades use a colour scale from red to green. Bacheca text is formatted for display. Links open in a new browser tab. A short notice shows active links immediately. For a long notice, select **Leggi tutto** to use the links. The card does not run scripts from a notice.
 
 Opening a notice with **Leggi tutto** marks it as read on the ClasseViva register. Opening a report card from this card does not record that you viewed it.
 
