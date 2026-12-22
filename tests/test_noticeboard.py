@@ -116,7 +116,7 @@ class NoticeboardReadTests(unittest.TestCase):
     def test_cache_path_makes_no_request(self):
         sessione = _Sessione({})
         c = _client(sessione, 2025)
-        c._testi["7"] = "in cache"
+        c._testi["CF/7"] = "in cache"
         self.assertEqual(_esegui(c.leggi_comunicazione("CF", 7)), "in cache")
         self.assertEqual(sessione.chiamate, [])
 
@@ -125,6 +125,14 @@ class NoticeboardReadTests(unittest.TestCase):
         self.assertEqual(
             [h for h, _a, _s in c.piani_anno()], ["web25.spaggiari.eu"]
         )
+
+    def test_cache_does_not_reuse_the_text_of_another_event_code(self):
+        sessione = _Sessione({BASE_HOST: _Risposta(200, {"item": {"text": "nuovo"}})})
+        c = _client(sessione, None)
+        c._testi["CF/7"] = "vecchio"
+        self.assertEqual(_esegui(c.leggi_comunicazione("AL", 7)), "nuovo")
+        self.assertEqual(len(sessione.chiamate), 1)
+
 
 class NoticeDetailShapeTests(unittest.TestCase):
     """HTTP 200 does not prove that the detail has the expected shape."""
@@ -137,7 +145,7 @@ class NoticeDetailShapeTests(unittest.TestCase):
         for testo in ("testo", ""):
             c, letto = self._leggi({"item": {"text": testo}})
             self.assertEqual(letto, testo)
-            self.assertEqual(c._testi, {"7": testo})
+            self.assertEqual(c._testi, {"CF/7": testo})
 
     def test_malformed_detail_gives_none_and_no_cache(self):
         corpi = (
