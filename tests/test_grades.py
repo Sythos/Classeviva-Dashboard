@@ -58,6 +58,31 @@ class ParserTest(unittest.TestCase):
         self.assertNotIn("data_registrazione", voto)
 
 
+class _Response:
+    url = "https://web.example/voti"
+
+    def __init__(self, status):
+        self.status = status
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        return False
+
+    async def text(self):
+        return "page"
+
+
+class GradePageStatusTest(unittest.TestCase):
+    def test_http_error_page_is_a_failed_read(self):
+        for status, attesa in ((200, "page"), (503, None)):
+            with self.subTest(status=status):
+                sessione = types.SimpleNamespace(get=lambda *a, s=status, **k: _Response(s))
+                client = web.CvvDashboardWebApi(sessione, "user", "password")
+                self.assertEqual(asyncio.run(client._scarica_voti("web.example")), attesa)
+
+
 class FakeStore:
     def __init__(self, content=None, fail_load=False):
         self.content = content
@@ -128,6 +153,32 @@ class FirstReadTest(unittest.TestCase):
         self.assertEqual(_esegui(prima, [], "2026-12-28"), [])
         # the known grade is still known: it is not new when it comes back
         self.assertEqual(_esegui(prima, _voti("1"), "2026-12-29"), [None])
+
+    def test_empty_baseline_dates_the_next_grade(self):
+        prima = self._prima()
+        asyncio.run(prima.async_baseline_vuota())
+        self.assertEqual(self.store.content, {"v": 1, "visti": {}})
+        self.assertEqual(_esegui(prima, _voti("1"), "2026-12-28"), ["2026-12-28"])
+
+    def test_empty_baseline_survives_a_restart(self):
+        asyncio.run(self._prima().async_baseline_vuota())
+        self.assertEqual(_esegui(self._prima(), _voti("1"), "2026-12-28"), ["2026-12-28"])
+
+    def test_empty_read_keeps_the_saved_baseline(self):
+        _esegui(self._prima(), _voti("1"), "2026-12-20")
+        saved, saves = self.store.content, self.store.saves
+        asyncio.run(self._prima().async_baseline_vuota())
+        self.assertEqual((self.store.content, self.store.saves), (saved, saves))
+        self.assertEqual(_esegui(self._prima(), _voti("1"), "2026-12-28"), [None])
+
+    def test_empty_read_does_not_save_when_the_store_does_not_load(self):
+        store = FakeStore(fail_load=True)
+        prima = self._prima(store)
+        asyncio.run(prima.async_baseline_vuota())
+        self.assertEqual(store.saves, 0)
+        store.fail_load = False
+        asyncio.run(prima.async_baseline_vuota())
+        self.assertEqual(store.saves, 1)
 
     def test_missing_or_repeated_identity_gets_no_date(self):
         prima = self._prima()

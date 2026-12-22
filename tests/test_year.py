@@ -8,11 +8,14 @@
 import asyncio
 import datetime
 import importlib.util
+import itertools
 import pathlib
 import sys
 import types
 import unittest
 from unittest import mock
+
+import test_access_flows as flussi
 
 _DIR = pathlib.Path(__file__).resolve().parent.parent / "custom_components" / "cvv_dashboard"
 _PKG = "cvvyear"
@@ -28,6 +31,10 @@ class _Coordinator:
         self.data = None
         self.config_entry = None
         self.last_update_success = True
+
+    async def async_request_refresh(self):
+        """As the real class: the first request runs immediately."""
+        await self.async_refresh()
 
     async def async_refresh(self):
         """As the real class: a failed refresh keeps the previous data."""
@@ -1171,6 +1178,89 @@ class HistoricalYearCacheTests(unittest.TestCase):
         # a note or a notice that the user reads sets this flag again
         coordinatore.last_update_success = True
         self.assertEqual(self._richiesta(1200)["stato"], "errore")
+        self.assertEqual(self.scarica.await_count, 2)
+
+
+class HistoricalYearServiceTests(unittest.TestCase):
+    """The update action for a school year on demand, with the real selection."""
+
+    def setUp(self):
+        coordinator = _MODULI["coordinator"]
+        self.modulo = flussi._MODULI["__init__"]
+        self.hass, _ = flussi._prepara()
+        self.hass.data = {"cvv_dashboard": {}}
+        base = coordinator.CvvDashboardCoordinator(self.hass, "user", "password")
+        base.api.anni_disponibili = lambda: [2025]
+        self.hass.data["cvv_dashboard"]["entry"] = base
+        self.scarica = mock.AsyncMock(return_value={"noticeboard": []})
+        for patch in (
+            mock.patch.object(coordinator.CvvDashboardCoordinator, "_scarica_dati", self.scarica),
+            mock.patch.object(
+                self.modulo, "CvvDashboardCoordinator", coordinator.CvvDashboardCoordinator
+            ),
+            mock.patch.object(self.modulo, "anno_effettivo", return_value=2026),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.modulo._registra_servizi(self.hass)
+        self.chiamata = flussi._Chiamata({"entry_id": "entry", "anno": 2025}, None)
+
+    def _aggiorna(self, ora):
+        """Run one action and return the number of downloads that it started."""
+        prima = self.scarica.await_count
+        with mock.patch.object(_MODULI["coordinator"].time, "monotonic", return_value=ora):
+            asyncio.run(self.hass.servizi["aggiorna"](self.chiamata))
+        return self.scarica.await_count - prima
+
+    def _guasto(self):
+        self.scarica.side_effect = _MODULI["coordinator"].UpdateFailed("offline")
+
+    def test_empty_cache_downloads_once(self):
+        self.assertEqual(self._aggiorna(1000), 1)
+
+    def test_fresh_and_expired_cache_download_once_for_each_action(self):
+        self._aggiorna(1000)
+        self.assertEqual(self._aggiorna(1100), 1)
+        self.assertEqual(self._aggiorna(5000), 1)
+
+    def test_failed_first_load_waits_for_the_backoff(self):
+        self._guasto()
+        for ora, scaricati in ((1000, 1), (1001, 0), (1299, 0), (1300, 1)):
+            with self.subTest(ora=ora):
+                prima = self.scarica.await_count
+                with self.assertRaises(flussi._HAError):
+                    self._aggiorna(ora)
+                self.assertEqual(self.scarica.await_count - prima, scaricati)
+
+    def test_failed_refresh_of_cached_data_waits_for_the_backoff(self):
+        for ora in (1100, 5000):  # fresh cache, expired cache
+            with self.subTest(ora=ora):
+                self.hass.data["cvv_dashboard"].pop("_anni", None)
+                self.scarica.side_effect = None
+                self._aggiorna(1000)
+                self._guasto()
+                self.assertEqual(self._aggiorna(ora), 1)
+                self.assertEqual(self._aggiorna(ora + 1), 0)
+                self.assertEqual(self._aggiorna(ora + 299), 0)
+                self.assertEqual(self._aggiorna(ora + 300), 1)
+
+    def test_actions_at_the_same_time_share_one_download(self):
+        self._aggiorna(1000)
+
+        async def lenta():
+            await asyncio.sleep(0)
+            return {"noticeboard": []}
+
+        async def due():
+            servizio = self.hass.servizi["aggiorna"]
+            await asyncio.gather(servizio(self.chiamata), servizio(self.chiamata))
+
+        self.scarica.side_effect = lenta
+        orologio = itertools.count(2000)
+        with mock.patch.object(
+            _MODULI["coordinator"].time, "monotonic", lambda: next(orologio)
+        ):
+            asyncio.run(due())
         self.assertEqual(self.scarica.await_count, 2)
 
 
