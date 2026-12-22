@@ -1,14 +1,14 @@
 # Troubleshooting
 
-## CVV Dashboard is not in HACS
+## CVV Dashboard is not in the Marketplace
 
-Open **HACS** and search for **CVV Dashboard** in the standard list. Then follow [Install CVV Dashboard](../install/cvv-dashboard.md).
+Open **Settings > Marketplace** and search for **CVV Dashboard**. Then follow [Install CVV Dashboard](../install/cvv-dashboard.md).
 
 ## The integration does not load
 
-1. Confirm that Home Assistant runs version 2024.7.0 or later.
+1. Confirm that Home Assistant runs version 2026.11.0 or later.
 2. Open **Settings > System > Logs** and look for a CVV Dashboard error.
-3. Confirm that HACS completed the download.
+3. Confirm that the Marketplace completed the installation.
 4. Restart Home Assistant after installation or an update.
 5. Open **Settings > Devices & services** and check the integration entry.
 
@@ -25,11 +25,11 @@ Open **HACS** and search for **CVV Dashboard** in the standard list. Then follow
 - An account form shows an error immediately after a 422 answer. The message says that the credentials are wrong or the account is locked. One such result does not prove that the password is wrong.
 - Each configured entry has its own 3-hour timer. Home Assistant keeps the timer only in memory. A restart clears it, and the next 422 starts it again.
 - Do not repeat failed logins. Many failed attempts can block the account for about 60 minutes.
-- A connection or API key error can require a newer CVV Dashboard release. Check HACS for an update.
+- A connection or API key error can require a newer CVV Dashboard release. Check **Settings > Updates** for an update.
 
 ## The card shows a configuration error
 
-Update CVV Dashboard to the latest version that HACS offers, then reload the browser page. Version 0.4.3 added a fix for early or partial Home Assistant data during the first page load.
+Update CVV Dashboard to the latest version that the Marketplace offers, then reload the browser page. Version 0.4.3 added a fix for early or partial Home Assistant data during the first page load.
 
 If you use a manual `panel_custom` entry, update the version value in `module_url` and reload Home Assistant. The old `panel_custom` entry can conflict with the automatic sidebar option when both use the same path.
 
@@ -63,9 +63,9 @@ The read request uses an unofficial route. Use this procedure to check it with y
 
 The line shows the server, the note type, the HTTP status and the field names of the response. It shows no note text and no identifier. Other debug lines can contain personal data. Remove the new lines from `configuration.yaml` after the check.
 
-## No yellow HACS alert appears
+## No yellow update alert appears
 
-The alert needs HACS, a Home Assistant administrator account, and an update for CVV Dashboard in HACS. The alert is available only in a version that includes this function. Older releases may not show it.
+The alert needs Home Assistant 2026.11.0 or later, an administrator account, and an update for CVV Dashboard in the Marketplace. CVV Dashboard 0.4.22 and earlier versions do not read the Marketplace. Check **Settings > Updates** for those versions.
 
 ## Get more help
 

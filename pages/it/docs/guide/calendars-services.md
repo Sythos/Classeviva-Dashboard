@@ -97,8 +97,7 @@ Home Assistant rifiuta anche un valore di `anno` che non è un numero intero nel
 
 ### Esempi
 
-Sostituisci `01ARZ3NDEKTSV4RRFFQ69G5FAV` con l'`entry_id` della tua voce. In Home Assistant 2024.7, usa la chiave `service:` al posto di `action:`.
-
+Sostituisci `01ARZ3NDEKTSV4RRFFQ69G5FAV` con l'`entry_id` della tua voce.
 Aggiorna i dati di una voce per l'anno scolastico `25/26`:
 
 ```yaml

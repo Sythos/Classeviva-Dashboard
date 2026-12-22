@@ -1,6 +1,6 @@
 # Installa Home Assistant
 
-Home Assistant esegue l'integrazione CVV Dashboard. Installa e configura Home Assistant prima di installare HACS o CVV Dashboard.
+Home Assistant esegue l'integrazione CVV Dashboard. Installa e configura Home Assistant prima di installare CVV Dashboard.
 
 ## Scegli il tipo di installazione
 
@@ -18,11 +18,11 @@ Prima di continuare:
 
 - Home Assistant deve aprirsi nel browser.
 - Il tuo utente deve avere i diritti di amministratore.
-- Home Assistant deve avere la versione 2024.7.0 o successiva.
+- Home Assistant deve avere la versione 2026.11.0 o successiva.
 - Devi sapere dove trovare **Impostazioni > Dispositivi e servizi**.
 
 Se Home Assistant non è pronto, consulta le [pagine ufficiali di assistenza](https://www.home-assistant.io/help/).
 
 ## Continua
 
-Installa [HACS](hacs.md). HACS installa CVV Dashboard e ne gestisce gli aggiornamenti.
+[Apri il Marketplace](hacs.md). Il Marketplace installa CVV Dashboard e ne propone gli aggiornamenti.

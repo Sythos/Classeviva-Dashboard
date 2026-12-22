@@ -64,11 +64,11 @@ Il valore `vista` `combo` mostra tutte le viste disponibili. Il valore `note` ap
 
 Il selettore dell'anno compare quando è disponibile più di un anno. La scelta resta nel browser. Ogni studente ha una scelta separata.
 
-## Avviso di aggiornamento HACS
+## Avviso di aggiornamento
 
-In una versione che supporta questa funzione, un **!** giallo può comparire prima del nome dello studente sulla card o nel pannello. Significa che HACS segnala un aggiornamento di CVV Dashboard.
+Un **!** giallo può comparire prima del nome dello studente sulla card o nel pannello. Significa che il Marketplace segnala un aggiornamento di CVV Dashboard.
 
-Seleziona il simbolo per aprire la pagina Aggiornamenti di Home Assistant. Installa l'aggiornamento da lì. Il simbolo non installa l'aggiornamento. Il simbolo compare solo se HACS è installato, se HACS segnala un aggiornamento e se l'utente Home Assistant ha i diritti di amministratore. Le release precedenti potrebbero non avere questa funzione.
+Seleziona il simbolo per aprire **Impostazioni > Aggiornamenti**. Installa l'aggiornamento da lì. Il simbolo non installa l'aggiornamento. Il simbolo compare solo se il Marketplace segnala un aggiornamento e l'utente Home Assistant ha i diritti di amministratore.
 
 ## Opzioni della card
 
