@@ -115,6 +115,24 @@ class NoticeboardEntryTests(unittest.TestCase):
         self.assertEqual(self.a.api.chiamate, [])
         self.assertEqual(self.b.api.chiamate, [])
 
+    def test_notice_with_loaded_text_is_marked_as_read(self):
+        self.a.data["noticeboard"][0]["text"] = "testo dal portale"
+        _chiama(self.servizio, pub_id="100", entry_id="a")
+        self.assertEqual(len(self.a.api.chiamate), 1)
+        self.assertTrue(self.a.data["noticeboard"][0]["readStatus"])
+        self.assertEqual(self.a.aggiornamenti, 1)
+
+    def test_uncertain_result_keeps_the_notice_unread(self):
+        for testo in ("", "testo dal portale"):
+            with self.subTest(testo=testo):
+                incerto = FakeCoordinator(None)
+                incerto.data["noticeboard"][0]["text"] = testo
+                with self.assertRaises(HomeAssistantError):
+                    _chiama(_carica({"a": incerto}), pub_id="100")
+                self.assertFalse(incerto.data["noticeboard"][0]["readStatus"])
+                self.assertEqual(incerto.data["noticeboard"][0]["text"], testo)
+                self.assertEqual(incerto.aggiornamenti, 0)
+
     def test_single_entry_needs_no_entry_id(self):
         servizio = _carica({"a": self.a})
         self.assertEqual(_chiama(servizio, pub_id="100")["testo"], "testo A")

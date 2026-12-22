@@ -421,6 +421,77 @@ test("an old noticeboard list is marked until a later valid answer", () => {
   assert.doesNotMatch(vistaBacheca({ items, stato_dati: "ok" }), /Aggiornamento non riuscito|non disponibili/);
 });
 
+test("an unread notice has a read action with and without its text", () => {
+  for (const [testo, etichetta] of [["", "Apri \\(la segna come letta\\)"], ["x", "Segna come letta"]]) {
+    const html = vistaBacheca({ items: [{ pub_id: "7", titolo: "T", letto: false, testo }] });
+    assert.match(html, new RegExp(`data-entry="entry_a" data-leggi="7">${etichetta}</button>`));
+  }
+});
+
+test("a read notice has no read action", () => {
+  for (const testo of ["", "x"]) {
+    const html = vistaBacheca({ items: [{ pub_id: "7", titolo: "T", letto: true, testo }] });
+    assert.doesNotMatch(html, /data-leggi/);
+  }
+});
+
+/** A notice box with loaded text, its expand button and its read button. */
+function riquadroConTesto() {
+  const rimossi = [];
+  const elemento = (nome) => ({ remove: () => rimossi.push(nome) });
+  const anteprima = { replaceWith(nuovo) { this.nuovo = nuovo; } };
+  const parti = {
+    ".testo": anteprima,
+    "[data-espandi]": elemento("espandi"),
+    ".tag.nuovo": elemento("tag"),
+  };
+  const box = {
+    classList: { remove: (classe) => rimossi.push(classe) },
+    querySelector: (s) => parti[s] || null,
+  };
+  return { box, anteprima, rimossi };
+}
+
+test("the read action replaces the loaded text of a notice", async () => {
+  const { box, anteprima, rimossi } = riquadroConTesto();
+  await clicApri({ anno: 2026, box });
+  assert.equal(anteprima.nuovo.textContent, "testo");
+  assert.deepEqual(rimossi, ["nuova", "tag", "espandi", "leggi"]);
+});
+
+test("a failed read action keeps a notice with loaded text unread", async () => {
+  const { box, anteprima, rimossi } = riquadroConTesto();
+  const { pulsante } = await clicApri({
+    anno: 2026, box, servizio: () => Promise.reject(new Error("uncertain")),
+  });
+  assert.deepEqual(rimossi, []);
+  assert.equal(anteprima.nuovo, undefined);
+  assert.equal(pulsante.textContent, "Errore.");
+  assert.equal(pulsante.disabled, false);
+});
+
+test("the expand button of a notice calls no service", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({ vista: "bacheca" });
+  const pulsante = {
+    dataset: { espandi: "7" },
+    closest: () => ({ querySelector: () => ({ dataset: { corto: "a…", lungo: "abc" } }) }),
+    addEventListener(tipo, funzione) { this.clic = funzione; },
+  };
+  card.shadowRoot.querySelectorAll = (s) => (s === "[data-espandi]" ? [pulsante] : []);
+  const servizi = [];
+  const hass = hassCon(() => Promise.resolve(RISPOSTA));
+  hass.callService = (...dati) => servizi.push(dati);
+  card.hass = hass;
+  return new Promise((r) => setImmediate(r)).then(() => {
+    pulsante.clic();
+    assert.equal(pulsante.textContent, "Riduci");
+    assert.deepEqual(servizi, []);
+  });
+});
+
 /** Clicks one noticeboard button on the given year. Gives the calls that follow the click. */
 async function clicBacheca({ anno, azione = "aggiorna", servizio = () => Promise.resolve() }) {
   const { contesto, definiti } = nuovoContesto();
@@ -490,7 +561,7 @@ test("a noticeboard action does not load its year again after a change of the ye
 });
 
 /** Clicks the button that opens notice "7". Gives the calls that follow the click. */
-async function clicApri({ anno, servizio }) {
+async function clicApri({ anno, servizio, box = null }) {
   const { contesto, definiti } = nuovoContesto();
   contesto.localStorage.getItem = () => String(anno);
   carica(contesto);
@@ -498,7 +569,8 @@ async function clicApri({ anno, servizio }) {
   const pulsante = {
     dataset: { leggi: "7", entry: anno === 2026 ? "entry_a" : `entry_a:${anno}` },
     textContent: "",
-    closest: () => null,
+    closest: () => box,
+    remove: () => box.classList.remove("leggi"),
     addEventListener(tipo, funzione) { this.clic = funzione; },
   };
   card.shadowRoot.querySelectorAll = (s) => (s === "[data-leggi]" ? [pulsante] : []);
