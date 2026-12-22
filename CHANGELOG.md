@@ -5,6 +5,12 @@ Each section has the version number and the date of the release.
 
 ## Unreleased
 
+### Changed
+
+- CVV Dashboard now requires Home Assistant 2026.11.0 or later.
+- The yellow update alert now reads the Home Assistant Marketplace. It no longer reads HACS.
+- The guides now describe installation and updates with the Marketplace.
+
 ### Fixed
 
 - The unread counter, the notice list, and the automatic text read now use the same read status.
@@ -12,6 +18,11 @@ Each section has the version number and the date of the release.
 - A notice with an absent or unknown read status does not count as unread. You can still open it.
 - The string value `false` no longer counts as read.
 - A notice text that is not a string makes the noticeboard read invalid. The card still loads.
+- An absence record without a valid date is now ignored. The valid records stay.
+- An absence list with only invalid records is now an error. The last good list stays.
+- Only the values `true` and `false` of the register give a confirmed justification state.
+- All other values show as `Stato non confermato`. The text `false` no longer shows as justified.
+- The absence counter does not include these records. The new attribute `non_confermate` counts them.
 - In Automatic mode, the card now selects the year again after it gets the list of years.
 - The card requests a newer year before it shows data. The year menu and the data show the same year.
 - A valid empty notes page or report page now removes the old rows of that school year.

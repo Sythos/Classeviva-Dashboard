@@ -1046,7 +1046,10 @@ class AbsenceStateTests(unittest.TestCase):
         self.assertEqual(data["assenze"], [])
 
     def test_an_invalid_answer_is_an_error_and_not_an_empty_list(self):
-        for corpo in ("<html>login</html>", {}, {"error": "x"}, {"events": "x"}, 5):
+        for corpo in (
+            "<html>login</html>", {}, {"error": "x"}, {"events": "x"}, 5,
+            {"events": [None]}, {"events": [{}]},
+        ):
             with self.subTest(corpo=corpo):
                 account = _Account()
                 account.risposte[self.CHIAVE] = (200, corpo)
@@ -1076,6 +1079,28 @@ class AbsenceStateTests(unittest.TestCase):
         ripreso = account.aggiorna()
         self.assertEqual(ripreso["assenze"], [])
         self.assertEqual(self._attributi(account)["stato_dati"], "ok")
+
+    def test_a_list_of_only_invalid_rows_keeps_the_last_good_list(self):
+        account = _Account()
+        prima = account.aggiorna()
+        account.risposte[self.CHIAVE] = (200, {"events": [None]})
+        dopo = account.aggiorna()
+        self.assertEqual(dopo["assenze"], prima["assenze"])
+        self.assertEqual(self._attributi(account)["stato_dati"], "errore")
+
+    def test_an_unknown_state_is_counted_apart(self):
+        account = _Account()
+        account.risposte[self.CHIAVE] = (200, {"events": [
+            {"evtDate": "2026-10-05", "isJustified": False},
+            {"evtDate": "2026-10-06", "isJustified": "false"},
+            {"evtDate": "2026-10-07"},
+            {"evtDate": "2026-10-08", "isJustified": True},
+        ]})
+        account.aggiorna()
+        attributi = self._attributi(account)
+        self.assertEqual(attributi["totale"], 4)
+        self.assertEqual(attributi["da_giustificare"], 1)
+        self.assertEqual(attributi["non_confermate"], 2)
 
     def test_a_list_of_another_year_is_not_kept(self):
         account = _Account()

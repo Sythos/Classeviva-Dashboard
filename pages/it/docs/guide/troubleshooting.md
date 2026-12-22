@@ -1,14 +1,14 @@
 # Risoluzione dei problemi
 
-## CVV Dashboard non appare in HACS
+## CVV Dashboard non appare nel Marketplace
 
-Apri **HACS** e cerca **CVV Dashboard** nell'elenco standard. Poi segui [Installa CVV Dashboard](../install/cvv-dashboard.md).
+Apri **Impostazioni > Marketplace** e cerca **CVV Dashboard**. Poi segui [Installa CVV Dashboard](../install/cvv-dashboard.md).
 
 ## L'integrazione non si carica
 
-1. Verifica che Home Assistant abbia la versione 2024.7.0 o successiva.
+1. Verifica che Home Assistant abbia la versione 2026.11.0 o successiva.
 2. Apri **Impostazioni > Sistema > Registri** e cerca un errore di CVV Dashboard.
-3. Verifica che HACS abbia completato il download.
+3. Verifica che il Marketplace abbia completato l'installazione.
 4. Riavvia Home Assistant dopo l'installazione o un aggiornamento.
 5. Apri **Impostazioni > Dispositivi e servizi** e controlla la voce dell'integrazione.
 
@@ -25,11 +25,11 @@ Apri **HACS** e cerca **CVV Dashboard** nell'elenco standard. Poi segui [Install
 - Un modulo mostra subito un errore dopo una risposta 422. Il messaggio dice che le credenziali sono errate o l'account è bloccato. Un solo risultato di questo tipo non dimostra che la password sia sbagliata.
 - Ogni istanza configurata ha il proprio timer di 3 ore. Home Assistant tiene il timer solo in memoria. Un riavvio lo azzera e il 422 successivo lo fa ripartire.
 - Non ripetere molti login errati. L'account può bloccarsi per circa 60 minuti.
-- Un errore di connessione o della chiave API può richiedere una versione più recente di CVV Dashboard. Controlla gli aggiornamenti in HACS.
+- Un errore di connessione o della chiave API può richiedere una versione più recente di CVV Dashboard. Controlla gli aggiornamenti in **Impostazioni > Aggiornamenti**.
 
 ## La card mostra un errore di configurazione
 
-Aggiorna CVV Dashboard all'ultima versione offerta da HACS e ricarica la pagina del browser. La versione 0.4.3 ha aggiunto una correzione per i dati di Home Assistant incompleti o ricevuti troppo presto al primo caricamento.
+Aggiorna CVV Dashboard all'ultima versione offerta dal Marketplace e ricarica la pagina del browser. La versione 0.4.3 ha aggiunto una correzione per i dati di Home Assistant incompleti o ricevuti troppo presto al primo caricamento.
 
 Se usi una voce manuale `panel_custom`, aggiorna il valore della versione in `module_url` e ricarica Home Assistant. La vecchia voce `panel_custom` può entrare in conflitto con l'opzione automatica del menu laterale se usa lo stesso percorso.
 
@@ -63,9 +63,9 @@ La richiesta di lettura usa una rotta non ufficiale. Usa questa procedura per co
 
 La riga mostra il server, il tipo di nota, lo stato HTTP e i nomi dei campi della risposta. Non mostra il testo della nota né identificatori. Le altre righe di debug possono contenere dati personali. Dopo il controllo rimuovi le nuove righe da `configuration.yaml`.
 
-## Non compare l'avviso giallo di HACS
+## Non compare l'avviso giallo di aggiornamento
 
-L'avviso richiede HACS, un account amministratore Home Assistant e un aggiornamento di CVV Dashboard segnalato da HACS. L'avviso è disponibile solo nelle versioni che includono questa funzione. Le release precedenti potrebbero non mostrarlo.
+L'avviso richiede Home Assistant 2026.11.0 o successivo, un account amministratore e un aggiornamento di CVV Dashboard nel Marketplace. CVV Dashboard 0.4.22 e le versioni precedenti non leggono il Marketplace. Per queste versioni controlla **Impostazioni > Aggiornamenti**.
 
 ## Chiedi assistenza
 

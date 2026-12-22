@@ -1,15 +1,15 @@
 # Install CVV Dashboard
 
-Use HACS to install CVV Dashboard. The integration also installs the Lovelace card. You do not need to add a separate card resource.
+Use the Home Assistant Marketplace to install CVV Dashboard. The integration also installs the Lovelace card. You do not need to add a separate card resource.
 
 ## Download CVV Dashboard
 
-1. Open **HACS** in Home Assistant.
-2. Search for **CVV Dashboard**.
-3. Open the item and select **Download**.
+1. Open **Settings > Marketplace**.
+2. Find **CVV Dashboard**.
+3. Open the item and select **Install**.
 4. Restart Home Assistant.
 
-You can also use the [My Home Assistant link](https://my.home-assistant.io/redirect/hacs_repository/?owner=Sythos&repository=Classeviva-Dashboard&category=integration) to open CVV Dashboard in HACS.
+You can also use the [My Home Assistant link](https://my.home-assistant.io/redirect/hacs_repository/?owner=Sythos&repository=Classeviva-Dashboard&category=integration) to open CVV Dashboard in the Marketplace.
 
 !!! warning "Login requirement"
 
@@ -45,6 +45,6 @@ Turn this option on for one instance only. The panel can show all configured stu
 
 ## Update the integration
 
-Open HACS, select **CVV Dashboard**, and install the offered update. Restart Home Assistant when HACS asks you to do so.
+Open **Settings > Updates**, select **CVV Dashboard**, and install the offered update. Restart Home Assistant when it asks you to do so.
 
-On a version that supports this function, a yellow **!** can appear before a student name. It means HACS reports an update for CVV Dashboard. Select the symbol to open the Home Assistant Updates page at **Settings > Updates** (`/config/updates`). The symbol does not install the update. The symbol appears only when HACS is installed, HACS reports an update, and the Home Assistant user has administrator access.
+A yellow **!** can appear before a student name. It means the Marketplace reports an update for CVV Dashboard. Select the symbol to open **Settings > Updates** (`/config/updates`). The symbol does not install the update. The symbol appears only when the Marketplace reports an update and the Home Assistant user has administrator access.
