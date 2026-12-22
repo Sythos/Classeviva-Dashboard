@@ -25,6 +25,15 @@ Se l'anno corrente ha già fornito dati, la card resta sull'anno corrente. Un su
 
 All'inizio di un anno scolastico, **Automatico** e **Ultimo** possono mostrare anni diversi. **Automatico** può aprire il nuovo anno prima che ClasseViva lo avvii. L'integrazione non sostituisce un anno selezionato con un anno diverso. Seleziona l'anno precedente nel menu per vederne i dati.
 
+## Anni supportati
+
+Il menu della card, il caricamento al momento, la configurazione e le opzioni usano questi anni:
+
+- gli anni che ClasseViva elenca per l'account;
+- l'anno che precede il più recente elencato.
+
+La configurazione e le opzioni rifiutano tutti gli altri anni. Una voce già esistente mantiene il suo anno e la card può mostrarne i dati.
+
 ## Seleziona un altro anno
 
 Il menu dell'anno compare quando la card può usare più di un anno. Seleziona un anno disponibile, per esempio `25/26`. La scelta resta nel browser.
