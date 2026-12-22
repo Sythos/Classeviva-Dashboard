@@ -99,6 +99,11 @@ def _parse(value):
         return None
 
 
+def _testo(value) -> str:
+    """Return an optional text field; a value of another type is empty."""
+    return value.strip() if isinstance(value, str) else ""
+
+
 def _to_event(item: dict) -> CalendarEvent | None:
     begin = item.get("evtDatetimeBegin") or item.get("evtDateBegin") or item.get("evtDate")
     end = item.get("evtDatetimeEnd") or item.get("evtDateEnd")
@@ -107,9 +112,9 @@ def _to_event(item: dict) -> CalendarEvent | None:
         return None
     stop = _parse(end) or start
 
-    subject = (item.get("subjectDesc") or "").strip()
-    notes = (item.get("notes") or "").strip()
-    author = (item.get("authorName") or "").strip()
+    subject = _testo(item.get("subjectDesc"))
+    notes = _testo(item.get("notes"))
+    author = _testo(item.get("authorName"))
     code = item.get("evtCode", "")
     kind = "Compiti" if code == "AGHW" else "Verifica/Nota"
 

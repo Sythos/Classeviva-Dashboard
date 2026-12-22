@@ -16,6 +16,11 @@ def _text(value) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def _author(voce: dict) -> str:
+    """Return the first teacher field that is a non-empty text."""
+    return _text(voce.get("teacherName")) or _text(voce.get("authorName"))
+
+
 def _date(value) -> str | None:
     """Return "YYYY-MM-DD" when the full value is a real date, else None."""
     data = data_agenda(value)
@@ -77,7 +82,7 @@ def normalizza(
                 "isFullDay": not bool(ora),
                 "subjectDesc": _text(voce.get("subjectDesc")),
                 "notes": _text(voce.get("homeworkDesc")) or _text(voce.get("notes")),
-                "authorName": voce.get("teacherName") or voce.get("authorName") or "",
+                "authorName": _author(voce),
                 "tipo": TIPO_COMPITI,
                 "assignmentDate": _date(voce.get("assignmentDate")),
                 "homeworkDone": voce.get("homeworkDone"),
@@ -110,6 +115,7 @@ def normalizza(
                 "evtCode": "AGHW",
                 "homeworkId": identificativo,
                 "tipo": TIPO_COMPITI,
+                "authorName": _author(voce),
             }
         )
         eventi.append(evento)
