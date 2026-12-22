@@ -1509,7 +1509,8 @@ class CvvDashboardCard extends HTMLElement {
       ? `<div class="avviso">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
       : "";
     const totale = this._attr(ent.bacheca, "totale", items.length);
-    const daLeggere = items.filter((c) => !c.letto).length;
+    // letto null: stato sconosciuto, non conta come da leggere ma si puo' aprire
+    const daLeggere = items.filter((c) => c.letto === false).length;
     // il portale restituisce il testo solo delle comunicazioni ancora in corso:
     // per quelle in archivio l'unica via è "Apri", che le segna come lette
     const senzaTesto = items.filter((c) => !c.testo && c.attiva).length;
@@ -1535,7 +1536,7 @@ class CvvDashboardCard extends HTMLElement {
       const testo = ricco ? ricco.piano : c.testo || "";
       const lungo = testo.length > 180 || c.troncato;
       const corto = lungo ? testo.slice(0, 180) + "…" : testo;
-      return `<div class="com ${c.letto ? "" : "nuova"}" style="--ritardo:${Math.min(
+      return `<div class="com ${c.letto === false ? "nuova" : ""}" style="--ritardo:${Math.min(
         i * 0.04,
         0.4
       )}s">
@@ -1543,7 +1544,7 @@ class CvvDashboardCard extends HTMLElement {
           <span class="data">${this._esc(c.data || "")}</span>
           <span class="tit">${this._esc(this._capo(c.titolo))}</span>
           ${c.attiva ? `<span class="tag viva">in corso</span>` : ""}
-          ${!c.letto ? `<span class="tag nuovo">da leggere</span>` : ""}
+          ${c.letto === false ? `<span class="tag nuovo">da leggere</span>` : ""}
         </div>
         ${
           testo
@@ -1563,7 +1564,7 @@ class CvvDashboardCard extends HTMLElement {
             : ""
         }
         ${
-          !c.letto
+          c.letto !== true
             ? `<button class="apri" data-entry="${this._esc(
                 entryId
               )}" data-leggi="${this._esc(c.pub_id)}">${
@@ -1584,7 +1585,7 @@ class CvvDashboardCard extends HTMLElement {
 
     // le comunicazioni appena aperte restano nell'elenco finche' non si cambia filtro
     const visibili = this._soloNonLette
-      ? items.filter((c) => !c.letto || this._aperteOra.has(String(c.pub_id)))
+      ? items.filter((c) => c.letto === false || this._aperteOra.has(String(c.pub_id)))
       : items;
     if (!visibili.length)
       return `${barra}<div class="vuoto">Nessuna comunicazione da leggere.</div>`;
