@@ -72,6 +72,13 @@ test("only an identifiable unread note has a button, with a visible notice", () 
   assert.equal(chiamate.length, 0);
 });
 
+test("a failed read is not shown as an empty list", () => {
+  const { card } = nuovaScheda(() => Promise.resolve({}));
+  const vista = (stato_dati) => card._vistaNote({ note: { attributes: { items: [], stato_dati } } });
+  assert.match(vista("errore"), /Annotazioni non disponibili/);
+  assert.match(vista("ok"), /Nessuna nota/);
+});
+
 test("a click sends one request and shows the text as text", async () => {
   let rispondi;
   const { card, ent, chiamate } = nuovaScheda(() => new Promise((r) => { rispondi = r; }));
