@@ -7,6 +7,7 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The guides now describe the Agenda dates of a completed school year and the separate rule for homework.
 - The Agenda and homework views show a warning when saved rows remain after a failed refresh.
 - A change of only the Agenda status now redraws the card.
 - A malformed row in the REST answer for the grades or the agenda does not stop the update.
