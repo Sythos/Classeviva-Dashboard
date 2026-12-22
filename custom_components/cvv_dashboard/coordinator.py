@@ -217,6 +217,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         # Vedi async_testi_bacheca: si prendono solo su richiesta esplicita.
         data["anno_dati"] = self._anno_dati(data) or (self.data or {}).get("anno_dati")
         self._togli_altri_anni(data)
+        self._conserva_voti(data)
         self._conserva_precedenti(data)
         # il sensore Voti senza voti deve dire comunque l'anno: la card lo usa per il menu
         anno = data["anno_dati"]
@@ -295,9 +296,33 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             if anno < anno_scheda or data.get(next(iter(vuota))):
                 data.update(copy.deepcopy(vuota))
 
+    # i campi dei voti descrivono una sola lettura: si tengono o si cambiano insieme
+    _CAMPI_VOTI = tuple(_SEZIONI_VUOTE[0][1])
+
+    def _conserva_voti(self, data: dict) -> None:
+        """Dopo una lettura fallita tiene tutti i voti della lettura precedente.
+
+        Vale la lettura precedente del portale anche se il REST ha risposto. Senza
+        voti del portale, una risposta REST valida sostituisce i dati precedenti.
+        Un elenco vuoto ma valido del portale non fa tenere niente.
+        """
+        vecchi = self.data or {}
+        if not vecchi or data.get("voti_web_stato") == "ok":
+            return
+        # i voti di un altro anno scolastico non si portano in quello nuovo
+        if vecchi.get("anno_dati") not in (None, data.get("anno_dati")):
+            return
+        if not vecchi.get("voti") and data.get("grades_stato") == "ok":
+            return
+        for campo in self._CAMPI_VOTI:
+            if campo in vecchi:
+                data[campo] = vecchi[campo]
+            else:
+                data.pop(campo, None)
+        _LOGGER.debug("Voti non aggiornati: tengo la lettura precedente")
+
     # sezioni che possono restare vuote se una delle due fonti non risponde
     _SEZIONI = (
-        "voti", "medie_materia", "medie_periodo", "periodi", "media", "grades_year",
         "agenda", "compiti", "note_web", "scrutini", "noticeboard", "didactics", "notes",
         "colloqui", "assenze", "lezioni",
     )
@@ -546,6 +571,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         """
         data.setdefault("voti_fonte", "rest")
         web = await self._chiedi_al_portale("voti", self.web.async_fetch_voti)
+        data["voti_web_stato"] = (web or {}).get("stato", "errore")
         if not web or not web.get("voti"):
             return
 
