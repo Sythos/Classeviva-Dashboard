@@ -20,10 +20,11 @@ Apri **HACS** e cerca **CVV Dashboard** nell'elenco standard. Poi segui [Install
 - ClasseViva può rispondere 422 al login anche se la password è corretta.
 - Durante gli aggiornamenti dei dati l'integrazione riprova. Gli aggiornamenti avvengono al caricamento dell'istanza, a intervalli regolari e quando selezioni **Aggiorna**.
 - L'integrazione chiede la password al primo aggiornamento dei dati dopo 3 ore di errore 422.
-- Dopo una risposta 422 l'integrazione aspetta almeno 25 minuti prima del login automatico successivo. Vale anche all'avvio di Home Assistant. Molti login in poco tempo possono far bloccare l'indirizzo IP.
+- La prima risposta 422 avvia la tolleranza di 3 ore. Finché è attiva, l'integrazione aspetta almeno 25 minuti dopo una risposta 422 prima del login automatico successivo. Vale anche per i tentativi durante l'avvio di Home Assistant. Molti login in poco tempo possono far bloccare l'indirizzo IP.
+- Scadute le 3 ore, l'aggiornamento successivo dei dati può tentare il login, anche prima di 25 minuti dall'ultima risposta 422. Se la risposta è ancora 422, l'integrazione chiede la password.
 - Le 3 ore non valgono nei moduli che controllano l'account. Questi moduli aggiungono l'integrazione, eseguono la riautenticazione o cambiano password, anno o server in **Configura**.
 - Un modulo mostra subito un errore dopo una risposta 422. Il messaggio dice che le credenziali sono errate o l'account è bloccato. Un solo risultato di questo tipo non dimostra che la password sia sbagliata.
-- Ogni istanza configurata ha il proprio timer di 3 ore. Home Assistant tiene il timer solo in memoria. Un riavvio lo azzera e il 422 successivo lo fa ripartire.
+- Ogni istanza configurata ha il proprio timer di 3 ore e la propria pausa di 25 minuti. Home Assistant li tiene solo in memoria. Un riavvio di Home Assistant o la ricarica di un'istanza caricata li azzera. La risposta 422 successiva li fa ripartire.
 - Non ripetere molti login errati. L'account può bloccarsi per circa 60 minuti.
 - Un errore di connessione o della chiave API può richiedere una versione più recente di CVV Dashboard. Controlla gli aggiornamenti in HACS.
 
