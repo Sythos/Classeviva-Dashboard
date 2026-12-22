@@ -185,6 +185,23 @@ class _Account:
         return {host for host, _ in self.rest + self.portale}
 
 
+class AgendaDateTests(unittest.TestCase):
+    """The sensor and the card get only the REST events with a real date."""
+
+    def test_mixed_rest_answer(self):
+        account = _Account()
+        account.risposte[(NOW, "agenda")] = (200, {"agenda": [
+            {"evtDatetimeBegin": "2026-10-06T08:00:00"},
+            {"evtDatetimeBegin": "2026-11-31T08:00:00"},
+            {"evtDatetimeBegin": "abc"},
+        ]})
+        account.aggiorna()
+        attributi = sensor.AgendaSensor(account.coordinator, "entry").extra_state_attributes
+        scheda = account.card()["entita"]["agenda"]["attributes"]
+        for voci in (attributi["items"], scheda["items"]):
+            self.assertEqual([v["inizio"] for v in voci], ["2026-10-06T08:00:00"])
+
+
 class LessonReadTests(unittest.TestCase):
     """A malformed lesson answer is a failed read, not an empty list."""
 
