@@ -7,6 +7,9 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- An invalid homework row from the portal no longer hides the valid Agenda copy.
+- A homework row must have a real date and a subject or a text.
+- A homework answer without a usable row shows as a data error. The saved rows stay.
 - A malformed note row in the REST answer no longer stops the notes sensor or the card.
 - The integration skips that row and keeps the valid rows. It writes a warning in the log.
 - A note answer without a usable row shows as a data error, not as an empty list.
