@@ -23,7 +23,7 @@ def _carica_web():
     pacchetto = types.ModuleType("cvv_agenda_pkg")
     pacchetto.__path__ = [str(_DIR)]
     sys.modules["cvv_agenda_pkg"] = pacchetto
-    for nome in ("const", "web"):
+    for nome in ("const", "dates", "web", "homeworks"):
         spec = importlib.util.spec_from_file_location(f"cvv_agenda_pkg.{nome}", _DIR / f"{nome}.py")
         modulo = importlib.util.module_from_spec(spec)
         sys.modules[f"cvv_agenda_pkg.{nome}"] = modulo
@@ -32,6 +32,8 @@ def _carica_web():
 
 
 web = _carica_web()
+dates = sys.modules["cvv_agenda_pkg.dates"]
+homeworks = sys.modules["cvv_agenda_pkg.homeworks"]
 
 PIANI = [("web.example", 2026, False), ("web25.example", 2025, True)]
 EVENTO = {
@@ -166,6 +168,75 @@ class AgendaResponseTests(unittest.TestCase):
 
     def test_failed_request_and_empty_previous_year_give_error(self):
         self.assert_failed(_esegui(_api({"web.example": None, "web25.example": []})))
+
+
+DATE_NON_VALIDE = (
+    "", "   ", "abc", "07/10/2026", "20261007", "2026-10-7", "2026-02-30",
+    "2026-04-31", "2027-02-29", "2026-13-01", "2026-10-07T25:00:00",
+    "2026-10-07Tabc", "2026-10-07 junk",
+)
+
+
+class AgendaDateTests(unittest.TestCase):
+    def test_valid_dates_are_accepted(self):
+        for valore, atteso in (
+            ("2026-10-07", "2026-10-07"),
+            ("2028-02-29", "2028-02-29"),
+            ("2026-10-07 08:00:00", "2026-10-07T08:00:00"),
+            ("2026-10-07T08:00", "2026-10-07T08:00"),
+            ("2026-10-07T08:00:00+02:00", "2026-10-07T08:00:00+02:00"),
+            ("2026-10-07T08:00:00Z", "2026-10-07T08:00:00Z"),
+        ):
+            with self.subTest(valore=valore):
+                self.assertEqual(dates.data_agenda(valore), atteso)
+
+    def test_invalid_dates_are_rejected(self):
+        for valore in DATE_NON_VALIDE + (None, 5):
+            with self.subTest(valore=valore):
+                self.assertIsNone(dates.data_agenda(valore))
+
+    def test_response_without_a_valid_date_is_a_failed_read(self):
+        for valore in DATE_NON_VALIDE:
+            with self.subTest(valore=valore):
+                risultato = _leggi_http(200, [dict(EVENTO, start=valore)])
+                self.assertEqual(risultato["stato"], "errore")
+                self.assertEqual(risultato["agenda"], [])
+
+    def test_mixed_response_keeps_the_valid_rows(self):
+        righe = [dict(EVENTO, id=n, start=v) for n, v in enumerate(DATE_NON_VALIDE)]
+        righe += [dict(EVENTO, id="a", start=5), dict(EVENTO, id="b", end="2026-02-30")]
+        with self.assertLogs(web._LOGGER, "WARNING"):
+            risultato = _leggi_http(200, righe)
+        self.assertEqual(risultato["stato"], "ok")
+        self.assertEqual([e["evtId"] for e in risultato["agenda"]], ["b"])
+        self.assertEqual(risultato["agenda"][0]["evtDatetimeEnd"], EVENTO["start"])
+
+    def test_rest_events_use_the_same_dates(self):
+        righe = [
+            {"evtId": 1, "evtDatetimeBegin": "2026-02-30T08:00:00"},
+            {"evtId": 2, "evtDatetimeBegin": "2026-10-07T08:00:00+02:00",
+             "evtDatetimeEnd": "abc"},
+            {"evtId": 3, "evtDate": "2026-10-08"},
+            {"evtId": 4},
+            "row",
+        ]
+        with self.assertLogs(dates._LOGGER, "WARNING"):
+            eventi = dates.eventi_rest(righe)
+        self.assertEqual(
+            [(e["evtId"], e["evtDatetimeBegin"], e["evtDatetimeEnd"]) for e in eventi],
+            [
+                (2, "2026-10-07T08:00:00+02:00", "2026-10-07T08:00:00+02:00"),
+                (3, "2026-10-08", "2026-10-08"),
+            ],
+        )
+        self.assertEqual(dates.eventi_rest(None), [])
+
+    def test_agenda_homework_uses_the_same_dates(self):
+        voci = [
+            {"evtId": 1, "tipo": "compiti", "evtDatetimeBegin": "2026-02-30"},
+            {"evtId": 2, "tipo": "compiti", "evtDatetimeBegin": "2026-10-07"},
+        ]
+        self.assertEqual([e["evtId"] for e in homeworks.normalizza([], voci)], [2])
 
 
 if __name__ == "__main__":
