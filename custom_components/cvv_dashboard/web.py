@@ -81,6 +81,7 @@ from urllib.parse import urlsplit
 import aiohttp
 
 from .const import BASE_HOST, WEB_USER_AGENT
+from .dates import data_agenda
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -307,14 +308,15 @@ def parse_eventi(eventi: list[dict]) -> list[dict]:
     (evtDatetimeBegin/evtDatetimeEnd/subjectDesc/notes/authorName/evtCode) sia
     che i dati arrivino dal REST sia che arrivino dal portale. Il campo "tipo"
     e' in piu' rispetto al REST e serve a smistare gli eventi per calendario.
+    An event without a valid start date is not used.
     """
     fuori: list[dict] = []
     for e in eventi or []:
         tipo = (e.get("tipo") or "").lower()
-        inizio = (e.get("start") or "").replace(" ", "T")
+        inizio = data_agenda(e.get("start"))
         if not inizio:
             continue
-        fine = (e.get("end") or "").replace(" ", "T")
+        fine = data_agenda(e.get("end"))
         materia = _riga_singola(e.get("materia_desc") or "")
         autore = _riga_singola(e.get("autore_desc") or "")
 
@@ -330,6 +332,9 @@ def parse_eventi(eventi: list[dict]) -> list[dict]:
             "tipo": tipo,
         })
 
+    scartati = len(eventi or []) - len(fuori)
+    if scartati:
+        _LOGGER.warning("Agenda: ignored %s events with an invalid date", scartati)
     fuori.sort(key=lambda x: x["evtDatetimeBegin"])
     return fuori
 
@@ -337,17 +342,17 @@ def parse_eventi(eventi: list[dict]) -> list[dict]:
 def _eventi_validi(eventi) -> bool:
     """True for a list of events that `parse_eventi` can read.
 
-    An empty list is valid. A list with items needs at least one start date.
+    An empty list is valid. A list with items needs at least one valid start date.
     """
     if not isinstance(eventi, list):
         return False
-    campi = ("start", "end", "tipo", "materia_desc", "autore_desc", "title")
+    campi = ("tipo", "materia_desc", "autore_desc", "title")
     if not all(
         isinstance(e, dict) and all(isinstance(e.get(c) or "", str) for c in campi)
         for e in eventi
     ):
         return False
-    return not eventi or any(e.get("start") for e in eventi)
+    return not eventi or any(data_agenda(e.get("start")) for e in eventi)
 
 
 def chiave_titolo(titolo: str | None) -> str:
