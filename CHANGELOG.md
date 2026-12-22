@@ -10,6 +10,8 @@ Each section has the version number and the date of the release.
 - A passive check now confirms a note read only with the row that has the same event code and ID.
 - A different note or the length of the list cannot confirm a read.
 - The result is uncertain if that row is missing or if the rows with that ID disagree.
+- In Automatic mode, the card now selects the year again after it gets the list of years.
+- The card requests a newer year before it shows data. The year menu and the data show the same year.
 - A valid empty notes page or report page now removes the old rows of that school year.
 - A failed request or an unknown page keeps the old rows. The sensors `Note` and `Scrutini` show `stato_dati: errore`.
 - The card shows a warning for such rows. It does not show an empty list after a failed read.
