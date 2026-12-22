@@ -111,6 +111,31 @@ class EmptyPageTests(unittest.TestCase):
                     self.assertEqual(esito["stato"], atteso)
 
 
+class NotesTableTests(unittest.TestCase):
+    """Only a closed notes table with an empty body proves an empty list."""
+
+    def _stato(self, corpo, coda="</tbody></table>"):
+        return web.stato_pagina_note(f'<table id="sort_table"><tbody>{corpo}{coda}', [])
+
+    def test_spaces_and_comments_are_an_empty_body(self):
+        for corpo in ("", " \n", "<!-- a -->", "\n<!-- a -->\n<!---->\n"):
+            with self.subTest(corpo):
+                self.assertEqual(self._stato(corpo), "vuoto")
+
+    def test_any_other_body_is_an_unknown_page(self):
+        for corpo in ("testo", "<tr></tr>", "<!-- a --><tr></tr>", "<tr></tr><!-- a -->",
+                      "<!-- a", "a -->", "</tbody><tbody><tr></tr>"):
+            with self.subTest(corpo):
+                self.assertEqual(self._stato(corpo), "errore_dati")
+        for coda in ("", "</tbody>", "</table>"):
+            with self.subTest(coda=coda):
+                self.assertEqual(self._stato("", coda), "errore_dati")
+
+    def test_many_comments_do_not_block_the_check(self):
+        self.assertEqual(self._stato("<!--" + "--><!--" * 100000), "errore_dati")
+        self.assertEqual(self._stato("<!---->" * 100000), "vuoto")
+
+
 class _Pagina:
     def __init__(self, status):
         self.status = status

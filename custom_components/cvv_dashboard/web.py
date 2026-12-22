@@ -156,11 +156,7 @@ _RE_CELLA_NOTE = re.compile(r"<td[^>]*>(?P<cella>.*?)</td>", re.S)
 _RE_NOTA_DA_LEGGERE = re.compile(r'class="[^"]*leggi_nota', re.S)
 _RE_NOTA_ID = re.compile(r'nota_id="([^"]*)"')
 _RE_NOTA_EVENTO = re.compile(r'evento_codice="([^"]*)"')
-# Prova di un elenco vuoto: la tabella delle note c'e', e' chiusa e il suo corpo
-# non ha niente. Qualsiasi altra forma non dimostra che le note siano sparite.
-_RE_NOTE_VUOTE = re.compile(
-    r'<table[^>]+id="sort_table"[^>]*>(?:(?!</?table|<tbody).)*'
-    r'<tbody>(?:\s|<!--(?:(?!-->).)*-->)*</tbody>\s*</table>', re.S)
+_RE_APERTURA_NOTE = re.compile(r'<table[^>]+id="sort_table"[^>]*>')
 
 # Pagina Scrutini: i documenti stanno in DUE posti. Quelli generati su richiesta
 # (pagelle) in una variabile JavaScript; quelli gia' pronti (pagellini, recuperi)
@@ -482,11 +478,30 @@ def parse_scrutini(pagina: str) -> list[dict]:
     return fuori
 
 
+def _tabella_note_vuota(pagina: str) -> bool:
+    """True se la tabella delle note c'e', e' chiusa e il suo corpo non ha niente.
+
+    Nel corpo sono ammessi solo spazi e commenti HTML. Qualsiasi altra forma non
+    dimostra che le note siano sparite. Niente espressione regolare sul corpo:
+    il tempo resta lineare anche con una pagina anomala.
+    """
+    apertura = _RE_APERTURA_NOTE.search(pagina)
+    if not apertura:
+        return False
+    tabella, chiusura, _ = pagina[apertura.end():].partition("</table>")
+    testa, _, resto = tabella.partition("<tbody>")
+    corpo, fine_corpo, coda = resto.partition("</tbody>")
+    if not chiusura or not fine_corpo or "<table" in testa or coda.strip():
+        return False
+    *commenti, ultimo = corpo.split("-->")
+    return not ultimo.strip() and all(c.lstrip().startswith("<!--") for c in commenti)
+
+
 def stato_pagina_note(pagina: str, note: list[dict]) -> str:
     """Stato di una pagina Note letta: "ok", "vuoto" o "errore_dati"."""
     if note:
         return "ok"
-    return "vuoto" if _RE_NOTE_VUOTE.search(pagina) else "errore_dati"
+    return "vuoto" if _tabella_note_vuota(pagina) else "errore_dati"
 
 
 def stato_pagina_scrutini(pagina: str, documenti: list[dict]) -> str:
