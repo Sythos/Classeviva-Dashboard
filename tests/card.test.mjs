@@ -799,6 +799,29 @@ test("cards with different grades sensors do not share the saved year", () => {
   assert.notEqual(card._chiaveAnno(), prima);
 });
 
+test("a year of the list is requested for the account that gave the list", async () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const richieste = [];
+  const stati = {};
+  for (const [studente, anno] of [["anna", "26/27"], ["giovanna", "25/26"]]) {
+    const id = `sensor.cvv_dashboard_${studente}_voti`;
+    stati[id] = { entity_id: id, state: "7", last_updated: "2026-10-01T10:00:00Z", attributes: { anno } };
+  }
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({ anno_scolastico: "25/26" });
+  card.hass = {
+    states: stati,
+    callWS: (msg) => {
+      richieste.push(msg);
+      return Promise.resolve({ ...RISPOSTA, anno: msg.anno, anni: [2026, 2025, 2023] });
+    },
+  };
+  await new Promise((r) => setImmediate(r));
+  assert.equal(richieste[0].entity_id, "sensor.cvv_dashboard_giovanna_voti");
+  assert.equal(card._sensoreVoti().entity_id, "sensor.cvv_dashboard_giovanna_voti");
+});
+
 test("a rejected configured year keeps the menu with Automatic when there is one local year", async () => {
   const errore = Object.assign(new Error("no year"), { code: "anno_non_disponibile" });
   const { card, hass } = cardAvvio({ anno_scolastico: "25/26" }, null, () => Promise.reject(errore));
