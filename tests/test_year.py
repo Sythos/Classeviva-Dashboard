@@ -474,6 +474,23 @@ class NoticeboardStateTests(unittest.TestCase):
         self.assertEqual(len(data["noticeboard"]), 2)
         self.assertEqual(bacheca["attributes"]["items"][0]["allegati"], [])
 
+    def test_a_noticeboard_without_answer_does_not_stop_the_other_data(self):
+        account = _Account()
+        account.pagine[(NOW, "voti")] = _pagina_voti("8")
+        get = account.coordinator.api._get
+
+        async def lento(host, path, token):
+            if path.endswith("/noticeboard"):
+                await asyncio.sleep(60)
+            return await get(host, path, token)
+
+        account.coordinator.api._get = lento
+        with mock.patch.object(_MODULI["api"], "TIMEOUT_BACHECA", 0.01):
+            data = account.aggiorna()
+        self.assertTrue(data["voti"])
+        self.assertTrue(data["assenze"])
+        self.assertEqual(data["noticeboard_stato"], "errore")
+
     def test_a_valid_answer_shows_the_notices_and_the_unread_count(self):
         account = _Account()
         account.aggiorna()

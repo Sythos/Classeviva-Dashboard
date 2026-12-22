@@ -15,6 +15,10 @@ Each section has the version number and the date of the release.
 - These errors keep the HTTP status and the type of the exception for diagnosis.
 - A malformed item in the noticeboard answer does not stop the update of the other data.
 - The sensor then keeps the last good noticeboard list and sets `obsoleto` to true.
+- The card shows that the noticeboard is not available after a failed first read.
+- The card shows a warning above an old noticeboard list.
+- The update button stays available when the noticeboard list is empty.
+- A noticeboard list request without an answer stops after 10 seconds. The other data stays available.
 
 ## 0.4.22 - 2026-12-21
 
