@@ -1,6 +1,10 @@
 # Viste e simboli
 
-CVV Dashboard usa etichette in italiano, come nella card. I simboli restano accanto alle etichette. Sotto 460 pixel la card mostra solo i simboli.
+CVV Dashboard usa etichette in italiano, come nella card. I simboli restano accanto alle etichette. Le schede cambiano con la larghezza della card, non della finestra:
+
+- Sopra 460 pixel ogni scheda mostra il simbolo e l'etichetta.
+- Da 301 a 460 pixel ogni scheda mostra il simbolo. Solo la scheda attiva mostra anche l'etichetta.
+- A 300 pixel e meno ogni scheda mostra solo il simbolo.
 
 ## Viste della card
 

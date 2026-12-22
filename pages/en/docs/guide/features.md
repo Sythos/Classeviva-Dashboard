@@ -1,6 +1,10 @@
 # Views and symbols
 
-CVV Dashboard uses Italian labels because these are the labels in the card. The symbols stay next to the labels. Below 460 pixels, the card shows only the symbols.
+CVV Dashboard uses Italian labels because these are the labels in the card. The symbols stay next to the labels. The tabs change with the card width, not the window width:
+
+- Above 460 pixels, each tab shows the symbol and the label.
+- From 301 to 460 pixels, each tab shows the symbol. Only the active tab also shows the label.
+- At 300 pixels and below, each tab shows only the symbol.
 
 ## Card views
 
