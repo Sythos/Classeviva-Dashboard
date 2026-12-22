@@ -3,6 +3,13 @@
 All important changes to this project are in this file.
 Each section has the version number and the date of the release.
 
+## Unreleased
+
+### Fixed
+
+- The card opens a notice of a school year that is loaded on demand. It sends the entry and the year separately.
+- The service `leggi_comunicazione` accepts the optional field `anno`. It needs `entry_id`.
+
 ## 0.4.22 - 2026-12-21
 
 ### Changed
