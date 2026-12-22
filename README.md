@@ -124,7 +124,7 @@ Home Assistant e aggiungi l'integrazione come al punto 3.
 |---|---|
 | Username | email o codice utente del registro |
 | Password | password del registro (salvata solo in Home Assistant) |
-| Seleziona Anno | `Ultimo` per l'anno in corso (l'anno concluso solo se il registro non ha ancora avviato quello nuovo), oppure un anno preciso |
+| Seleziona Anno | `Ultimo` (impostazione dell'integrazione) usa l'ultimo anno elencato da ClasseViva per l'account e controlla i voti per capire se è iniziato (usa l'anno precedente solo se la richiesta dei voti viene rifiutata, ad esempio errore 422), oppure un anno preciso. È distinto dalla voce `Automatico` della card |
 | Server | `web.spaggiari.eu` (predefinito) oppure `web.spaggiari.sm` per una scuola di San Marino. Il server `.sm` non è ancora stato provato con un account reale. Si può cambiare in *Configura* |
 
 Ogni configurazione usa **un solo server**. Non legge insieme i dati dei portali `.eu` e `.sm`.
@@ -183,7 +183,7 @@ Opzioni comuni:
 |---|---|---|
 | `vista` | `medie`, `voti`, `bacheca`, `agenda`, `note`, `scrutini`, `compiti`, `assenze`, `colloqui`, `combo` | `combo` |
 | `account` | parte studente dell'entity_id, se hai più studenti; la card usa solo i sensori con esattamente questa parte | — |
-| `anno_scolastico` | anno configurato, ad esempio `"26/27"` | più recente |
+| `anno_scolastico` | anno configurato, ad esempio `"26/27"` | `Automatico` (anno di oggi se nel menu, altrimenti il più recente) |
 | `titolo` | testo dell'intestazione (`""` per nasconderla) | nome dello studente |
 | `animazioni` | `true` / `false` | `true` |
 | `selettore_anno` | `true` / `false`: mostra il menu per cambiare anno | `true` |
@@ -194,9 +194,12 @@ Opzioni comuni:
 In alto a destra la card mostra un **menu a tendina con l'anno scolastico**, quando ce n'è
 più di uno:
 
-- **Automatico** segue l'anno in corso. Il nuovo anno parte il **1° settembre**: fino al
-  31 agosto vale l'anno iniziato a settembre precedente. Se quell'anno non è disponibile
-  si usa il più recente.
+- **Automatico** è una scelta del menu della card (distinta da **Ultimo**, che è l'impostazione
+  dell'integrazione). Seleziona l'anno scolastico che comprende la data di oggi: il nuovo anno
+  parte il **1° settembre**, fino al 31 agosto vale quello iniziato il settembre precedente. Se
+  quell'anno non è presente nel menu si usa il più recente. La card non esamina i dati per
+  questa scelta, quindi all'inizio di un nuovo anno **Automatico** e **Ultimo** possono mostrare
+  anni diversi.
 - Gli anni offerti sono quelli delle istanze configurate più quelli che il registro elenca
   per lo studente. Se il registro ne elenca uno solo, il menu propone l'anno in corso e
   quello appena concluso.
