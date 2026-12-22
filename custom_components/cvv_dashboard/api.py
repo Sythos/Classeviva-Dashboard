@@ -57,6 +57,7 @@ import aiohttp
 from .const import ANNO_ULTIMO, API_KEY, USER_AGENT, BASE_HOST
 from .absences import normalizza as normalizza_assenze
 from .absences import valido as assenze_valide
+from .dates import eventi_rest
 from .lessons import normalizza as normalizza_lezioni
 from .lessons import valido as lezioni_valide
 from .talks import RispostaNonRiconosciuta, descrivi, formato_richiesta, unisci
@@ -568,7 +569,9 @@ class CvvDashboardApi:
                 self._token_per(host),
             )
             if ag_status == 200:
-                result["agenda"] = _righe_valide(ag_body, "agenda", _evento_valido)
+                result["agenda"] = eventi_rest(
+                    _righe_valide(ag_body, "agenda", _evento_valido)
+                )
 
         return result
 

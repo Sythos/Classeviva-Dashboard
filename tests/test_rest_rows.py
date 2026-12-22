@@ -11,7 +11,10 @@ from test_calendar import calendario
 from test_year import NOW, _Account, sensor
 
 VOTO = {"evtDate": "2026-10-05", "subjectDesc": "Materia", "decimalValue": 7}
-EVENTO = {"evtDatetimeBegin": "2026-10-06T08:00:00", "evtCode": "AGNT", "notes": "Nota"}
+EVENTO = {
+    "evtDatetimeBegin": "2026-10-06T08:00:00", "evtDatetimeEnd": "2026-10-06T09:00:00",
+    "evtCode": "AGNT", "notes": "Nota",
+}
 RIGHE_ERRATE = (None, "riga", 5, [])
 
 
@@ -95,8 +98,10 @@ class AgendaRowTests(_Base):
         account.card()
 
     def test_bad_rows_are_skipped_and_valid_rows_stay(self):
-        errate = RIGHE_ERRATE + (
-            {"evtDatetimeBegin": 20261006}, {"subjectDesc": 1}, {"notes": {}}, {"tipo": 2},
+        errate = RIGHE_ERRATE + tuple(
+            {**EVENTO, **campo} for campo in (
+                {"evtDatetimeBegin": 20261006}, {"subjectDesc": 1}, {"notes": {}}, {"tipo": 2},
+            )
         )
         for riga in errate:
             with self.subTest(riga=riga), self.assertLogs(level="WARNING"):
@@ -109,8 +114,9 @@ class AgendaRowTests(_Base):
                 self._altre_sezioni(data)
 
     def test_row_with_missing_fields_is_safe(self):
+        # una riga senza data e' sicura, ma l'agenda non la accetta
         account, data = self._aggiorna(agenda={"agenda": [{}, EVENTO]})
-        self._controlla(account, data, [{}, EVENTO])
+        self._controlla(account, data, [EVENTO])
 
     def test_unusable_response_is_reported(self):
         for body in ([EVENTO], "testo", None, {}, {"agenda": None}, {"agenda": "x"}):
