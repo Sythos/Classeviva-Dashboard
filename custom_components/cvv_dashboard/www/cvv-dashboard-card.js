@@ -809,6 +809,15 @@ class CvvDashboardCard extends HTMLElement {
         this._mostraMessaggio(err.message || "Anno scolastico non disponibile.", true);
         return;
       }
+      if (err && err.code === "anno_errore_temporaneo") {
+        // l'impronta resta: a richiedere e' il timer, alla fine della pausa del server
+        this._datiEntita = null;
+        const attesa = Number(err.translation_placeholders && err.translation_placeholders.riprova_tra);
+        this._riprovaAlle = Date.now() + ((attesa >= 0 ? attesa : 300) + 1) * 1000;
+        this._programmaRiprova();
+        this._mostraMessaggio(err.message || "Dati dell'anno non disponibili.", true);
+        return;
+      }
       this._impronta = null;
       console.error("cvv-dashboard-card: impossibile caricare i dati dell'anno", err);
       this._mostraMessaggio("Dati dell'anno non disponibili. Verifica l'integrazione CVV Dashboard e riprova.", true);

@@ -67,5 +67,10 @@
       "wrong_account": "Questo account è diverso da quello già configurato.",
       "already_configured": "Esiste già un'istanza per questo anno scolastico."
     }
+  },
+  "exceptions": {
+    "anno_errore_temporaneo": {
+      "message": "Dati dell'anno non disponibili. Riprova tra {riprova_tra} secondi."
+    }
   }
 }
