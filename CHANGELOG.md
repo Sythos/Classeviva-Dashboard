@@ -18,6 +18,9 @@ Each section has the version number and the date of the release.
 - A notice with an absent or unknown read status does not count as unread. You can still open it.
 - The string value `false` no longer counts as read.
 - A notice text that is not a string makes the noticeboard read invalid. The card still loads.
+- A temporary failure to load a school year now has its own error code.
+- The card then asks for the year again after the server pause.
+- An unsupported year or a refused password starts no automatic request.
 - An absence record without a valid date is now ignored. The valid records stay.
 - An absence list with only invalid records is now an error. The last good list stays.
 - Only the values `true` and `false` of the register give a confirmed justification state.
