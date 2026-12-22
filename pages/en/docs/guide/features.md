@@ -91,9 +91,28 @@ Options for `vista: medie`:
 | `layout` | `auto`, `verticale`, `orizzontale` | `auto` |
 | `dimensione` | Circle size in pixels | `170` |
 | `periodi` | `true` or `false`; show term lines | `true` |
-| `massimo` | Maximum mark value | `10` |
 
-Example:
+Options for `vista: medie` and `vista: voti`, also in `combo`:
+
+| Option | Values | Default |
+|---|---|---|
+| `massimo` | Maximum of the display scale for the circle and the bars | `10` |
+
+The `massimo` option changes only the display scale:
+
+- the average circle in Medie and Voti;
+- the term lines in Medie;
+- the subject bars in Voti.
+
+It does not change the grade values, the calculated averages, or the colour thresholds. The colour thresholds stay on the scale from 0 to 10. For example, with `massimo: 20`, an average of 10 fills 50 percent of the circle.
+
+~~~yaml
+type: custom:cvv-dashboard-card
+vista: voti
+massimo: 20
+~~~
+
+Example for `vista: medie`:
 
 ~~~yaml
 type: custom:cvv-dashboard-card

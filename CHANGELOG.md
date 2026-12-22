@@ -10,6 +10,7 @@ Each section has the version number and the date of the release.
 - CVV Dashboard now requires Home Assistant 2026.11.0 or later.
 - The yellow update alert now reads the Home Assistant Marketplace. It no longer reads HACS.
 - The guides now describe installation and updates with the Marketplace.
+- The guides now state that `massimo` changes the display scale in the Medie view and in the Voti view.
 
 ### Fixed
 
