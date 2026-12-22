@@ -60,6 +60,30 @@ test("the view shows the newest record first with a text status", () => {
   assert.doesNotMatch(html, /<button|<a /);
 });
 
+// The values of the "ora" column, in the order that the view shows them.
+function oreMostrate(ore) {
+  const { card, ent } = nuovaScheda(ore.map((ora) => ({ data: "2026-10-01", ora, tipo: "ritardo" })));
+  return [...card._vistaAssenze(ent).matchAll(/<span class="ora">([^<]*)<\/span>/g)].map((m) => m[1]);
+}
+
+test("the minutes change the order in both input orders", () => {
+  assert.deepEqual(oreMostrate(["11:05", "11:45"]), ["11:45", "11:05"]);
+  assert.deepEqual(oreMostrate(["11:45", "11:05"]), ["11:45", "11:05"]);
+});
+
+test("periods, times, and unknown values have the same order as in the backend", () => {
+  // tests/test_absences.py uses the same values and the same result
+  assert.deepEqual(
+    oreMostrate(["", 2, "11:05", "x", 10, "11:45", "2a", "9:30"]),
+    ["11:45", "11:05", "10", "9:30", "2", "", "x", "2a"]
+  );
+});
+
+test("equal keys keep the input order", () => {
+  assert.deepEqual(oreMostrate(["11:05", "11:05:00"]), ["11:05", "11:05:00"]);
+  assert.deepEqual(oreMostrate(["11:05:00", "11:05"]), ["11:05:00", "11:05"]);
+});
+
 test("only a boolean gives a confirmed status", () => {
   for (const giustificata of [null, undefined, "false", "true", 0, 1]) {
     const { card, ent } = nuovaScheda([{ data: "2026-10-01", tipo: "assenza", giustificata }]);
