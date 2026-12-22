@@ -519,15 +519,16 @@ class ServiceTests(unittest.TestCase):
         modulo = _MODULI["__init__"]
         cercati = []
 
-        async def anno(hass, entry_id, base, anno_scelto):
-            cercati.append((entry_id, base, anno_scelto))
+        async def anno(hass, entry_id, base, anno_scelto, forza):
+            cercati.append((entry_id, base, anno_scelto, forza))
             return f"{entry_id}:{anno_scelto}", self.hass.coord_b_anno
 
         with mock.patch.object(modulo, "anno_effettivo", return_value=2026), \
                 mock.patch.object(modulo, "_coordinatore_anno", anno):
             self._chiama("aggiorna", {"entry_id": "entry_b", "anno": 2025}, "lettore_b")
-        self.assertEqual(cercati, [("entry_b", self.hass.coord_b, 2025)])
-        self.hass.coord_b_anno.async_request_refresh.assert_awaited_once()
+        self.assertEqual(cercati, [("entry_b", self.hass.coord_b, 2025, True)])
+        # the selection already refreshed the year coordinator
+        self.hass.coord_b_anno.async_request_refresh.assert_not_called()
         self.hass.coord_b.async_request_refresh.assert_not_called()
         self.hass.coord_a.async_request_refresh.assert_not_called()
 
