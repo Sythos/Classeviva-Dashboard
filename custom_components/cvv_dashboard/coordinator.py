@@ -131,7 +131,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                     self._condiviso.api.copia_sessione_da(self.api)
 
     def _primi_422(self) -> dict:
-        """Ora del primo 422 di ogni account.
+        """Ora del primo 422 di ogni account e password.
 
         Sta in hass.data: se il primo aggiornamento fallisce, Home Assistant
         ricrea il coordinatore a ogni nuovo tentativo.
@@ -139,12 +139,12 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         return self.hass.data.setdefault(f"{DOMAIN}_primo_422", {})
 
     def _azzera_422(self) -> None:
-        self._primi_422().pop((self.api.server, self.api.credenziali[0]), None)
+        self._primi_422().pop((self.api.server, *self.api.credenziali), None)
 
     def _rifiuto_persistente(self) -> bool:
         """True se il login risponde 422 da troppo tempo: va chiesta la password."""
         adesso = time.monotonic()
-        account = (self.api.server, self.api.credenziali[0])
+        account = (self.api.server, *self.api.credenziali)
         if adesso - self._primi_422().setdefault(account, adesso) < TOLLERANZA_422:
             return False
         # Dopo la riautenticazione si riparte da zero.
@@ -170,6 +170,8 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             self._azzera_422()
             raise UpdateFailed(str(err)) from err
         except Exception as err:  # noqa: BLE001
+            # anche il timeout: il conteggio dei 422 riparte
+            self._azzera_422()
             raise UpdateFailed(f"Errore imprevisto ClasseViva: {err}") from err
 
         self._azzera_422()
