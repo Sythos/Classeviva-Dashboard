@@ -371,7 +371,7 @@ const STILE = `
   button.riga-colloquio { cursor: pointer; }  .riga-colloquio .data, .riga-colloquio .ora { font-size: .82rem; font-variant-numeric: tabular-nums; }
   .riga-colloquio .tit { flex: 1; min-width: 120px; }
   .riga-colloquio .stato-colloquio { margin-left: auto; text-align: right; white-space: nowrap; }
-  .avviso-colloqui { color: var(--warning-color, #b26a00); font-weight: 600; padding: 6px 0; }
+  .avviso-colloqui, .avviso-dati { color: var(--warning-color, #b26a00); font-weight: 600; padding: 6px 0; }
   .colloquio.prenotato .stato-colloquio { color: var(--success-color, #2e7d32); font-weight: 700; }
   .colloquio .dettagli { font-size: .85rem; margin-top: 6px; padding-left: 8px;
                          color: var(--secondary-text-color); }
@@ -1939,8 +1939,9 @@ class CvvDashboardCard extends HTMLElement {
   _vistaAgenda(ent, soloCompiti = false) {
     const agenda = this._attr(ent.agenda, "items", []) || [];
     const compitiCard = this._attr(ent.compiti, "items", null);
-    const erroreCompiti = soloCompiti && this._attr(ent.compiti, "stato_dati") === "errore";
-    const erroreAgenda = !soloCompiti && this._attr(ent.agenda, "stato_dati") === "errore";
+    // a failed read or an unavailable sensor never counts as current data
+    const fonte = soloCompiti && Array.isArray(compitiCard) ? ent.compiti : ent.agenda;
+    const errore = this._attr(fonte, "stato_dati") === "errore" || !!(fonte && fonte.state === "unavailable");
     // Agenda: only today and later days, in ascending order. The date is read
     // at each render, so it is always the current local date. A school year that
     // is already over keeps all its days.
@@ -1959,10 +1960,8 @@ class CvvDashboardCard extends HTMLElement {
       ? compiti.filter((e) => (e.inizio || "").slice(0, 10) >= oggi)
       : agenda.filter((e) => annoPassato || (e.inizio || "").slice(0, 10) >= oggi);
     if (!items.length) {
-      const testo = erroreCompiti
-        ? "Compiti non disponibili. Verifica la connessione al portale ClasseViva."
-        : erroreAgenda
-          ? "Agenda non disponibile. Verifica la connessione al portale ClasseViva."
+      const testo = errore
+        ? `${soloCompiti ? "Compiti non disponibili" : "Agenda non disponibile"}. Verifica la connessione al portale ClasseViva.`
         : soloCompiti
           ? "Nessun compito con scadenza da oggi in poi."
           : "Nessun evento in agenda.";
@@ -1982,7 +1981,11 @@ class CvvDashboardCard extends HTMLElement {
 
     const giorni = Object.keys(perGiorno).sort();
 
-    return giorni
+    const avviso = errore
+      ? `<div class="avviso-dati" role="status">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
+      : "";
+
+    return avviso + giorni
       .map((g, i) => {
         const d = new Date(g + "T00:00:00");
         const etichetta = isNaN(d)
