@@ -7,6 +7,9 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- A malformed row in the REST answer for the grades or the agenda does not stop the update.
+- The integration skips that row and keeps the valid rows. It writes a warning in the log.
+- The integration also writes a warning when it cannot use the full answer.
 - The grades of the previous school year no longer stay in the data of the current year. Select the previous year to see them.
 - The card sends the selected school year with each data request.
 - A short notice keeps its links active. You do not need to expand the notice.
