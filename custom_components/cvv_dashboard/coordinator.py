@@ -396,6 +396,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         il dato precedente, che e' comunque quello vero.
         """
         vecchi = self.data or {}
+        errori = ("errore", "errore_dati")
         # i dati di un altro anno scolastico non si portano in quello nuovo
         altro_anno = vecchi.get("anno_dati") not in (None, data.get("anno_dati"))
         for chiave in self._SEZIONI:
@@ -426,7 +427,12 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             # le note REST si tengono solo dopo una risposta non utilizzabile
             if chiave == "notes" and data.get("notes_stato") != "errore":
                 continue
-            if not data.get(chiave) and vecchi.get(chiave):
+            # note e scrutini del portale: un vuoto confermato toglie le righe; dopo
+            # un errore la lettura buona precedente vale piu' di una parziale
+            portale = chiave in ("note_web", "scrutini")
+            if portale and data.get(f"{chiave}_stato") not in errori:
+                continue
+            if (portale or not data.get(chiave)) and vecchi.get(chiave):
                 data[chiave] = vecchi[chiave]
                 if chiave == "assenze":
                     # l'anno dell'elenco tenuto resta quello della lettura buona
@@ -438,6 +444,11 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                     data["agenda_fonte"] = vecchi.get("agenda_fonte")
                 elif chiave == "notes":
                     data["notes_anno"] = vecchi.get("notes_anno")
+                elif chiave == "note_web":
+                    data["note_anno"] = vecchi.get("note_anno")
+                    data["note_fonte"] = vecchi.get("note_fonte")
+                elif chiave == "scrutini":
+                    data["scrutini_anno"] = vecchi.get("scrutini_anno")
                 elif chiave == "compiti":
                     data["compiti_anno"] = vecchi.get("compiti_anno")
                     data["compiti_fonte"] = vecchi.get("compiti_fonte")
@@ -447,6 +458,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         """Note disciplinari e annotazioni: il REST le espone sempre vuote."""
         data.setdefault("note_fonte", "rest")
         web = await self._chiedi_al_portale("note", self.web.async_fetch_note)
+        data["note_web_stato"] = (web or {}).get("stato", "errore")
         if not web or not web.get("note"):
             return
         data["note_web"] = web["note"]
@@ -523,6 +535,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         if riga is not None:
             riga["letta_ora"] = True
         self.data["note_web"] = nuove
+        self.data["note_web_stato"] = "ok"
         self.async_set_updated_data(self.data)
         return {"esito": "letta", "testo": (riga or {}).get("testo") or ""}
 
@@ -571,6 +584,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         """Pagelle ed esiti di scrutinio pubblicati per lo studente."""
         data.setdefault("scrutini", [])
         web = await self._chiedi_al_portale("scrutini", self.web.async_fetch_scrutini)
+        data["scrutini_stato"] = (web or {}).get("stato", "errore")
         if not web or not web.get("scrutini"):
             return
         data["scrutini"] = web["scrutini"]
