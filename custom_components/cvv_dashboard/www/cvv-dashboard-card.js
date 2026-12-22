@@ -1445,7 +1445,8 @@ class CvvDashboardCard extends HTMLElement {
             ? `<div class="testo" data-corto="${this._esc(corto)}" data-lungo="${this._esc(
                 testo
               )}"${ricco ? ` data-html="${this._esc(ricco.html)}"` : ""}>${
-                aperto && ricco ? ricco.html : this._esc(aperto ? testo : corto)
+                // un testo breve e completo tiene i link anche senza espansione
+                ricco && (aperto || !lungo) ? ricco.html : this._esc(aperto ? testo : corto)
               }</div>`
             : ""
         }
