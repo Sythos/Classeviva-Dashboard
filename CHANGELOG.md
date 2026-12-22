@@ -7,6 +7,10 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The service `leggi_comunicazione` with `anno` now uses only the notices of that school year.
+- It does not mark a notice as read if the date is missing, not valid, or outside that year.
+- It also stops if more than one notice has the same ID.
+- The cache of notice texts now uses the event code and the ID.
 - A malformed note row in the REST answer no longer stops the notes sensor or the card.
 - The integration skips that row and keeps the valid rows. It writes a warning in the log.
 - A note answer without a usable row shows as a data error, not as an empty list.

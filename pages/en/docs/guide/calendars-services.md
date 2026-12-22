@@ -72,6 +72,14 @@ If you omit `anno`, the service uses the school year of the configured entry. If
 
 A year that is different from the year of the entry must be available for that account.
 
+Before `leggi_comunicazione` marks a notice as read, it must find exactly one notice with the `pub_id`:
+
+- With `anno`, it uses only notices with a date from 1 September of that year to 31 August of the next year.
+- With `anno`, it does not use a notice without a valid publication date.
+- Without `anno`, it does not filter by date.
+
+If it does not find exactly one notice, it sends nothing to ClasseViva.
+
 ### Errors
 
 The error messages are in Italian.
@@ -83,7 +91,9 @@ The error messages are in Italian.
 | You do not have the permission to read the entry | Home Assistant refuses the action as unauthorized. |
 | The year is not available for the account | `Anno scolastico non disponibile per questo account.` |
 | `leggi_comunicazione` without `entry_id`, with more than one entry | `Indica entry_id: ci sono più configurazioni CVV Dashboard.` |
-| The notice is not in the selected entry and year | `Comunicazione <pub_id> non trovata in bacheca.` |
+| No notice of the selected entry has this `pub_id` | `Comunicazione <pub_id> non trovata in bacheca.` |
+| With `anno`, the notice date is missing, not valid, or outside the school year | `Comunicazione <pub_id>: data assente, non valida o fuori dall'anno scolastico richiesto.` |
+| More than one notice matches | `Comunicazione <pub_id>: più voci con lo stesso ID in bacheca.` |
 
 Home Assistant also rejects an `anno` value that is not a whole number in the permitted range.
 
