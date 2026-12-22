@@ -1169,19 +1169,21 @@ class HistoricalYearCacheTests(unittest.TestCase):
     def setUp(self):
         self.modulo = _MODULI["coordinator"]
         sorgente = (_DIR / "__init__.py").read_text(encoding="utf-8")
-        inizio = sorgente.index("async def _coordinatore_anno(")
+        inizio = sorgente.index("class _ErroreAnnoTemporaneo(")
         fine = sorgente.index("@websocket_api.websocket_command(", inizio)
         spazio = {
             "asyncio": asyncio,
             "time": self.modulo.time,
             "DOMAIN": "cvv_dashboard",
             "CACHE_ANNO_SECONDI": 1800,
+            "ATTESA_DOPO_ERRORE": _MODULI["const"].ATTESA_DOPO_ERRORE,
             "HomeAssistant": object,
             "HomeAssistantError": RuntimeError,
             "CvvDashboardCoordinator": self.modulo.CvvDashboardCoordinator,
         }
         exec(sorgente[inizio:fine], spazio)
         self.carica = spazio["_coordinatore_anno"]
+        self.temporaneo = spazio["_ErroreAnnoTemporaneo"]
         self.hass = types.SimpleNamespace(data={"cvv_dashboard": {}})
         self.base = self.modulo.CvvDashboardCoordinator(self.hass, "user", "password")
         self.base.api.anni_disponibili = lambda: [2025]
@@ -1212,6 +1214,36 @@ class HistoricalYearCacheTests(unittest.TestCase):
         self._recupero()
         self.assertEqual(self._richiesta(1300)["stato"], "ok")
         self.assertEqual(self.scarica.await_count, 2)
+
+    def test_temporary_failure_gives_the_remaining_pause(self):
+        self._guasto()
+        for ora, resto in ((1000, 300), (1100, 200), (1299, 1)):
+            with self.assertRaises(self.temporaneo) as errore:
+                self._richiesta(ora)
+            self.assertEqual(errore.exception.riprova_tra, resto)
+        self.assertEqual(self.scarica.await_count, 1)
+
+    def test_unsupported_year_is_not_a_temporary_failure(self):
+        self.base.api.anni_disponibili = lambda: [2024]
+        with self.assertRaises(RuntimeError) as errore:
+            self._richiesta(1000)
+        self.assertNotIsInstance(errore.exception, self.temporaneo)
+        self.scarica.assert_not_awaited()
+
+    def test_unknown_list_of_years_is_a_temporary_failure(self):
+        self.base.api.anni_disponibili = lambda: []
+        with self.assertRaises(self.temporaneo) as errore:
+            self._richiesta(1000)
+        self.assertEqual(errore.exception.riprova_tra, 300)
+        self.scarica.assert_not_awaited()
+
+    def test_refused_password_is_not_a_temporary_failure(self):
+        self.scarica.side_effect = self.modulo.ConfigEntryAuthFailed("password")
+        for ora in (1000, 1001):
+            with self.assertRaises(RuntimeError) as errore:
+                self._richiesta(ora)
+            self.assertNotIsInstance(errore.exception, self.temporaneo)
+        self.assertEqual(self.scarica.await_count, 1)
 
     def test_failed_refresh_marks_the_cache_and_uses_the_backoff(self):
         ok = self._richiesta(1000)

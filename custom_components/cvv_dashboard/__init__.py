@@ -45,6 +45,7 @@ from homeassistant.loader import async_get_integration
 
 from .access import puo_leggere
 from .const import (
+    ATTESA_DOPO_ERRORE,
     BASE_HOST,
     CONF_ANNO,
     CONF_PASSWORD,
@@ -95,6 +96,8 @@ CARD_SENSOR_KEYS = ("media", "grades", "noticeboard", "notes", "scrutini", "agen
 # Anni scelti al volo nella card: i dati restano in cache quanto un aggiornamento
 # normale. Dopo un errore vale la pausa del coordinatore (ATTESA_DOPO_ERRORE).
 CACHE_ANNO_SECONDI = UPDATE_MINUTES * 60
+# codice per un errore che passa: la card riprova dopo la pausa
+ERRORE_ANNO_TEMPORANEO = "anno_errore_temporaneo"
 
 
 def leggi(dati: dict, chiave: str, default=None):
@@ -298,6 +301,16 @@ async def _ws_dati_card(hass: HomeAssistant, connection, msg: dict) -> None:
         chiave, coordinatore_anno = await _coordinatore_anno(
             hass, entity.config_entry_id, coordinator, anno
         )
+    except _ErroreAnnoTemporaneo as err:
+        connection.send_error(
+            msg["id"],
+            ERRORE_ANNO_TEMPORANEO,
+            str(err),
+            translation_key=ERRORE_ANNO_TEMPORANEO,
+            translation_domain=DOMAIN,
+            translation_placeholders={"riprova_tra": str(err.riprova_tra)},
+        )
+        return
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "anno_non_disponibile", str(err))
         return
@@ -368,6 +381,14 @@ async def _ws_link_colloquio(hass: HomeAssistant, connection, msg: dict) -> None
     )
 
 
+class _ErroreAnnoTemporaneo(HomeAssistantError):
+    """I dati dell'anno mancano per un errore che passa."""
+
+    def __init__(self, riprova_tra: int) -> None:
+        super().__init__("Dati dell'anno non disponibili. Riprova tra qualche minuto.")
+        self.riprova_tra = riprova_tra
+
+
 async def _coordinatore_anno(
     hass: HomeAssistant,
     entry_id: str,
@@ -381,7 +402,11 @@ async def _coordinatore_anno(
     principale. Chiede solo anni che il portfolio elenca, mai anni inventati.
     Con `forza` la cache recente non basta; la pausa dopo un errore vale sempre.
     """
-    if anno not in base.api.anni_disponibili():
+    anni_account = base.api.anni_disponibili()
+    if not anni_account:
+        # portfolio non letto: non si sa ancora se l'anno esiste
+        raise _ErroreAnnoTemporaneo(ATTESA_DOPO_ERRORE)
+    if anno not in anni_account:
         raise HomeAssistantError("Anno scolastico non disponibile per questo account.")
 
     chiave = f"{entry_id}:{anno}"
@@ -414,9 +439,12 @@ async def _coordinatore_anno(
             await coordinatore.async_refresh()
         # con dati in cache si risponde comunque: card_data li segna come non aggiornati
         if coordinatore.data is None:
-            raise HomeAssistantError(
-                "Dati dell'anno non disponibili. Riprova tra qualche minuto."
-            )
+            # con la password rifiutata altri tentativi possono bloccare l'accesso
+            if coordinatore.accesso_rifiutato:
+                raise HomeAssistantError(
+                    "Accesso a ClasseViva rifiutato. Inserisci di nuovo la password."
+                )
+            raise _ErroreAnnoTemporaneo(coordinatore.attesa_riprova())
     return chiave, coordinatore
 
 

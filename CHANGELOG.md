@@ -15,6 +15,9 @@ Each section has the version number and the date of the release.
 
 - An invalid REST grades answer no longer shows that the new school year has started.
 - The integration then keeps the data of the previous year and continues to read it.
+- A temporary failure to load a school year now has its own error code.
+- The card then asks for the year again after the server pause.
+- An unsupported year or a refused password starts no automatic request.
 - An absence record without a valid date is now ignored. The valid records stay.
 - An absence list with only invalid records is now an error. The last good list stays.
 - Only the values `true` and `false` of the register give a confirmed justification state.
