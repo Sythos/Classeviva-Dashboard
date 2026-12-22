@@ -7,6 +7,8 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The Colloqui view no longer reads the values `false` and `0` as a booking.
+- A free slot no longer gets the booking flag of its frame. Only a flag of that slot marks it as booked.
 - The service `leggi_comunicazione` with `anno` now uses only the notices of that school year.
 - It does not mark a notice as read if the date is missing, not valid, or outside that year.
 - It also stops if more than one notice has the same ID.
