@@ -976,3 +976,91 @@ test("an explicit sensor gives the data when the WebSocket command is not availa
   await new Promise((r) => setImmediate(r));
   assert.equal(card._datiEntita.voti, sensore);
 });
+
+/** DOMParser minimo per i testi di prova: tag ben formati, attributi tra virgolette. */
+class ParserDiProva {
+  parseFromString(sorgente) {
+    const decodifica = (s) => s.replace(/&(amp|lt|gt|quot|#39);/g,
+      (_, n) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" }[n]));
+    const elemento = (tag, attributi = {}) => ({
+      nodeType: 1,
+      tagName: tag.toUpperCase(),
+      childNodes: [],
+      getAttribute: (n) => (n in attributi ? attributi[n] : null),
+      get textContent() { return this.childNodes.map((n) => n.textContent).join(""); },
+    });
+    const body = elemento("body");
+    const pila = [body];
+    const pezzi = sorgente.matchAll(/<(\/?)([a-z][a-z0-9]*)([^>]*)>|[^<]+/gi);
+    for (const [pezzo, chiusura, tag, resto] of pezzi) {
+      if (!tag) {
+        const testo = decodifica(pezzo);
+        pila.at(-1).childNodes.push({ nodeType: 3, nodeValue: testo, textContent: testo });
+      } else if (chiusura) {
+        pila.pop();
+      } else {
+        const attributi = Object.fromEntries(
+          [...resto.matchAll(/([a-z-]+)="([^"]*)"/gi)].map((m) => [m[1], decodifica(m[2])]));
+        const nodo = elemento(tag, attributi);
+        pila.at(-1).childNodes.push(nodo);
+        if (tag.toLowerCase() !== "br") pila.push(nodo);
+      }
+    }
+    const querySelectorAll = (selettore) => {
+      const nomi = selettore.split(",").map((s) => s.trim().toUpperCase());
+      const trovati = [];
+      const cerca = (padre) => (padre.childNodes || []).forEach((n) => {
+        if (nomi.includes(n.tagName))
+          trovati.push({ remove: () => { padre.childNodes = padre.childNodes.filter((x) => x !== n); } });
+        cerca(n);
+      });
+      cerca(body);
+      return trovati;
+    };
+    return { body, querySelectorAll };
+  }
+}
+
+/** Disegna una comunicazione; ritorna la vista, il testo iniziale e l'HTML ricostruito. */
+function comunicazione(testo, { troncato = false } = {}) {
+  const { contesto, definiti } = nuovoContesto();
+  Object.assign(contesto, { DOMParser: ParserDiProva, Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 }, URL });
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const items = [{ pub_id: "1", titolo: "T", letto: true, testo, troncato }];
+  const html = card._vistaBacheca({ bacheca: { attributes: { items } } });
+  const [, visibile] = /<div class="testo"[^>]*>([\s\S]*?)<\/div>/.exec(html);
+  return { html, visibile, ricco: card._comunicazioneHtml(testo) };
+}
+
+test("a short notice keeps its safe link active without an expansion button", () => {
+  const { html, visibile } = comunicazione('<p><a href="https://example.org/a">Avviso</a></p>');
+  assert.equal(visibile,
+    '<a href="https://example.org/a" target="_blank" rel="noopener noreferrer">Avviso</a>');
+  assert.doesNotMatch(html, /data-espandi/);
+});
+
+test("a long or truncated notice shows a text preview and keeps the link for the expansion", () => {
+  const link = '<a href="https://example.org/a">Avviso</a>';
+  for (const [testo, opzioni] of [
+    [`<p>${"parola ".repeat(40)}${link}</p>`, {}],
+    [`<p>${link}</p>`, { troncato: true }],
+  ]) {
+    const { html, visibile, ricco } = comunicazione(testo, opzioni);
+    assert.doesNotMatch(visibile, /<a /);
+    assert.match(visibile, /…$/);
+    assert.match(html, /data-espandi="1"/);
+    assert.match(html, /data-html="[^"]*&lt;a href=/);
+    assert.match(ricco.html,
+      /<a href="https:\/\/example\.org\/a" target="_blank" rel="noopener noreferrer">Avviso<\/a>/);
+  }
+});
+
+test("a short notice blocks unsupported schemes, scripts and event attributes", () => {
+  const { visibile } = comunicazione(
+    '<p onclick="x()"><script>x()</script><a href="javascript:x()">uno</a>' +
+    '<a href="data:text/html,x">due</a><a href="mailto:a@example.org">tre</a>' +
+    '<a href="https://example.org/" onmouseover="x()">quattro</a></p>');
+  assert.equal(visibile,
+    'tre<a href="https://example.org/" target="_blank" rel="noopener noreferrer">quattro</a>');
+});

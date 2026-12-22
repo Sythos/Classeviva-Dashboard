@@ -14,7 +14,7 @@ CVV Dashboard usa etichette in italiano, come nella card. I simboli restano acca
 | ★ | Scrutini | Pagelle e pagellini pubblicati. Puoi scaricarli dalla card. |
 | 📝 | Compiti | Compiti assegnati, per data. |
 | ⏱ | Assenze e Ritardi | Assenze, ritardi e uscite dell'anno, dalla più recente. Verde indica giustificata, rosso indica da giustificare. La vista è in sola lettura. |
-| ☎ | Colloqui | Slot di ricevimento dei docenti per oggi e i 27 giorni dopo. La vista è in sola lettura e per gli account genitore. Un colloquio prenotato mostra lo stato **Prenotato**. Apri la riga per vedere i dettagli che il registro restituisce, come docente, materia, data, orario, luogo e modalità. Un link di riunione e i messaggi compaiono solo se il registro li restituisce. |
+| ☎ | Colloqui | Slot di ricevimento dei docenti per oggi e i 27 giorni dopo. La vista è in sola lettura e per gli account genitore. Un colloquio prenotato mostra lo stato **Prenotato**. Apri la riga per vedere i dettagli che il registro restituisce, come docente, materia, data, orario, luogo e modalità. Un link di riunione e i messaggi compaiono solo se il registro li restituisce. Se la lettura non riesce, le righe salvate restano visibili con un avviso e sono segnate come non aggiornate. |
 
 ## Esempi
 
@@ -89,7 +89,7 @@ massimo: 10
 
 ## Voti e comunicazioni
 
-I voti usano una scala di colore dal rosso al verde. Il testo della Bacheca è formattato per la visualizzazione. I link si aprono in una nuova scheda del browser. La card non esegue script contenuti in una comunicazione.
+I voti usano una scala di colore dal rosso al verde. Il testo della Bacheca è formattato per la visualizzazione. I link si aprono in una nuova scheda del browser. Una comunicazione breve mostra subito i link attivi. In una comunicazione lunga, selezionare **Leggi tutto** per usare i link. La card non esegue script contenuti in una comunicazione.
 
 **Leggi tutto** mostra l'anteprima completa e non segna la comunicazione come letta. Una comunicazione non letta ha il pulsante **Segna come letta** o **Apri (la segna come letta)**. Questo pulsante la segna come letta nel registro ClasseViva. Aprire una pagella da questa card non registra la presa visione.
 
