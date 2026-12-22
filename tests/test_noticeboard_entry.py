@@ -8,6 +8,7 @@ import asyncio
 import pathlib
 import textwrap
 import unittest
+from datetime import date
 from types import SimpleNamespace
 
 _BASE = pathlib.Path(__file__).resolve().parent.parent / "custom_components" / "cvv_dashboard"
@@ -28,15 +29,26 @@ class FakeApi:
 
 
 class FakeCoordinator:
-    def __init__(self, testo, letto=False, pub_id="100"):
+    def __init__(self, testo, letto=False, pub_id="100", data="2026-10-01"):
         self.api = FakeApi(testo)
         self.data = {"noticeboard": [
-            {"pubId": pub_id, "evtCode": "CF", "readStatus": letto, "cntTitle": "T", "text": ""}
+            {"pubId": pub_id, "evtCode": "CF", "readStatus": letto, "cntTitle": "T", "text": "",
+             "pubDT": data}
         ]}
         self.aggiornamenti = 0
 
     def async_set_updated_data(self, data):
         self.aggiornamenti += 1
+
+
+def _regola_anno():
+    """Load the real school-year rule of the sensor module."""
+    sorgente = (_BASE / "sensor.py").read_text(encoding="utf-8")
+    inizio = sorgente.index("def _in_school_year(")
+    fine = sorgente.index("async def async_setup_entry", inizio)
+    spazio = {"date": date}
+    exec(sorgente[inizio:fine], spazio)
+    return spazio["_in_school_year"]
 
 
 def _carica(istanze, anni=None):
@@ -53,6 +65,7 @@ def _carica(istanze, anni=None):
         return chiave, anni[chiave]
 
     spazio = {
+        "_in_school_year": _regola_anno(),
         "anno_effettivo": lambda coordinator: 2026,
         "_coordinatore_anno": coordinatore_anno,
         "hass": object(),
@@ -144,8 +157,8 @@ class NoticeboardYearTests(unittest.TestCase):
     def setUp(self):
         self.a = FakeCoordinator("testo A")
         self.b = FakeCoordinator("testo B")
-        self.a_2025 = FakeCoordinator("testo A 2025")
-        self.b_2025 = FakeCoordinator("testo B 2025")
+        self.a_2025 = FakeCoordinator("testo A 2025", data="2025-10-01")
+        self.b_2025 = FakeCoordinator("testo B 2025", data="2025-10-01")
         self.tutti = (self.a, self.b, self.a_2025, self.b_2025)
         self.servizio = _carica(
             {"a": self.a, "b": self.b}, {"a:2025": self.a_2025, "b:2025": self.b_2025}
@@ -176,6 +189,55 @@ class NoticeboardYearTests(unittest.TestCase):
                 with self.assertRaises(HomeAssistantError):
                     _chiama(self.servizio, pub_id="100", **dati)
                 self.assertEqual(self._letti(), [])
+
+
+def _voce(codice, data):
+    return {"pubId": "100", "evtCode": codice, "readStatus": False, "cntTitle": codice,
+            "pubDT": data}
+
+
+class NoticeboardMatchTests(unittest.TestCase):
+    """One list holds notices of more than one school year."""
+
+    def _prova(self, voci):
+        coordinatore = FakeCoordinator("testo")
+        coordinatore.data["noticeboard"] = voci
+        return coordinatore, _carica({"a": coordinatore}, {"a:2025": coordinatore})
+
+    def _rifiutata(self, voci, pub_id="100", **dati):
+        coordinatore, servizio = self._prova(voci)
+        with self.assertRaises(HomeAssistantError) as errore:
+            _chiama(servizio, pub_id=pub_id, entry_id="a", **dati)
+        self.assertEqual(coordinatore.api.chiamate, [])
+        self.assertEqual(coordinatore.aggiornamenti, 0)
+        self.assertFalse(any(v["readStatus"] for v in voci))
+        return str(errore.exception)
+
+    def test_only_the_notice_of_the_requested_year_is_sent(self):
+        for anno, codice in ((2025, "OLD"), (2026, "NEW")):
+            with self.subTest(anno=anno):
+                voci = [_voce("NEW", "2026-09-01T08:00:00"), _voce("OLD", "2026-08-31T08:00:00")]
+                coordinatore, servizio = self._prova(voci)
+                esito = _chiama(servizio, pub_id="100", entry_id="a", anno=anno)
+                self.assertEqual(coordinatore.api.chiamate, [(codice, "100")])
+                self.assertEqual(esito["titolo"], codice)
+                self.assertEqual([v["cntTitle"] for v in voci if v["readStatus"]], [codice])
+
+    def test_missing_invalid_or_other_year_date_stops_the_write(self):
+        for data in (None, "", "non una data", "2026-13-01", "2025-08-31", "2026-09-01"):
+            with self.subTest(data=data):
+                errore = self._rifiutata([_voce("CF", data)], anno=2025)
+                self.assertIn("data assente, non valida", errore)
+
+    def test_unknown_id_stops_the_write(self):
+        errore = self._rifiutata([_voce("CF", "2025-10-01")], pub_id="999", anno=2025)
+        self.assertIn("non trovata", errore)
+
+    def test_two_matches_stop_the_write(self):
+        voci = [_voce("CF", "2025-10-01"), _voce("AL", "2025-11-01")]
+        for dati in ({"anno": 2025}, {}):
+            with self.subTest(dati=dati):
+                self.assertIn("più voci", self._rifiutata(voci, **dati))
 
 
 class CardBindingTests(unittest.TestCase):
