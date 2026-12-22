@@ -64,9 +64,9 @@ Replace the account values with the values from your entity IDs. Change `v=0.4.2
 
 If you omit `studenti`, the panel shows all configured accounts in alphabetical order. Do not use both the automatic sidebar option and a manual panel with the same path.
 
-## HACS update alert
+## Update alert
 
-On a version that supports this function, HACS can show a yellow **!** before the student name on each card and in the student selector. Select it to open the Home Assistant Updates page. HACS must report an update, and the Home Assistant user must have administrator access. Older releases may not have this function.
+A yellow **!** can appear before the student name on each card and in the student selector. Select it to open **Settings > Updates**. The Marketplace must report an update, and the Home Assistant user must have administrator access.
 
 ## Separate academic years
 
