@@ -56,7 +56,7 @@ from .const import (
 )
 from .coordinator import CvvDashboardCoordinator, _rimuovi_timer_422
 from .download import CvvDashboardDownloadView
-from .sensor import anno_effettivo, card_data
+from .sensor import _in_school_year, anno_effettivo, card_data
 from .talks import link_prenotato, messaggi_prenotato
 
 _LOGGER = logging.getLogger(__name__)
@@ -532,34 +532,56 @@ def _registra_servizi(hass: HomeAssistant) -> None:
                 "Indica entry_id: ci sono più configurazioni CVV Dashboard."
             )
 
-        for coordinator in istanze.values():
-            for c in (coordinator.data or {}).get("noticeboard", []):
-                if str(c.get("pubId")) != pub_id:
-                    continue
-                testo = await coordinator.api.leggi_comunicazione(
-                    c.get("evtCode"), c.get("pubId")
+        trovate = [
+            (coordinator, c)
+            for coordinator in istanze.values()
+            for c in (coordinator.data or {}).get("noticeboard", [])
+            if str(c.get("pubId")) == pub_id
+        ]
+        if not trovate:
+            raise HomeAssistantError(f"Comunicazione {pub_id} non trovata in bacheca.")
+        # La lettura scrive sul registro e la bacheca contiene tutti gli anni:
+        # prima della chiamata serve una sola voce, dell'anno richiesto.
+        anno = call.data.get("anno")
+        if anno is not None:
+            trovate = [
+                (coordinator, c)
+                for coordinator, c in trovate
+                if _in_school_year(c.get("pubDT"), anno)
+            ]
+            if not trovate:
+                raise HomeAssistantError(
+                    f"Comunicazione {pub_id}: data assente, non valida o fuori "
+                    "dall'anno scolastico richiesto."
                 )
-                if testo is None:
-                    raise HomeAssistantError(
-                        f"Comunicazione {pub_id} non leggibile da ClasseViva."
-                    )
-                # Il testo viene messo nei dati in memoria ma NON si forza un
-                # aggiornamento: rinfrescare qui farebbe sparire la comunicazione
-                # dall'elenco "da leggere" nell'istante in cui la si apre, prima
-                # di poterla leggere. Il portale la segna come letta: lo stesso
-                # stato va in memoria e ai sensori, senza nuova richiesta. La card
-                # tiene visibile la comunicazione aperta finche' non si cambia vista.
-                c["text"] = testo
-                c["readStatus"] = True
-                coordinator.async_set_updated_data(coordinator.data)
-                return {
-                    "titolo": c.get("cntTitle"),
-                    "data": (c.get("pubDT") or "")[:10],
-                    "testo": testo,
-                    "allegati": [a.get("fileName") for a in c.get("attachments", [])],
-                }
+        if len(trovate) > 1:
+            raise HomeAssistantError(
+                f"Comunicazione {pub_id}: più voci con lo stesso ID in bacheca."
+            )
 
-        raise HomeAssistantError(f"Comunicazione {pub_id} non trovata in bacheca.")
+        coordinator, c = trovate[0]
+        testo = await coordinator.api.leggi_comunicazione(
+            c.get("evtCode"), c.get("pubId")
+        )
+        if testo is None:
+            raise HomeAssistantError(
+                f"Comunicazione {pub_id} non leggibile da ClasseViva."
+            )
+        # Il testo viene messo nei dati in memoria ma NON si forza un
+        # aggiornamento: rinfrescare qui farebbe sparire la comunicazione
+        # dall'elenco "da leggere" nell'istante in cui la si apre, prima
+        # di poterla leggere. Il portale la segna come letta: lo stesso
+        # stato va in memoria e ai sensori, senza nuova richiesta. La card
+        # tiene visibile la comunicazione aperta finche' non si cambia vista.
+        c["text"] = testo
+        c["readStatus"] = True
+        coordinator.async_set_updated_data(coordinator.data)
+        return {
+            "titolo": c.get("cntTitle"),
+            "data": (c.get("pubDT") or "")[:10],
+            "testo": testo,
+            "allegati": [a.get("fileName") for a in c.get("attachments", [])],
+        }
 
     hass.services.async_register(
         DOMAIN,
