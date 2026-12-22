@@ -730,6 +730,49 @@ class NoticeboardStateTests(unittest.TestCase):
         self.assertEqual(bacheca["attributes"]["stato_dati"], "ok")
         self.assertFalse(bacheca["attributes"]["obsoleto"])
 
+    def test_the_read_status_is_the_same_for_the_counter_the_list_and_the_post(self):
+        stati = {1: {}, 2: {"readStatus": None}, 3: {"readStatus": "false"},
+                 4: {"readStatus": False}, 5: {"readStatus": "boh"}, 6: {"readStatus": True}}
+        account = _Account()
+        account.risposte[(NOW, "noticeboard")] = (200, {"items": [
+            {"pubId": numero, "evtCode": "CF", "pubDT": "2026-10-07T08:00:00", **stato}
+            for numero, stato in stati.items()
+        ]})
+        url_chiamati = []
+
+        def post(url, headers=None):
+            url_chiamati.append(url)
+            return _RispostaDettaglio()
+
+        account.coordinator.api._session = types.SimpleNamespace(post=post)
+        account.aggiorna()
+        attesi = {1: None, 2: None, 3: False, 4: False, 5: None, 6: True}
+        scheda = account.card()["entita"]["bacheca"]
+        for bacheca in (self._bacheca(account), scheda):
+            self.assertEqual(
+                {i["pub_id"]: i["letto"] for i in bacheca["attributes"]["items"]}, attesi
+            )
+            self.assertEqual(int(bacheca["state"]), 2)
+        self.assertEqual(len(url_chiamati), 1)
+        self.assertTrue(url_chiamati[0].endswith("/noticeboard/read/CF/6/101"))
+
+    def test_a_notice_text_that_is_not_a_string_does_not_stop_the_card(self):
+        for testo in (5, True, ["x"], {"a": "x"}):
+            with self.subTest(testo=testo):
+                account = _Account()
+                account.aggiorna()
+                account.risposte[(NOW, "noticeboard")] = (200, {"items": [
+                    {"pubId": 2, "pubDT": "2026-10-07T08:00:00", "text": testo},
+                ]})
+                data = account.aggiorna()
+                self.assertEqual(data["noticeboard_stato"], "errore")
+                bacheca = account.card()["entita"]["bacheca"]
+                self.assertEqual([i["pub_id"] for i in bacheca["attributes"]["items"]], [1])
+                # a value already in memory does not reach len() or the slice
+                data["noticeboard"][0]["text"] = testo
+                bacheca = account.card()["entita"]["bacheca"]
+                self.assertEqual(bacheca["attributes"]["items"][0]["testo"], "")
+
     def test_a_valid_empty_answer_clears_the_old_notices(self):
         account = _Account()
         account.aggiorna()
@@ -790,6 +833,21 @@ class NoticeboardStateTests(unittest.TestCase):
         b.aggiorna()
         self.assertEqual(self._bacheca(a)["attributes"]["items"], [])
         self.assertFalse(self._bacheca(a)["attributes"]["obsoleto"])
+
+
+class _RispostaDettaglio:
+    """Answer of the REST notice detail."""
+
+    status = 200
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *errore):
+        return False
+
+    async def json(self, content_type=None):
+        return {"item": {"text": "testo"}}
 
 
 class YearNotStartedTests(unittest.TestCase):

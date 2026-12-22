@@ -13,6 +13,11 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The unread counter, the notice list, and the automatic text read now use the same read status.
+- The integration reads a notice text automatically only if the notice is certainly read.
+- A notice with an absent or unknown read status does not count as unread. You can still open it.
+- The string value `false` no longer counts as read.
+- A notice text that is not a string makes the noticeboard read invalid. The card still loads.
 - A passive check now confirms a note read only with the row that has the same event code and ID.
 - A different note or the length of the list cannot confirm a read.
 - The result is uncertain if that row is missing or if the rows with that ID disagree.

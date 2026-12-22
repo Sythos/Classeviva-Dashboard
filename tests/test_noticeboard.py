@@ -196,5 +196,46 @@ class NoticeDetailShapeTests(unittest.TestCase):
         self.assertEqual([x.get("text") for x in comunicazioni], [None, "testo"])
 
 
+class ReadStatusTests(unittest.TestCase):
+    """Only a certain read status allows the automatic POST."""
+
+    LETTE = (True, 1, "true", "TRUE", " 1 ")
+    NON_LETTE = (False, 0, "false", "False", "0")
+    SCONOSCIUTE = (None, "", "yes", "read", 2, -1, 1.0, [], [True], {})
+
+    def test_recognized_and_unknown_values(self):
+        for valori, atteso in (
+            (self.LETTE, True), (self.NON_LETTE, False), (self.SCONOSCIUTE, None),
+        ):
+            for valore in valori:
+                with self.subTest(valore=valore):
+                    self.assertIs(api.stato_lettura({"readStatus": valore}), atteso)
+        self.assertIsNone(api.stato_lettura({}))
+
+    def _post(self, voce):
+        """URLs of the POST requests that the automatic text read sends."""
+        url_chiamati = []
+
+        def post(url, headers=None):
+            url_chiamati.append(url)
+            return _Risposta(200, {"item": {"text": "testo"}})
+
+        c = _client(types.SimpleNamespace(post=post), None)
+        _esegui(c._aggiungi_testi([{"pubId": 7, "evtCode": "CF", **voce}]))
+        return url_chiamati
+
+    def test_a_certain_read_notice_gets_one_post_for_that_notice(self):
+        url = f"https://{BASE_HOST}/rest/v1/students/1/noticeboard/read/CF/7/101"
+        for valore in self.LETTE:
+            with self.subTest(valore=valore):
+                self.assertEqual(self._post({"readStatus": valore}), [url])
+
+    def test_unread_unknown_or_absent_status_gets_no_post(self):
+        for valore in self.NON_LETTE + self.SCONOSCIUTE:
+            with self.subTest(valore=valore):
+                self.assertEqual(self._post({"readStatus": valore}), [])
+        self.assertEqual(self._post({}), [])
+
+
 if __name__ == "__main__":
     unittest.main()

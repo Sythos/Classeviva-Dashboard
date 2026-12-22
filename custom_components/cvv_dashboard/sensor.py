@@ -42,7 +42,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .absences import ordina as ordina_assenze
-from .api import parse_anno
+from .api import parse_anno, stato_lettura
 from .const import DOMAIN
 from .coordinator import CvvDashboardCoordinator
 from .download import DOWNLOAD_URL
@@ -306,7 +306,7 @@ class NoticeboardSensor(_Base):
 
     @property
     def native_value(self):
-        return sum(1 for i in self._data.get("noticeboard", []) if not i.get("readStatus", True))
+        return sum(1 for i in self._data.get("noticeboard", []) if stato_lettura(i) is False)
 
     @property
     def extra_state_attributes(self):
@@ -332,12 +332,12 @@ class NoticeboardSensor(_Base):
             non_lette = [
                 (indice, c)
                 for indice, c in enumerate(tutte_le_com)
-                if not c.get("readStatus", True)
+                if stato_lettura(c) is False
             ]
             lette_recenti = [
                 (indice, c)
                 for indice, c in enumerate(tutte_le_com)
-                if c.get("readStatus", True)
+                if stato_lettura(c) is not False
             ][:item_limit]
             priorita = non_lette + lette_recenti
 
@@ -379,7 +379,9 @@ class NoticeboardSensor(_Base):
                         ),
                     }
                 )
-            testo_originale = c.get("text") or ""
+            testo_originale = c.get("text")
+            if not isinstance(testo_originale, str):
+                testo_originale = ""
             limite_testo = (
                 len(testo_originale)
                 if text_limit is None
@@ -388,7 +390,8 @@ class NoticeboardSensor(_Base):
             item = {
                 "data": (c.get("pubDT") or "")[:10],
                 "titolo": c.get("cntTitle"),
-                "letto": bool(c.get("readStatus")),
+                # None: stato sconosciuto, ne' letta ne' da leggere
+                "letto": stato_lettura(c),
                 # cntValidInRange: la comunicazione è ancora nel suo periodo
                 # di validità. Le scadute restano in bacheca, come sul sito.
                 "attiva": bool(c.get("cntValidInRange")),
@@ -854,7 +857,7 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
         byte_budget=None,
     )
     board_items = board_attributes["items"]
-    board_value = sum(1 for item in board_items if not item.get("letto", True))
+    board_value = sum(1 for item in board_items if item.get("letto") is False)
 
     note_attributes = notes_sensor._attributes(limit=None, text_limit=None)
     if year_start is not None:
