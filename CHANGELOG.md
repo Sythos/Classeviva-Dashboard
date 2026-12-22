@@ -7,6 +7,11 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- An absence record without a valid date is now ignored. The valid records stay.
+- An absence list with only invalid records is now an error. The last good list stays.
+- Only the values `true` and `false` of the register give a confirmed justification state.
+- All other values show as `Stato non confermato`. The text `false` no longer shows as justified.
+- The absence counter does not include these records. The new attribute `non_confermate` counts them.
 - An invalid homework row from the portal no longer hides the valid Agenda copy.
 - A homework row must have a real date and a subject or a text.
 - A homework answer without a usable row shows as a data error. The saved rows stay.
