@@ -11,6 +11,8 @@ Each section has the version number and the date of the release.
 - A failed request for that year does not restart the three-hour wait.
 - Errors of the web login and of the previous-year sign-on do not contain remote text or addresses.
 - These errors keep the HTTP status and the type of the exception for diagnosis.
+- A malformed item in the noticeboard answer does not stop the update of the other data.
+- The sensor then keeps the last good noticeboard list and sets `obsoleto` to true.
 
 ## 0.4.22 - 2026-12-21
 
