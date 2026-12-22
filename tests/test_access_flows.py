@@ -48,6 +48,9 @@ class _Reindirizza(_Risposta):
 class _Coordinatore:
     """Stands for CvvDashboardCoordinator: one student."""
 
+    successo_a = None
+    errore_a = None
+
     def __init__(self, nome):
         self.nome = nome
         self.data = {
@@ -409,10 +412,7 @@ class CardDataYearTests(unittest.TestCase):
         self.hass.coord_a.api.anni_disponibili = mock.Mock(return_value=[2026])
         self.hass.coord_b.api.anni_disponibili = mock.Mock(return_value=[2026, 2025])
         self.hass.coord_b_anno.async_refresh = mock.AsyncMock()
-        self.hass.coord_b_anno.last_update_success = True
-        self.hass.data[_DOMINIO]["_anni"]["entry_b:2025"].update(
-            ts=None, errore=None, lock=asyncio.Lock()
-        )
+        self.hass.data[_DOMINIO]["_anni"]["entry_b:2025"].update(lock=asyncio.Lock())
 
     def _chiama(self, utente, entity_id, anno):
         connessione = mock.Mock()

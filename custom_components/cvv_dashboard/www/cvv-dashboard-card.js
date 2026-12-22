@@ -588,6 +588,11 @@ class CvvDashboardCard extends HTMLElement {
     this._datiEntita = null;
     this._nome = "";
     this._richiesta = null;
+    // esito dell'ultimo aggiornamento sul server e momento della nuova richiesta
+    this._aggiornamento = null;
+    this._riprovaAlle = null;
+    this._timerRiprova = null;
+    this._ripresa = false;
     this._annoUtente = null;
     this._anniServer = [];
     this._anniConfermati = false;
@@ -607,6 +612,7 @@ class CvvDashboardCard extends HTMLElement {
     this._datiEntita = null;
     this._richiesta = null;
     this._nome = "";
+    this._azzeraAggiornamento();
     this._anniServer = [];
     this._anniConfermati = false;
     this._annoUtente = this._config.selettore_anno === false ? null : leggiAnnoSalvato(this._chiaveAnno());
@@ -630,10 +636,48 @@ class CvvDashboardCard extends HTMLElement {
     if (!this._aggiornaAvviso) this._aggiornaAvviso = () => this._sincronizzaAvviso();
     avvisoHacs.ascoltatori.add(this._aggiornaAvviso);
     this._sincronizzaAvviso();
+    this._programmaRiprova();
   }
 
   disconnectedCallback() {
     if (this._aggiornaAvviso) avvisoHacs.ascoltatori.delete(this._aggiornaAvviso);
+    this._fermaRiprova();
+  }
+
+  _fermaRiprova() {
+    if (this._timerRiprova !== null) clearTimeout(this._timerRiprova);
+    this._timerRiprova = null;
+  }
+
+  _azzeraAggiornamento() {
+    this._fermaRiprova();
+    this._aggiornamento = null;
+    this._riprovaAlle = null;
+  }
+
+  /** Dopo la pausa del server richiede di nuovo i dati: un anno su richiesta non ha sensori. */
+  _programmaRiprova() {
+    this._fermaRiprova();
+    if (this._riprovaAlle === null || this.isConnected === false) return;
+    this._timerRiprova = setTimeout(() => {
+      this._timerRiprova = null;
+      this._riprovaAlle = null;
+      this._impronta = null;
+      this._richiesta = null;
+      // i dati gia' a video restano, con il loro avviso, fino alla risposta
+      this._ripresa = true;
+      if (this._hass) this.hass = this._hass;
+      this._ripresa = false;
+    }, Math.max(0, this._riprovaAlle - Date.now()));
+  }
+
+  _htmlAggiornamento() {
+    if (!this._aggiornamento || this._aggiornamento.stato !== "errore") return "";
+    const quando = String(this._aggiornamento.ultimo || "");
+    const ultimo = quando
+      ? ` Ultimo aggiornamento riuscito: ${quando.slice(8, 10)}/${quando.slice(5, 7)}/${quando.slice(0, 4)} alle ${quando.slice(11, 16)}.`
+      : "";
+    return `<div class="avviso-dati" role="status">Aggiornamento dell'anno non riuscito: i dati mostrati non sono aggiornati.${this._esc(ultimo)}</div>`;
   }
 
   _sincronizzaAvviso() {
@@ -645,6 +689,7 @@ class CvvDashboardCard extends HTMLElement {
     avvisoHacs.aggiorna(hass);
     const scelto = this._selezionaAnno();
     if (!scelto) {
+      this._azzeraAggiornamento();
       this._annoLink = null;
       if (!this._config.anno_scolastico) {
         const ent = this._entita();
@@ -664,6 +709,7 @@ class CvvDashboardCard extends HTMLElement {
       return;
     }
     if (scelto.nonDisponibile) {
+      this._azzeraAggiornamento();
       this._impronta = `anno-mancante-${scelto.anno}`;
       this._datiEntita = null;
       this._mostraMessaggio(this._config.voti
@@ -681,8 +727,13 @@ class CvvDashboardCard extends HTMLElement {
     if (impronta === this._impronta || impronta === this._richiesta) return;
     this._impronta = impronta;
     this._richiesta = impronta;
-    this._datiEntita = null;
-    this._mostraMessaggio(`Caricamento anno scolastico ${annoEtichetta(scelto.anno)}…`, true);
+    this._fermaRiprova();
+    this._riprovaAlle = null;
+    if (!this._ripresa) {
+      this._aggiornamento = null;
+      this._datiEntita = null;
+      this._mostraMessaggio(`Caricamento anno scolastico ${annoEtichetta(scelto.anno)}…`, true);
+    }
 
     // Con la connessione non ancora pronta callWS puo' fallire subito, senza promessa:
     // l'errore segue lo stesso percorso di un errore di rete e la pagina si riprova.
@@ -710,6 +761,13 @@ class CvvDashboardCard extends HTMLElement {
         this.hass = this._hass;
         return;
       }
+      this._aggiornamento = risposta.aggiornamento || null;
+      const attesa = this._aggiornamento && this._aggiornamento.riprova_tra;
+      if (attesa > 0) {
+        // un secondo in piu': la pausa del server deve essere finita
+        this._riprovaAlle = Date.now() + (attesa + 1) * 1000;
+        this._programmaRiprova();
+      }
       this._datiEntita = { ...(risposta.entita || {}) };
       const esplicite = this._entita();
       for (const chiave of Object.keys(esplicite)) {
@@ -732,6 +790,7 @@ class CvvDashboardCard extends HTMLElement {
     }).catch((err) => {
       if (this._impronta !== impronta) return;
       this._richiesta = null;
+      this._aggiornamento = null;
       if (err && err.code === "unknown_command") {
         if (!this._config.anno_scolastico) {
           this._datiEntita = this._entita();
@@ -992,6 +1051,7 @@ class CvvDashboardCard extends HTMLElement {
                 .join("")}</div>`
             : ""
         }
+        ${this._htmlAggiornamento()}
         <div class="corpo ${verso}">${corpi[this._vista]()}</div>
         ${this._config.versione ? `<div class="versione">card v${VERSIONE}</div>` : ""}
       </div>
