@@ -190,6 +190,12 @@ class RequestTests(unittest.TestCase):
             self.assertEqual(esito, ("incerta", ""))
             self.assertEqual(len(sessione.chiamate), 1)
 
+    def test_an_answer_without_the_event_id_is_uncertain(self):
+        for evento in ({}, {"evtText": "test"}, {"evtId": None, "evtText": "test"}):
+            esito, sessione, _ = _invia(_Risposta(corpo={"event": evento}))
+            self.assertEqual(esito, ("incerta", ""))
+            self.assertEqual(len(sessione.chiamate), 1)
+
     def test_only_status_200_confirms_the_read(self):
         corpo = {"event": {"evtId": 55, "evtText": "test"}}
         for stato in (201, 302, 500, 503):
@@ -365,6 +371,15 @@ class CoordinatorTests(unittest.TestCase):
         c = _coordinatore(portale, _note(_bottone("55")))
         self.assertEqual(_leggi(c), {"esito": "letta", "testo": ""})
         self.assertTrue(c.data["note_web"][0]["letta"])
+
+    def test_a_read_without_text_stays_unread_if_the_new_list_says_unread(self):
+        portale = _Web([_note(_bottone("55")), _note(_bottone("55"))], ("ok", ""))
+        c = _coordinatore(portale, _note(_bottone("55")))
+        self.assertEqual(_leggi(c), {"esito": "incerta", "testo": ""})
+        self.assertFalse(c.data["note_web"][0]["letta"])
+        self.assertEqual(_attributi(c)["da_leggere"], 1)
+        self.assertEqual(c.pubblicazioni, 0)
+        portale.async_segna_nota_letta.assert_awaited_once()
 
     def test_two_clicks_at_the_same_time_send_one_request(self):
         portale = _Web([_note(_bottone("55"))])
