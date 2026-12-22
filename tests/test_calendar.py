@@ -140,5 +140,35 @@ class LessonsCalendarTest(unittest.TestCase):
         self.assertEqual([e.summary for e in entita._all_events()], ["Materia"])
 
 
+def _carica_compiti():
+    """Load the real homeworks.py, next to the stub of the other tests."""
+    spec = importlib.util.spec_from_file_location(
+        "cvv_cal_pkg.homeworks_reale", _DIR / "homeworks.py"
+    )
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+class HomeworkCalendarTest(unittest.TestCase):
+    def test_invalid_portal_date_keeps_the_agenda_event(self):
+        entita = calendario.CvvDashboardCalendar.__new__(calendario.CvvDashboardCalendar)
+        entita._tipi = {"compiti"}
+        entita.coordinator = types.SimpleNamespace(data={
+            "compiti": [{"evtId": 1, "expiryDate": "2026-02-31", "homeworkDesc": "Portal"}],
+            "agenda": [{
+                "evtId": 1, "tipo": "compiti", "evtCode": "AGHW",
+                "evtDatetimeBegin": "2099-10-08", "notes": "Agenda",
+            }],
+        })
+        with mock.patch.object(
+            calendario, "normalizza_compiti", _carica_compiti().normalizza
+        ):
+            eventi = entita._all_events()
+        self.assertEqual(
+            [(e.start, e.description) for e in eventi], [(date(2099, 10, 8), "Agenda")]
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

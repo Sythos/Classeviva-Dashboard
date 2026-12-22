@@ -298,7 +298,7 @@ class StaleStatusTests(unittest.TestCase):
     """The card data marks Agenda and homework rows that are not current."""
 
     EVENTO = {"evento_id": 1, "start": "2026-10-06T08:00:00", "tipo": "nota"}
-    COMPITO = {"evtId": 5, "expiryDate": "2026-10-07"}
+    COMPITO = {"evtId": 5, "expiryDate": "2026-10-07", "homeworkDesc": "Test"}
 
     def _account(self):
         account = _Account()
@@ -359,6 +359,18 @@ class StaleStatusTests(unittest.TestCase):
         for chiave, attributi in self._stati(account).items():
             self.assertEqual(attributi["stato_dati"], "errore", chiave)
             self.assertTrue(attributi["items"], chiave)
+
+    def test_invalid_portal_row_keeps_the_agenda_copy_in_the_card(self):
+        account = self._account()
+        account.pagine[(NOW, "agenda")] = [
+            {"evento_id": 5, "start": "2026-10-08T08:00:00", "tipo": "compiti"}
+        ]
+        self.compiti["compiti"] = [dict(self.COMPITO, expiryDate="2026-02-31")]
+        account.aggiorna()
+        self.assertEqual(
+            [item["inizio"][:10] for item in self._stati(account)["compiti"]["items"]],
+            ["2026-10-08"],
+        )
 
     def test_failed_agenda_read_marks_the_homework_from_the_agenda(self):
         account = self._account()
