@@ -10,6 +10,9 @@ Each section has the version number and the date of the release.
 - A passive check now confirms a note read only with the row that has the same event code and ID.
 - A different note or the length of the list cannot confirm a read.
 - The result is uncertain if that row is missing or if the rows with that ID disagree.
+- An invalid homework row from the portal no longer hides the valid Agenda copy.
+- A homework row must have a real date and a subject or a text.
+- A homework answer without a usable row shows as a data error. The saved rows stay.
 - The Colloqui view no longer reads the values `false` and `0` as a booking.
 - A free slot no longer gets the booking flag of its frame. Only a flag of that slot marks it as booked.
 - An empty first grade page of the web portal now saves an empty first-read baseline.
