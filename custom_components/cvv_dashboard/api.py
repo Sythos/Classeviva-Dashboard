@@ -80,6 +80,15 @@ class CvvDashboardAuthError(Exception):
     """Credenziali errate o account bloccato."""
 
 
+class CvvDashboardLoginRifiutato(CvvDashboardAuthError):
+    """Il login ha risposto 422.
+
+    Puo' essere una password da cambiare dal portale, ma il registro risponde
+    cosi' anche a tratti con credenziali buone: per questo il coordinatore
+    riprova per un po' prima di chiedere la password.
+    """
+
+
 class CvvDashboardApiError(Exception):
     """Errore generico di comunicazione."""
 
@@ -98,6 +107,20 @@ def host_storico(server: str, anno: int) -> str:
     """Server di un anno concluso: web.spaggiari.eu, 2025 -> web25.spaggiari.eu."""
     nome, dominio = server.split(".", 1)
     return f"{nome}{anno % 100:02d}.{dominio}"
+
+
+_CODICI_422_CONSENTITI = {
+    # Risposta di ClasseViva già vista. Il testo restituito è costante:
+    # nessun carattere del valore remoto entra nel messaggio.
+    "120:<b>WsAuth</b>": "120: WsAuth",
+}
+
+
+def _codice_errore(data) -> str:
+    """Restituisce solo un codice 422 noto, mai testo remoto libero."""
+    errore = data.get("error") if isinstance(data, dict) else None
+    codice = _CODICI_422_CONSENTITI.get(errore) if isinstance(errore, str) else None
+    return f": {codice}" if codice else ""
 
 
 class CvvDashboardApi:
@@ -208,8 +231,9 @@ class CvvDashboardApi:
 
         # Il corpo della risposta non va nei messaggi: finirebbero nei log.
         if status == 422:
-            # Password scaduta / va cambiata dal portale
-            raise CvvDashboardAuthError("Login non processabile (422).")
+            # Password scaduta / va cambiata dal portale, oppure un rifiuto passeggero
+            codice = _codice_errore(data)
+            raise CvvDashboardLoginRifiutato(f"Login non processabile (422{codice}).")
         if status == 420:
             # temporaneo: riprovare piu' tardi, non chiedere di riautenticarsi
             raise CvvDashboardApiError(

@@ -156,6 +156,36 @@ class PortfolioYearTests(unittest.TestCase):
         self.assertEqual(vuoto.piani_anno(), [(client.server, None, False)])
 
 
+class ErrorCodeTests(unittest.TestCase):
+    def _messaggio(self, corpo):
+        sessione = _Sessione(422, json.dumps(corpo))
+        client = api.CvvDashboardApi(sessione, "G1234567X", "hunter2")
+        with self.assertRaises(api.CvvDashboardLoginRifiutato) as preso:
+            asyncio.run(client.login())
+        return str(preso.exception)
+
+    def test_422_shows_only_a_known_safe_error_code(self):
+        messaggio = self._messaggio({"error": "120:<b>WsAuth</b>", "message": "segreto"})
+        self.assertEqual(messaggio, "Login non processabile (422: 120: WsAuth).")
+        self.assertNotIn("segreto", messaggio)
+
+    def test_422_drops_unknown_or_private_remote_text(self):
+        for errore in (
+            "user g1234567x unknown",
+            "bad password hunter2",
+            "hunter\n2",
+            "OTP 482901",
+            "codice fiscale RSSMRA80A01H501U",
+            5,
+            None,
+        ):
+            with self.subTest(errore=errore):
+                self.assertEqual(
+                    self._messaggio({"error": errore}),
+                    "Login non processabile (422).",
+                )
+
+
 class FlowTests(unittest.TestCase):
     def test_setup_shows_a_known_error(self):
         for status, testo, errore in (

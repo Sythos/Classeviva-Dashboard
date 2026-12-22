@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import timedelta
 
 from homeassistant.core import HomeAssistant
@@ -39,8 +40,14 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import CvvDashboardApi, CvvDashboardAuthError, CvvDashboardApiError, parse_anno
-from .const import BASE_HOST, DOMAIN, UPDATE_MINUTES
+from .api import (
+    CvvDashboardApi,
+    CvvDashboardApiError,
+    CvvDashboardAuthError,
+    CvvDashboardLoginRifiutato,
+    parse_anno,
+)
+from .const import BASE_HOST, DOMAIN, TOLLERANZA_422, UPDATE_MINUTES
 from .first_read import STORE_VERSION, PrimaLettura, chiave_ambito
 from .lessons import intervallo as intervallo_lezioni
 from .notes import stato_nota, stessa_riga, trova
@@ -48,6 +55,17 @@ from .talks import intervallo
 from .web import CvvDashboardWebApi, CvvDashboardWebError, chiave_titolo
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _rimuovi_timer_422(hass: HomeAssistant, retry_scope: str) -> None:
+    """Rimuove il timer 422 di una voce e il contenitore quando è vuoto."""
+    chiave = f"{DOMAIN}_primo_422"
+    timer = hass.data.get(chiave)
+    if not isinstance(timer, dict):
+        return
+    timer.pop(retry_scope, None)
+    if not timer:
+        hass.data.pop(chiave, None)
 
 
 class CvvDashboardCoordinator(DataUpdateCoordinator):
@@ -61,6 +79,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         anno: int | None = None,
         condiviso: CvvDashboardCoordinator | None = None,
         server: str = BASE_HOST,
+        retry_scope: str | None = None,
     ) -> None:
         super().__init__(
             hass,
@@ -70,6 +89,8 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         )
         self.anno = anno
         self._condiviso = condiviso
+        # Identifica una voce Home Assistant senza usare credenziali nella chiave.
+        self._retry_scope = retry_scope or f"coordinator:{id(self)}"
         if condiviso is not None:
             server = condiviso.api.server
         self.api = CvvDashboardApi(
@@ -123,20 +144,53 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 if self._condiviso is not None and self.api.token:
                     self._condiviso.api.copia_sessione_da(self.api)
 
+    def _primi_422(self) -> dict:
+        """Ora del primo 422 per la voce Home Assistant.
+
+        Sta in hass.data: se il primo aggiornamento fallisce, Home Assistant
+        ricrea il coordinatore a ogni nuovo tentativo.
+        """
+        return self.hass.data.setdefault(f"{DOMAIN}_primo_422", {})
+
+    def _azzera_422(self) -> None:
+        _rimuovi_timer_422(self.hass, self._retry_scope)
+
+    def _rifiuto_persistente(self) -> bool:
+        """True se il login risponde 422 da troppo tempo: va chiesta la password."""
+        adesso = time.monotonic()
+        primo_422 = self._primi_422().setdefault(self._retry_scope, adesso)
+        if adesso - primo_422 < TOLLERANZA_422:
+            return False
+        # Dopo la riautenticazione si riparte da zero.
+        self._azzera_422()
+        return True
+
     async def _scarica_dati(self) -> dict:
         try:
             async with asyncio.timeout(30):
                 data = await self.api.async_fetch()
+        except CvvDashboardLoginRifiutato as err:
+            self.api.token = None
+            if self._rifiuto_persistente():
+                raise ConfigEntryAuthFailed(str(err)) from err
+            raise UpdateFailed(f"{err} Riprovo piu' tardi.") from err
         except CvvDashboardAuthError as err:
+            # Un risultato diverso da 422 interrompe la sequenza dei rifiuti 422.
+            self._azzera_422()
             # Solo credenziali rifiutate: qui la riautenticazione ci sta, perche'
             # senza intervento dell'utente non si va avanti. Il token scaduto
             # NON passa di qui: lo gestisce api.py rifacendo il login da solo.
             self.api.token = None
             raise ConfigEntryAuthFailed(str(err)) from err
         except CvvDashboardApiError as err:
+            self._azzera_422()
             raise UpdateFailed(str(err)) from err
         except Exception as err:  # noqa: BLE001
+            # anche il timeout: il conteggio dei 422 riparte
+            self._azzera_422()
             raise UpdateFailed(f"Errore imprevisto ClasseViva: {err}") from err
+
+        self._azzera_422()
 
         await self._aggiungi_voti_web(data)
         await self._segna_prima_lettura(data)
