@@ -27,6 +27,7 @@ class _Coordinator:
         self.hass = hass
         self.data = None
         self.config_entry = None
+        self.last_update_success = True
 
 
 class _CoordinatorEntity:
@@ -258,6 +259,83 @@ class SavedAgendaTests(unittest.TestCase):
         dati = account.aggiorna()
         self.assertEqual(dati["agenda_stato"], "ok")
         self.assertEqual(dati["agenda"], [])
+
+
+class StaleStatusTests(unittest.TestCase):
+    """The card data marks Agenda and homework rows that are not current."""
+
+    EVENTO = {"evento_id": 1, "start": "2026-10-06T08:00:00", "tipo": "nota"}
+    COMPITO = {"evtId": 5, "expiryDate": "2026-10-07"}
+
+    def _account(self):
+        account = _Account()
+        account.risposte[(NOW, "agenda")] = (200, {"agenda": []})
+        account.pagine[(NOW, "agenda")] = [self.EVENTO]
+        self.compiti = {"stato": "ok", "compiti": [self.COMPITO], "anno": "2026/2027",
+                        "fonte": NOW}
+
+        async def leggi_compiti(piani, student_id):
+            return self.compiti
+
+        account.coordinator.web.async_fetch_compiti = leggi_compiti
+        return account
+
+    def _stati(self, account):
+        entita = account.card()["entita"]
+        return {chiave: entita[chiave]["attributes"] for chiave in ("agenda", "compiti")}
+
+    def _sensore(self, account):
+        return sensor.AgendaSensor(account.coordinator, "entry").extra_state_attributes
+
+    def test_failed_reads_keep_the_rows_and_mark_them(self):
+        account = self._account()
+        account.aggiorna()
+        prima, prima_sensore = self._stati(account), self._sensore(account)
+        del account.pagine[(NOW, "agenda")]
+        self.compiti = None
+        account.aggiorna()
+        dopo = self._stati(account)
+        for chiave in ("agenda", "compiti"):
+            self.assertEqual(prima[chiave]["stato_dati"], "ok", chiave)
+            self.assertEqual(dopo[chiave]["stato_dati"], "errore", chiave)
+            for campo in ("items", "anno", "fonte"):
+                self.assertEqual(dopo[chiave][campo], prima[chiave][campo], (chiave, campo))
+        # only the status changes in the sensor: this change redraws the card
+        sensore = self._sensore(account)
+        self.assertEqual((prima_sensore["stato_dati"], sensore["stato_dati"]), ("ok", "errore"))
+        self.assertEqual(sensore["items"], prima_sensore["items"])
+
+        account.pagine[(NOW, "agenda")] = [self.EVENTO]
+        self.compiti = {"stato": "ok", "compiti": [self.COMPITO], "anno": "2026/2027"}
+        account.aggiorna()
+        self.assertEqual({v["stato_dati"] for v in self._stati(account).values()}, {"ok"})
+        self.assertEqual(self._sensore(account)["stato_dati"], "ok")
+
+    def test_failed_reads_without_saved_rows(self):
+        account = self._account()
+        del account.pagine[(NOW, "agenda")]
+        self.compiti = None
+        account.aggiorna()
+        for chiave, attributi in self._stati(account).items():
+            self.assertEqual((attributi["stato_dati"], attributi["items"]), ("errore", []), chiave)
+
+    def test_failed_full_refresh_marks_the_saved_rows(self):
+        account = self._account()
+        account.aggiorna()
+        account.coordinator.last_update_success = False
+        for chiave, attributi in self._stati(account).items():
+            self.assertEqual(attributi["stato_dati"], "errore", chiave)
+            self.assertTrue(attributi["items"], chiave)
+
+    def test_failed_agenda_read_marks_the_homework_from_the_agenda(self):
+        account = self._account()
+        account.pagine[(NOW, "agenda")] = [
+            {"evento_id": 2, "start": "2026-10-08T08:00:00", "tipo": "compiti"}
+        ]
+        account.aggiorna()
+        del account.pagine[(NOW, "agenda")]
+        account.aggiorna()
+        self.assertEqual(self._stati(account)["compiti"]["stato_dati"], "errore")
 
 
 class SharedFirstReadTests(unittest.TestCase):

@@ -346,6 +346,9 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 elif chiave == "agenda":
                     data["agenda_anno"] = vecchi.get("agenda_anno")
                     data["agenda_fonte"] = vecchi.get("agenda_fonte")
+                elif chiave == "compiti":
+                    data["compiti_anno"] = vecchi.get("compiti_anno")
+                    data["compiti_fonte"] = vecchi.get("compiti_fonte")
                 _LOGGER.debug("Sezione '%s' non aggiornata: tengo il dato precedente", chiave)
 
     async def _aggiungi_note_web(self, data: dict) -> None:
