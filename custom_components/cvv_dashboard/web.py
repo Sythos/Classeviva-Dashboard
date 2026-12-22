@@ -143,6 +143,8 @@ _RE_DATA = re.compile(r'class="voto_data cella_data">(?P<d>[^<]*)</span>')
 _RE_VALORE = re.compile(
     r'class="(?P<cls>[^"]*cella_div[^"]*)"[^>]*title="(?P<title>[^"]*)"[^>]*>\s*'
     r'<p[^>]*>(?P<val>.*?)</p>', re.S)
+# cella con un voto: i segnaposto della griglia hanno l'evento_id vuoto
+_RE_EVENTO_VOTO = re.compile(r'evento_id="[^"]+"')
 _RE_VAR_JS = r'var\s+{nome}\s*=\s*"([^"]*)"'
 
 # Pagina Note: tabella con Autore | Data | Nota | Tipo di nota.
@@ -264,6 +266,15 @@ def parse_voti(pagina: str, anno_inizio: int | None = None) -> dict:
 
     voti.sort(key=lambda v: (v["data"] or "", v["materia"]), reverse=True)
     return {"periodi": periodi, "voti": voti}
+
+
+def pagina_voti_vuota(pagina: str) -> bool:
+    """True se la pagina dei voti e' riconosciuta e non ha nessun voto.
+
+    Servono le schede dei periodi: una pagina diversa (errore, manutenzione) non
+    e' un elenco vuoto. Lo stesso vale se ci sono voti che il parser non legge.
+    """
+    return bool(_RE_SESSIONI.search(pagina)) and not _RE_EVENTO_VOTO.search(pagina)
 
 
 def _media(voti: list[dict]) -> float | None:
@@ -769,29 +780,38 @@ class CvvDashboardWebApi:
 
         Ogni piano e' (host, anno_di_inizio, e_anno_concluso): si prende il primo
         che restituisce almeno un voto.
+
+        "stato" e' "ok" se ci sono voti o se ogni pagina letta e' un elenco vuoto
+        valido; altrimenti e' "errore".
         """
         risultato: dict = {"voti": [], "periodi": {}, "media": None,
                            "medie_materia": [], "medie_periodo": {},
                            "anno": None, "fonte": None}
+        letture_valide = []
 
         for host, anno, storico in piani:
             pagina = await self._con_sessione(
                 host, storico, lambda: self._scarica_voti(host), "voti"
             )
             if pagina is None:
+                letture_valide.append(False)
                 continue
 
             dati = parse_voti(pagina, anno)
             if not dati["voti"]:
                 _LOGGER.debug("Nessun voto su %s (anno %s)", host, anno)
+                letture_valide.append(pagina_voti_vuota(pagina))
                 continue
 
             risultato.update(dati)
             risultato.update(calcola_medie(dati["voti"]))
             risultato["anno"] = f"{anno}/{anno + 1}" if anno else None
             risultato["fonte"] = host
+            risultato["stato"] = "ok"
             return risultato
 
+        valido = bool(letture_valide) and all(letture_valide)
+        risultato["stato"] = "ok" if valido else "errore"
         return risultato
 
     # ---------------------------------------------------------------- agenda
