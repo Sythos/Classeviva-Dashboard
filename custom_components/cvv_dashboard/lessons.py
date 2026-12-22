@@ -13,6 +13,9 @@ GIORNI_INDIETRO = 6
 # Le sole forme di data ammesse: ISO e compatta.
 _RE_DATA = re.compile(r"([0-9]{4})(-?)([0-9]{2})\2([0-9]{2})")
 
+# numero di periodo oppure HH:MM; la card usa la stessa regola
+_ORA = re.compile(r"([0-9]+)\s*(?::([0-5][0-9](?![0-9]))?.*)?")
+
 
 def intervallo(oggi: date) -> tuple[date, date]:
     """Primo e ultimo giorno letti: gli ultimi 6 giorni e oggi."""
@@ -87,12 +90,15 @@ def normalizza(body) -> list[dict]:
     return out
 
 
-def ora_ordine(ora) -> int:
-    """Chiave numerica dell'ora di una lezione: vuota o non numerica vale 0."""
-    try:
-        return int(str(ora).split(":")[0])
-    except (TypeError, ValueError):
-        return 0
+def ora_ordine(ora) -> tuple[int, int]:
+    """Chiave (ora, minuti) di una lezione; un numero di periodo vale (periodo, 0).
+
+    Un valore vuoto o non numerico vale (0, 0).
+    """
+    trovata = _ORA.fullmatch(str(ora).strip())
+    if trovata is None:
+        return 0, 0
+    return int(trovata[1]), int(trovata[2] or 0)
 
 
 def ordina(voci: list[dict]) -> list[dict]:
