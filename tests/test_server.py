@@ -138,11 +138,13 @@ class _Sessione:
 
     def __init__(self):
         self.indirizzi = []
+        self.anni = [2026]
 
     def _risposta(self, url):
         self.indirizzi.append(url)
         if "myportfolio" in url:
-            corpo = {"portfolio": {"items": [{"personalInfo": {"schoolYY": 2026}}]}}
+            voci = [{"personalInfo": {"schoolYY": a}} for a in self.anni]
+            corpo = {"portfolio": {"items": voci}}
         elif "AuthApi4" in url:
             corpo = {"data": {"auth": {"loggedIn": True}}}
         else:
@@ -263,6 +265,43 @@ class FlowTests(unittest.TestCase):
         risultato = asyncio.run(passo.async_step_init({const.CONF_ANNO: "2030"}))
         self.assertEqual(risultato["errors"], {const.CONF_ANNO: "anno_non_disponibile"})
         passo.hass.config_entries.async_update_entry.assert_not_called()
+
+    def _scelta(self, anno):
+        """Error of setup and of options for one year; None if the year is accepted."""
+        setup = self._setup(**{const.CONF_ANNO: anno})
+        passo = flusso.CvvDashboardOptionsFlow("e1")
+        passo.hass = _hass(_entry())
+        with mock.patch.object(flusso, "_sposta_registri"):
+            opzioni = asyncio.run(passo.async_step_init({const.CONF_ANNO: anno}))
+        errori = [r.get("errors", {}).get(const.CONF_ANNO) for r in (setup, opzioni)]
+        self.assertEqual(errori[0], errori[1], anno)
+        return errori[0]
+
+    def test_setup_and_options_accept_only_the_portfolio_years(self):
+        self.sessione.anni = [2026, 2025, 2023]
+        for anno, errore in (
+            ("2026", None),
+            ("2023", None),
+            ("2024", "anno_non_disponibile"),
+            ("2019", "anno_non_disponibile"),
+            ("2027", "anno_non_disponibile"),
+            ("abc", "anno_non_valido"),
+        ):
+            with self.subTest(anno=anno):
+                self.assertEqual(self._scelta(anno), errore)
+
+    def test_a_portfolio_with_one_year_also_accepts_the_previous_year(self):
+        for anno, errore in (("2026", None), ("2025", None), ("2024", "anno_non_disponibile")):
+            with self.subTest(anno=anno):
+                self.assertEqual(self._scelta(anno), errore)
+
+    def test_options_keep_a_stored_year_outside_the_portfolio(self):
+        entry = _entry(**{const.CONF_ANNO: 2019})
+        passo = flusso.CvvDashboardOptionsFlow("e1")
+        passo.hass = _hass(entry)
+        asyncio.run(passo.async_step_init({const.CONF_ANNO: "2019", const.CONF_PASSWORD: "n"}))
+        nuovi = passo.hass.config_entries.async_update_entry.call_args.kwargs["data"]
+        self.assertEqual(nuovi[const.CONF_ANNO], 2019)
 
     def test_options_without_changes_send_no_request(self):
         passo = flusso.CvvDashboardOptionsFlow("e1")
