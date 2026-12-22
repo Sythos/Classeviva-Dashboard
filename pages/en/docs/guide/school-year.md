@@ -36,6 +36,8 @@ The year menu appears when the card can use more than one year. Select an availa
 
 The card can load another year when you select it. It uses the existing login and keeps the data in cache for 30 minutes. The first load of an old year can take a few seconds.
 
+If a refresh of that year fails, the card keeps the saved data and shows a warning. The integration waits five minutes before the next attempt. A successful refresh removes the warning.
+
 Use one of these formats in configuration:
 
 - `25/26`
