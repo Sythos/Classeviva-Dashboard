@@ -67,5 +67,10 @@
       "wrong_account": "This account is different from the account that is already set up.",
       "already_configured": "An instance for this school year already exists."
     }
+  },
+  "exceptions": {
+    "anno_errore_temporaneo": {
+      "message": "The data of the school year is not available. Try again in {riprova_tra} seconds."
+    }
   }
 }

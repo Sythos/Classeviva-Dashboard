@@ -457,6 +457,26 @@ class CardDataYearTests(unittest.TestCase):
         self.hass.coord_b_anno.async_refresh.assert_not_called()
 
 
+    def test_temporary_failure_has_its_own_code_and_the_pause(self):
+        connessione = mock.Mock()
+        connessione.user = self.utenti["lettore_b"]
+        connessione.user.id = "lettore_b"
+        errore = self.modulo._ErroreAnnoTemporaneo(120)
+        messaggio = {"id": 1, "entity_id": "sensor.b_voti", "anno": 2025}
+        with mock.patch.object(self.modulo.er, "async_get", lambda hass: self.registro), \
+             mock.patch.object(self.modulo, "anno_effettivo", lambda c: 2026), \
+             mock.patch.object(
+                 self.modulo, "_coordinatore_anno", mock.AsyncMock(side_effect=errore)
+             ):
+            _run(self.modulo._ws_dati_card(self.hass, connessione, messaggio))
+        connessione.send_result.assert_not_called()
+        self.assertEqual(connessione.send_error.call_args.args[1], "anno_errore_temporaneo")
+        self.assertEqual(
+            connessione.send_error.call_args.kwargs["translation_placeholders"],
+            {"riprova_tra": "120"},
+        )
+
+
 class ServiceTests(unittest.TestCase):
     def setUp(self):
         self.hass, _ = _prepara()

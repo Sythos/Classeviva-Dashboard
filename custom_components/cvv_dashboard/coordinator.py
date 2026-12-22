@@ -103,6 +103,8 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         self.successo_a: float | None = None
         self.errore_a: float | None = None
         self.aggiornato_il: str | None = None
+        # l'ultimo errore e' un accesso rifiutato: riprovare da soli non serve
+        self.accesso_rifiutato = False
         # Identifica una voce Home Assistant senza usare credenziali nella chiave.
         self._retry_scope = retry_scope or f"coordinator:{id(self)}"
         if condiviso is not None:
@@ -157,10 +159,12 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
     async def _async_update_data(self) -> dict:
         try:
             data = await self._aggiorna_con_sessione()
-        except Exception:
+        except Exception as err:
             self.errore_a = time.monotonic()
+            self.accesso_rifiutato = isinstance(err, ConfigEntryAuthFailed)
             raise
         self.errore_a = None
+        self.accesso_rifiutato = False
         self.successo_a = time.monotonic()
         self.aggiornato_il = dt_util.now().isoformat(timespec="seconds")
         return data
