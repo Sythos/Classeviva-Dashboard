@@ -88,6 +88,12 @@ const ESITI_NOTA = {
   non_trovata: "Nota non trovata. Aggiorna la pagina e riprova.",
 };
 
+// Chiave [ora, minuti] di un evento: stessa regola di ora_ordine in absences.py.
+function oraOrdine(ora) {
+  const m = /^([0-9]+)\s*(?::([0-5][0-9](?![0-9]))?.*)?$/.exec(String(ora ?? "").trim());
+  return m ? [Number(m[1]), Number(m[2] || 0)] : [0, 0];
+}
+
 function annoInizio(valore) {
   const numeri = String(valore || "").match(/\d+/g);
   if (!numeri) return null;
@@ -1788,7 +1794,10 @@ class CvvDashboardCard extends HTMLElement {
     if (!ent.assenze) return `<div class="vuoto">Assenze non disponibili.</div>`;
     const items = [...(this._attr(ent.assenze, "items", []) || [])].sort((a, b) => {
       const c = String(b.data || "").localeCompare(String(a.data || ""));
-      return c || (parseInt(b.ora, 10) || 0) - (parseInt(a.ora, 10) || 0);
+      if (c) return c;
+      const [oraA, minutiA] = oraOrdine(a.ora);
+      const [oraB, minutiB] = oraOrdine(b.ora);
+      return oraB - oraA || minutiB - minutiA;
     });
     // a failed read never counts as a confirmed empty list
     const errore = this._attr(ent.assenze, "stato_dati", "ok") === "errore";

@@ -13,6 +13,9 @@ _TIPI = {"ABA0": "assenza", "ABR0": "ritardo", "ABU0": "uscita"}
 # AAAAMMGG, oppure AAAA-MM-GG seguita al piu' da un orario
 _DATA = re.compile(r"(\d{4})(\d{2})(\d{2})|(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?")
 
+# numero di periodo oppure HH:MM; la card usa la stessa regola
+_ORA = re.compile(r"([0-9]+)\s*(?::([0-5][0-9](?![0-9]))?.*)?")
+
 
 def _data_iso(valore) -> str | None:
     """La data in forma AAAA-MM-GG, o None se manca o non esiste."""
@@ -81,12 +84,15 @@ def normalizza(body) -> list[dict]:
     return out
 
 
-def ora_ordine(ora) -> int:
-    """Chiave numerica dell'ora di un evento: vuota o non numerica vale 0."""
-    try:
-        return int(str(ora).split(":")[0])
-    except (TypeError, ValueError):
-        return 0
+def ora_ordine(ora) -> tuple[int, int]:
+    """Chiave (ora, minuti) di un evento; un numero di periodo vale (periodo, 0).
+
+    Un valore vuoto o non numerico vale (0, 0).
+    """
+    trovata = _ORA.fullmatch(str(ora).strip())
+    if trovata is None:
+        return 0, 0
+    return int(trovata[1]), int(trovata[2] or 0)
 
 
 def ordina(voci: list[dict]) -> list[dict]:

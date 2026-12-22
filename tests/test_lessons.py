@@ -92,6 +92,21 @@ class OrderTests(unittest.TestCase):
             [("2026-10-30", 3), ("2026-10-30", 1), ("2026-10-29", 5)],
         )
 
+    def test_minutes_change_the_order_in_both_input_orders(self):
+        voci = [{"data": "2026-10-30", "ora": o} for o in ("11:05", "11:45")]
+        for ingresso in (voci, voci[::-1]):
+            self.assertEqual([v["ora"] for v in lessons.ordina(ingresso)], ["11:45", "11:05"])
+
+    def test_numeric_periods_are_sorted_as_numbers(self):
+        voci = [{"data": "2026-10-30", "ora": o} for o in (2, 10)]
+        for ingresso in (voci, voci[::-1]):
+            self.assertEqual([v["ora"] for v in lessons.ordina(ingresso)], [10, 2])
+
+    def test_equal_keys_keep_the_input_order(self):
+        voci = [{"data": "2026-10-30", "ora": 3, "materia": m} for m in ("A", "B")]
+        for ingresso in (voci, voci[::-1]):
+            self.assertEqual(lessons.ordina(ingresso), ingresso)
+
     def test_range_is_last_week(self):
         inizio, fine = lessons.intervallo(date(2026, 10, 30))
         self.assertEqual(inizio, date(2026, 10, 24))
