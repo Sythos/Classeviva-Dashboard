@@ -7,6 +7,7 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The guides now describe the Agenda dates of a completed school year and the separate rule for homework.
 - The grade rows and all average values now come from the same read.
 - A new grade list without a grade for the average no longer shows an old average.
 - After a failed grade read, the integration keeps the full previous grade data.

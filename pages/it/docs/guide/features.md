@@ -13,12 +13,23 @@ CVV Dashboard usa etichette in italiano, come nella card. I simboli restano acca
 | ◎ | Medie | Media generale e risultati dei periodi. |
 | ▤ | Voti | Media generale, risultati per materia e voti recenti. Seleziona una materia per vedere i suoi voti. |
 | ✉ | Bacheca | Comunicazioni scolastiche, testo e allegati. Usa il filtro per mostrare le comunicazioni non lette. |
-| ▦ | Agenda | Eventi e note per data. Gli eventi partono da oggi e sono in ordine crescente di data e ora. |
+| ▦ | Agenda | Eventi e note per data, in ordine crescente di data e ora. L'[intervallo di date](#date-di-agenda-e-compiti) dipende dall'anno scolastico. |
 | ✎ | Annotazioni | Annotazioni dei docenti e note disciplinari. |
 | ★ | Scrutini | Pagelle e pagellini pubblicati. Puoi scaricarli dalla card. |
-| 📝 | Compiti | Compiti assegnati, per data. |
+| 📝 | Compiti | Compiti assegnati, per data, [da oggi in poi](#date-di-agenda-e-compiti). |
 | ⏱ | Assenze e Ritardi | Assenze, ritardi e uscite dell'anno, dalla più recente. Verde indica giustificata, rosso indica da giustificare. La vista è in sola lettura. |
 | ☎ | Colloqui | Slot di ricevimento dei docenti per oggi e i 27 giorni dopo. La vista è in sola lettura e per gli account genitore. Un colloquio prenotato mostra lo stato **Prenotato**. Apri la riga per vedere i dettagli che il registro restituisce, come docente, materia, data, orario, luogo e modalità. Un link di riunione e i messaggi compaiono solo se il registro li restituisce. Se la lettura non riesce, le righe salvate restano visibili con un avviso e sono segnate come non aggiornate. |
+
+## Date di Agenda e Compiti
+
+Le date dell'Agenda dipendono dall'anno scolastico che la card mostra. Un anno scolastico è concluso dopo il 31 agosto.
+
+| Anno scolastico | Agenda |
+|---|---|
+| In corso | Mostra le date da oggi in poi. Nasconde le date precedenti. |
+| Concluso | Mostra tutte le date disponibili di quell'anno, anche quelle prima di oggi. |
+
+Compiti ha una regola separata. Per ogni anno scolastico mostra solo i compiti con data di oggi o successiva. Per un anno concluso, Compiti mostra quindi **Nessun compito con scadenza da oggi in poi.** Per vedere i compiti precedenti di quell'anno, apri Agenda.
 
 ## Esempi
 
