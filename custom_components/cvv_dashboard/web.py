@@ -516,6 +516,12 @@ def _percorso(url) -> str:
     return urlsplit(str(url)).path.split(";")[0] or "/"
 
 
+def _categoria(err: Exception, stato: int | None) -> str:
+    """Tipo di eccezione e stato HTTP, per i log. Mai il testo dell'eccezione."""
+    nome = type(err).__name__
+    return f"{nome}, stato HTTP {stato}" if stato is not None else nome
+
+
 def _campi(voce: dict) -> str:
     """Nomi e tipi dei campi, per il log. Mai i valori."""
     return ", ".join(sorted(
@@ -581,6 +587,9 @@ class CvvDashboardWebApi:
         """Autentica sul portale PHP e ottiene il cookie PHPSESSID."""
         self._logged_in = False
         self._prev_host_attivo = None
+        # Negli errori solo categoria, stato HTTP e tipo di eccezione: testo
+        # remoto e indirizzi finirebbero nei log.
+        stato = None
         try:
             # Il portale si aspetta che la sessione esista gia': apri prima il login.
             async with self._session.get(
@@ -600,16 +609,22 @@ class CvvDashboardWebApi:
                        "Referer": f"https://{self._server}{LOGIN_PAGE}"},
                 ),
             ) as resp:
+                stato = resp.status
                 data = await resp.json(content_type=None)
         except aiohttp.ClientError as err:
-            raise CvvDashboardWebError(f"Portale web non raggiungibile: {err}") from err
+            raise CvvDashboardWebError(
+                f"Portale web non raggiungibile ({_categoria(err, stato)})") from None
         except ValueError as err:
-            raise CvvDashboardWebError(f"Risposta di login non valida: {err}") from err
+            raise CvvDashboardWebError(
+                f"Risposta di login non valida ({_categoria(err, stato)})") from None
 
-        auth = (data or {}).get("data", {}).get("auth", {})
+        corpo = data.get("data") if isinstance(data, dict) else None
+        auth = corpo.get("auth") if isinstance(corpo, dict) else None
+        if not isinstance(auth, dict):
+            auth = {}
         if not auth.get("loggedIn"):
-            errori = auth.get("errors") or (data or {}).get("error") or "credenziali rifiutate"
-            raise CvvDashboardWebError(f"Login al portale web fallito: {errori}")
+            raise CvvDashboardWebError(
+                f"Login al portale web fallito: accesso rifiutato (stato HTTP {stato})")
         self._logged_in = True
         _LOGGER.debug("Login portale web ok (account %s)",
                       auth.get("accountInfo", {}).get("type"))
@@ -619,19 +634,22 @@ class CvvDashboardWebApi:
         if self._prev_host_attivo == host:
             return
         url = f"https://{self._server}{SSO_PREV_PATH.format(host=host)}"
+        stato = None
         try:
             async with self._session.get(
                 url,
                 headers=self._headers(Accept="text/html",
                                       Referer=f"https://{self._server}{MENU_PATH}"),
             ) as resp:
+                stato = resp.status
                 await resp.read()
                 finale = str(resp.url)
         except aiohttp.ClientError as err:
-            raise CvvDashboardWebError(f"SSO anno precedente fallito: {err}") from err
+            raise CvvDashboardWebError(
+                f"SSO anno precedente fallito ({_categoria(err, stato)})") from None
         if host not in finale:
             raise CvvDashboardWebError(
-                f"SSO anno precedente non ha raggiunto {host} (finito su {finale})")
+                f"SSO anno precedente non ha raggiunto {host} (stato HTTP {stato})")
         self._prev_host_attivo = host
 
     def _fallita(self, motivo: str, url=None, *, definitiva: bool = False) -> None:
