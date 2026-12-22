@@ -169,6 +169,40 @@ class HomeworkCalendarTest(unittest.TestCase):
             [(e.start, e.description) for e in eventi], [(date(2099, 10, 8), "Agenda")]
         )
 
+    def test_bad_author_does_not_stop_the_homework_events(self):
+        entita = calendario.CvvDashboardCalendar.__new__(calendario.CvvDashboardCalendar)
+        entita._tipi = {"compiti"}
+        riga = {"expiryDate": "2099-10-08", "subjectDesc": "Materia"}
+        entita.coordinator = types.SimpleNamespace(data={"compiti": [
+            dict(riga, evtId=1, homeworkDesc="Uno", teacherName={"name": "x"}),
+            dict(riga, evtId=2, homeworkDesc="Due", teacherName=5, authorName="Docente"),
+            dict(riga, evtId=3, homeworkDesc="Tre", teacherName="Altro"),
+        ]})
+        with mock.patch.object(
+            calendario, "normalizza_compiti", _carica_compiti().normalizza
+        ):
+            eventi = entita._all_events()
+        self.assertEqual(
+            [(e.start, e.summary, e.location) for e in eventi],
+            [
+                (date(2099, 10, 8), "Materia: Uno", None),
+                (date(2099, 10, 8), "Materia: Due", "Docente"),
+                (date(2099, 10, 8), "Materia: Tre", "Altro"),
+            ],
+        )
+
+    def test_invalid_optional_fields_do_not_stop_the_conversion(self):
+        for valore in ({"name": "x"}, ["x"], 5, True, "", None):
+            with self.subTest(valore=valore):
+                evento = calendario._to_event({
+                    "evtDatetimeBegin": "2099-10-08", "evtCode": "AGHW",
+                    "subjectDesc": valore, "notes": valore, "authorName": valore,
+                })
+                self.assertEqual(
+                    (evento.summary, evento.description, evento.location),
+                    ("Compiti", None, None),
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
