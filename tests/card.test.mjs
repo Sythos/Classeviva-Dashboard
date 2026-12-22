@@ -381,6 +381,33 @@ test("the recent grades show the first-read date or no text", () => {
   assert.ok(html.indexOf("10/12") < html.indexOf("08/12"));
 });
 
+test("the maximum changes the scale of both grades views and not the colors", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const ent = {
+    media: {
+      state: "10",
+      attributes: {
+        per_periodo: { "Primo quadrimestre": 10 },
+        per_materia: [{ materia: "storia", media: 10, voti: 1, insufficienze: 0 }],
+      },
+    },
+  };
+  for (const vista of ["_vistaMedie", "_vistaVoti"]) {
+    card.setConfig({ massimo: 20 });
+    const html = card[vista](ent);
+    const [, giro] = html.match(/stroke-dasharray="([\d.]+)"/);
+    const [, scarto] = html.match(/stroke-dashoffset="([\d.]+)"/);
+    assert.equal(Number(scarto), Number(giro) / 2);
+    assert.match(html, /--w:50%/);
+    assert.ok(html.includes(`>${card._numero(10)}</span>`));
+    card.setConfig({});
+    const colori = (testo) => testo.match(/rgb\([\d,]+\)|#[0-9a-f]{6}/g);
+    assert.deepEqual(colori(html), colori(card[vista](ent)));
+  }
+});
+
 test("the noticeboard actions carry the entry and the year of the displayed notices", () => {
   const { contesto, definiti } = nuovoContesto();
   carica(contesto);
