@@ -46,4 +46,4 @@ Turn this option on for one instance only. The panel can show all configured stu
 
 Open HACS, select **CVV Dashboard**, and install the offered update. Restart Home Assistant when HACS asks you to do so.
 
-Some releases can show a yellow **!** before a student name when HACS reports an update for this repository. Select the symbol to open the CVV Dashboard item in HACS. The symbol does not install the update.
+On a version that supports this function, a yellow **!** can appear before a student name. It means HACS reports an update for CVV Dashboard. Select the symbol to open the Home Assistant Updates page at **Settings > Updates** (`/config/updates`). The symbol does not install the update. The symbol appears only when HACS is installed, HACS reports an update, and the Home Assistant user has administrator access.

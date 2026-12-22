@@ -251,6 +251,19 @@ class FlowTests(unittest.TestCase):
         nuovi = passo.hass.config_entries.async_update_entry.call_args.kwargs["data"]
         self.assertEqual(nuovi[const.CONF_SERVER], SM)
 
+    def test_setup_and_options_reject_a_future_year(self):
+        passo = flusso.CvvDashboardConfigFlow()
+        passo.hass = mock.Mock()
+        dati = {const.CONF_USERNAME: "u", const.CONF_PASSWORD: "p", const.CONF_ANNO: "2030"}
+        risultato = asyncio.run(passo.async_step_user(dati))
+        self.assertEqual(risultato["errors"], {const.CONF_ANNO: "anno_non_disponibile"})
+
+        passo = flusso.CvvDashboardOptionsFlow("e1")
+        passo.hass = _hass(_entry())
+        risultato = asyncio.run(passo.async_step_init({const.CONF_ANNO: "2030"}))
+        self.assertEqual(risultato["errors"], {const.CONF_ANNO: "anno_non_disponibile"})
+        passo.hass.config_entries.async_update_entry.assert_not_called()
+
     def test_options_without_changes_send_no_request(self):
         passo = flusso.CvvDashboardOptionsFlow("e1")
         passo.hass = _hass(_entry(**{const.CONF_SERVER: SM}))

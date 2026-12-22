@@ -58,6 +58,7 @@ from .const import ANNO_ULTIMO, API_KEY, USER_AGENT, BASE_HOST
 from .absences import normalizza as normalizza_assenze
 from .absences import valido as assenze_valide
 from .lessons import normalizza as normalizza_lezioni
+from .lessons import valido as lezioni_valide
 from .talks import RispostaNonRiconosciuta, descrivi, formato_richiesta, unisci
 
 _LOGGER = logging.getLogger(__name__)
@@ -321,15 +322,16 @@ class CvvDashboardApi:
         )
 
     @staticmethod
-    def host_anno(anno: int, newest: int | None, server: str = BASE_HOST) -> str:
+    def host_anno(anno: int, newest: int | None, server: str = BASE_HOST) -> str | None:
         """Server che ospita un dato anno scolastico.
 
         L'anno in corso sta sul server scelto, quelli conclusi su web{YY}
-        (2025/26 -> web25 sullo stesso dominio).
+        (2025/26 -> web25 sullo stesso dominio). Senza l'anno piu' recente del
+        portfolio, o per un anno successivo, non c'e' un server: ritorna None.
         """
-        if newest is None or anno >= newest:
-            return server
-        return host_storico(server, anno)
+        if newest is None or anno > newest:
+            return None
+        return server if anno == newest else host_storico(server, anno)
 
     def piani_anno(self) -> list[tuple[str, int | None, bool]]:
         """Server/anno da interrogare, in ordine di preferenza.
@@ -337,10 +339,11 @@ class CvvDashboardApi:
         Ogni elemento e' (host, anno_di_inizio, e_anno_concluso). Se l'utente ha
         scelto un anno preciso c'e' un solo piano; altrimenti si prova l'anno in
         corso e, se non e' ancora partito, si ripiega su quello appena concluso.
+        L'elenco e' vuoto se il portfolio non conferma l'anno scelto.
         """
         if self.anno is not None:
             host = self.host_anno(self.anno, self.newest_yy, self.server)
-            return [(host, self.anno, host != self.server)]
+            return [(host, self.anno, host != self.server)] if host else []
 
         piani: list[tuple[str, int | None, bool]] = [(self.server, self.newest_yy, False)]
         if self.prev_host:
@@ -427,7 +430,8 @@ class CvvDashboardApi:
 
     async def async_fetch(self) -> dict:
         """Scarica tutti i dati, rifacendo il login se il token e' scaduto."""
-        if not self.token:
+        # Senza un piano l'anno scelto non e' confermato: il login rilegge il portfolio.
+        if not self.token or not self.piani_anno():
             await self.login()
         try:
             return await self._scarica()
@@ -440,6 +444,12 @@ class CvvDashboardApi:
 
     async def _scarica(self) -> dict:
         """Un giro completo di download, con degrado morbido se qualcosa non c'è."""
+        if not self.piani_anno():
+            # Nessuna richiesta: i dati di un altro anno non vanno sotto quello scelto.
+            raise CvvDashboardApiError(
+                f"Anno scolastico {self.anno}/{self.anno + 1} non disponibile: "
+                "il portfolio non lo conferma."
+            )
         result: dict = {
             "first_name": self.first_name,
             "student_id": self.student_id,
@@ -542,7 +552,7 @@ class CvvDashboardApi:
         )
         if status in (401, 403, 404):
             return "non_disponibile", []
-        if status != 200 or not isinstance(body, (dict, list)):
+        if status != 200 or not lezioni_valide(body):
             _LOGGER.debug("Lezioni: richiesta fallita (%s)", status)
             return "errore", []
         return "ok", normalizza_lezioni(body)

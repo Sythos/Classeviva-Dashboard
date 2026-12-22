@@ -5,6 +5,7 @@
 # Tests of the Agenda state with a fake portal. Run: python -m unittest discover -s tests
 import asyncio
 import importlib.util
+import json
 import pathlib
 import sys
 import types
@@ -76,6 +77,95 @@ class AgendaStateTests(unittest.TestCase):
         risultato = _esegui(_api({"web.example": [EVENTO], "web25.example": None}))
         self.assertEqual(risultato["stato"], "ok")
         self.assertEqual(risultato["anno_inizio"], 2026)
+
+
+PAGINA = "<script>var classe_id_page = '1'; var gruppo_id_page = '2';</script>"
+
+
+class _Risposta:
+    """Stub of an HTTP response."""
+
+    def __init__(self, status, testo, url):
+        self.status = status
+        self.url = url
+        self.headers = {"Content-Type": "application/json"}
+        self._testo = testo
+
+    async def text(self):
+        return self._testo
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        return False
+
+
+class _Sessione:
+    """Stub of the HTTP session: one page status and one events answer."""
+
+    def __init__(self, stato, corpo, stato_pagina=200):
+        self.stato = stato
+        self.testo = corpo if isinstance(corpo, str) else json.dumps(corpo)
+        self.stato_pagina = stato_pagina
+
+    def get(self, url, **kwargs):
+        return _Risposta(self.stato_pagina, PAGINA, url)
+
+    def post(self, url, **kwargs):
+        return _Risposta(self.stato, self.testo, url)
+
+
+def _leggi_http(stato, corpo, stato_pagina=200):
+    """Run the real read and parse code on stub HTTP responses."""
+    api = web.CvvDashboardWebApi.__new__(web.CvvDashboardWebApi)
+    api._session = _Sessione(stato, corpo, stato_pagina)
+    api._logged_in = True
+    api._prev_host_attivo = None
+    api._non_disponibili = {}
+    api._headers = lambda **extra: extra
+
+    async def login():
+        api._logged_in = True
+
+    api.login = login
+    return asyncio.run(api.async_fetch_agenda(PIANI[:1]))
+
+
+class AgendaResponseTests(unittest.TestCase):
+    def assert_failed(self, risultato):
+        self.assertEqual(risultato["stato"], "errore")
+        self.assertEqual(risultato["agenda"], [])
+
+    def test_valid_events_are_loaded_in_order(self):
+        dopo = dict(EVENTO, id=2, start="2025-10-07T00:00:00")
+        risultato = _leggi_http(200, [dopo, dict(EVENTO, id=1)])
+        self.assertEqual(risultato["stato"], "ok")
+        self.assertEqual([e["evtId"] for e in risultato["agenda"]], [1, 2])
+
+    def test_valid_empty_list_is_an_empty_agenda(self):
+        risultato = _leggi_http(200, [])
+        self.assertEqual(risultato["stato"], "ok")
+        self.assertEqual(risultato["agenda"], [])
+
+    def test_503_with_a_json_body_is_a_failed_read(self):
+        for corpo in ({"error": "unavailable"}, [], [EVENTO]):
+            with self.subTest(corpo=corpo):
+                self.assert_failed(_leggi_http(503, corpo))
+
+    def test_503_of_the_agenda_page_is_a_failed_read(self):
+        self.assert_failed(_leggi_http(200, [], stato_pagina=503))
+
+    def test_unexpected_200_answer_is_invalid(self):
+        for corpo in (
+            {}, {"error": "x"}, None, "not JSON", [1], [{}],
+            [dict(EVENTO, start=5)], [dict(EVENTO, title=["x"])],
+        ):
+            with self.subTest(corpo=corpo):
+                self.assert_failed(_leggi_http(200, corpo))
+
+    def test_failed_request_and_empty_previous_year_give_error(self):
+        self.assert_failed(_esegui(_api({"web.example": None, "web25.example": []})))
 
 
 if __name__ == "__main__":

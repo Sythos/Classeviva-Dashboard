@@ -61,7 +61,7 @@ Seleziona il simbolo per aprire la pagina Aggiornamenti di Home Assistant. Insta
 |---|---|---|
 | `vista` | `medie`, `voti`, `bacheca`, `agenda`, `note`, `scrutini`, `compiti`, `assenze`, `colloqui`, `combo` | `combo` |
 | `account` | Parte studente nell'ID dell'entità. La card usa solo i sensori con esattamente questa parte studente. | Account rilevato |
-| `anno_scolastico` | Un anno, per esempio `25/26` | Ultimo anno |
+| `anno_scolastico` | Un anno, per esempio `25/26` | Automatico. Se `selettore_anno` è `false`, l'ultimo anno dei sensori Voti. |
 | `titolo` | Testo dell'intestazione; un valore vuoto la nasconde | Nome dello studente |
 | `animazioni` | `true` o `false` | `true` |
 | `selettore_anno` | `true` o `false` | `true` |
@@ -89,15 +89,15 @@ massimo: 10
 
 ## Voti e comunicazioni
 
-I voti usano una scala di colore dal rosso al verde. Il testo della Bacheca è formattato per la visualizzazione. I link si aprono in una nuova scheda del browser. La card non esegue script contenuti in una comunicazione.
+I voti usano una scala di colore dal rosso al verde. Il testo della Bacheca è formattato per la visualizzazione. I link si aprono in una nuova scheda del browser. Una comunicazione breve mostra subito i link attivi. In una comunicazione lunga, selezionare **Leggi tutto** per usare i link. La card non esegue script contenuti in una comunicazione.
 
 La vista Bacheca ha tre azioni distinte per il testo delle comunicazioni:
 
 - **Carica testi** carica i testi mancanti. Non segna le comunicazioni come lette.
 - **Leggi tutto** espande un testo lungo nella card. Non cambia lo stato di lettura.
-- **Apri (la segna come letta)** chiede a ClasseViva il testo della comunicazione. Questa azione segna la comunicazione come letta nel registro ClasseViva.
+- **Segna come letta** o **Apri (la segna come letta)** segna la comunicazione come letta nel registro ClasseViva.
 
-Il pulsante **Apri (la segna come letta)** compare solo per una comunicazione non letta e senza testo. Quando la card ha il testo, non mostra questo pulsante.
+Una comunicazione non letta ha uno di questi due pulsanti di lettura. La card mostra **Segna come letta** quando ha il testo. Mostra **Apri (la segna come letta)** quando non ha il testo. Questo pulsante chiede anche il testo a ClasseViva.
 
 Aprire una pagella da questa card non registra la presa visione.
 

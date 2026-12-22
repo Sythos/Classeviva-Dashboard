@@ -421,6 +421,77 @@ test("an old noticeboard list is marked until a later valid answer", () => {
   assert.doesNotMatch(vistaBacheca({ items, stato_dati: "ok" }), /Aggiornamento non riuscito|non disponibili/);
 });
 
+test("an unread notice has a read action with and without its text", () => {
+  for (const [testo, etichetta] of [["", "Apri \\(la segna come letta\\)"], ["x", "Segna come letta"]]) {
+    const html = vistaBacheca({ items: [{ pub_id: "7", titolo: "T", letto: false, testo }] });
+    assert.match(html, new RegExp(`data-entry="entry_a" data-leggi="7">${etichetta}</button>`));
+  }
+});
+
+test("a read notice has no read action", () => {
+  for (const testo of ["", "x"]) {
+    const html = vistaBacheca({ items: [{ pub_id: "7", titolo: "T", letto: true, testo }] });
+    assert.doesNotMatch(html, /data-leggi/);
+  }
+});
+
+/** A notice box with loaded text, its expand button and its read button. */
+function riquadroConTesto() {
+  const rimossi = [];
+  const elemento = (nome) => ({ remove: () => rimossi.push(nome) });
+  const anteprima = { replaceWith(nuovo) { this.nuovo = nuovo; } };
+  const parti = {
+    ".testo": anteprima,
+    "[data-espandi]": elemento("espandi"),
+    ".tag.nuovo": elemento("tag"),
+  };
+  const box = {
+    classList: { remove: (classe) => rimossi.push(classe) },
+    querySelector: (s) => parti[s] || null,
+  };
+  return { box, anteprima, rimossi };
+}
+
+test("the read action replaces the loaded text of a notice", async () => {
+  const { box, anteprima, rimossi } = riquadroConTesto();
+  await clicApri({ anno: 2026, box });
+  assert.equal(anteprima.nuovo.textContent, "testo");
+  assert.deepEqual(rimossi, ["nuova", "tag", "espandi", "leggi"]);
+});
+
+test("a failed read action keeps a notice with loaded text unread", async () => {
+  const { box, anteprima, rimossi } = riquadroConTesto();
+  const { pulsante } = await clicApri({
+    anno: 2026, box, servizio: () => Promise.reject(new Error("uncertain")),
+  });
+  assert.deepEqual(rimossi, []);
+  assert.equal(anteprima.nuovo, undefined);
+  assert.equal(pulsante.textContent, "Errore.");
+  assert.equal(pulsante.disabled, false);
+});
+
+test("the expand button of a notice calls no service", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({ vista: "bacheca" });
+  const pulsante = {
+    dataset: { espandi: "7" },
+    closest: () => ({ querySelector: () => ({ dataset: { corto: "a…", lungo: "abc" } }) }),
+    addEventListener(tipo, funzione) { this.clic = funzione; },
+  };
+  card.shadowRoot.querySelectorAll = (s) => (s === "[data-espandi]" ? [pulsante] : []);
+  const servizi = [];
+  const hass = hassCon(() => Promise.resolve(RISPOSTA));
+  hass.callService = (...dati) => servizi.push(dati);
+  card.hass = hass;
+  return new Promise((r) => setImmediate(r)).then(() => {
+    pulsante.clic();
+    assert.equal(pulsante.textContent, "Riduci");
+    assert.deepEqual(servizi, []);
+  });
+});
+
 /** Clicks one noticeboard button on the given year. Gives the calls that follow the click. */
 async function clicBacheca({ anno, azione = "aggiorna", servizio = () => Promise.resolve() }) {
   const { contesto, definiti } = nuovoContesto();
@@ -490,7 +561,7 @@ test("a noticeboard action does not load its year again after a change of the ye
 });
 
 /** Clicks the button that opens notice "7". Gives the calls that follow the click. */
-async function clicApri({ anno, servizio }) {
+async function clicApri({ anno, servizio, box = null }) {
   const { contesto, definiti } = nuovoContesto();
   contesto.localStorage.getItem = () => String(anno);
   carica(contesto);
@@ -498,7 +569,8 @@ async function clicApri({ anno, servizio }) {
   const pulsante = {
     dataset: { leggi: "7", entry: anno === 2026 ? "entry_a" : `entry_a:${anno}` },
     textContent: "",
-    closest: () => null,
+    closest: () => box,
+    remove: () => box.classList.remove("leggi"),
     addEventListener(tipo, funzione) { this.clic = funzione; },
   };
   card.shadowRoot.querySelectorAll = (s) => (s === "[data-leggi]" ? [pulsante] : []);
@@ -903,4 +975,92 @@ test("an explicit sensor gives the data when the WebSocket command is not availa
   };
   await new Promise((r) => setImmediate(r));
   assert.equal(card._datiEntita.voti, sensore);
+});
+
+/** DOMParser minimo per i testi di prova: tag ben formati, attributi tra virgolette. */
+class ParserDiProva {
+  parseFromString(sorgente) {
+    const decodifica = (s) => s.replace(/&(amp|lt|gt|quot|#39);/g,
+      (_, n) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" }[n]));
+    const elemento = (tag, attributi = {}) => ({
+      nodeType: 1,
+      tagName: tag.toUpperCase(),
+      childNodes: [],
+      getAttribute: (n) => (n in attributi ? attributi[n] : null),
+      get textContent() { return this.childNodes.map((n) => n.textContent).join(""); },
+    });
+    const body = elemento("body");
+    const pila = [body];
+    const pezzi = sorgente.matchAll(/<(\/?)([a-z][a-z0-9]*)([^>]*)>|[^<]+/gi);
+    for (const [pezzo, chiusura, tag, resto] of pezzi) {
+      if (!tag) {
+        const testo = decodifica(pezzo);
+        pila.at(-1).childNodes.push({ nodeType: 3, nodeValue: testo, textContent: testo });
+      } else if (chiusura) {
+        pila.pop();
+      } else {
+        const attributi = Object.fromEntries(
+          [...resto.matchAll(/([a-z-]+)="([^"]*)"/gi)].map((m) => [m[1], decodifica(m[2])]));
+        const nodo = elemento(tag, attributi);
+        pila.at(-1).childNodes.push(nodo);
+        if (tag.toLowerCase() !== "br") pila.push(nodo);
+      }
+    }
+    const querySelectorAll = (selettore) => {
+      const nomi = selettore.split(",").map((s) => s.trim().toUpperCase());
+      const trovati = [];
+      const cerca = (padre) => (padre.childNodes || []).forEach((n) => {
+        if (nomi.includes(n.tagName))
+          trovati.push({ remove: () => { padre.childNodes = padre.childNodes.filter((x) => x !== n); } });
+        cerca(n);
+      });
+      cerca(body);
+      return trovati;
+    };
+    return { body, querySelectorAll };
+  }
+}
+
+/** Disegna una comunicazione; ritorna la vista, il testo iniziale e l'HTML ricostruito. */
+function comunicazione(testo, { troncato = false } = {}) {
+  const { contesto, definiti } = nuovoContesto();
+  Object.assign(contesto, { DOMParser: ParserDiProva, Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 }, URL });
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const items = [{ pub_id: "1", titolo: "T", letto: true, testo, troncato }];
+  const html = card._vistaBacheca({ bacheca: { attributes: { items } } });
+  const [, visibile] = /<div class="testo"[^>]*>([\s\S]*?)<\/div>/.exec(html);
+  return { html, visibile, ricco: card._comunicazioneHtml(testo) };
+}
+
+test("a short notice keeps its safe link active without an expansion button", () => {
+  const { html, visibile } = comunicazione('<p><a href="https://example.org/a">Avviso</a></p>');
+  assert.equal(visibile,
+    '<a href="https://example.org/a" target="_blank" rel="noopener noreferrer">Avviso</a>');
+  assert.doesNotMatch(html, /data-espandi/);
+});
+
+test("a long or truncated notice shows a text preview and keeps the link for the expansion", () => {
+  const link = '<a href="https://example.org/a">Avviso</a>';
+  for (const [testo, opzioni] of [
+    [`<p>${"parola ".repeat(40)}${link}</p>`, {}],
+    [`<p>${link}</p>`, { troncato: true }],
+  ]) {
+    const { html, visibile, ricco } = comunicazione(testo, opzioni);
+    assert.doesNotMatch(visibile, /<a /);
+    assert.match(visibile, /…$/);
+    assert.match(html, /data-espandi="1"/);
+    assert.match(html, /data-html="[^"]*&lt;a href=/);
+    assert.match(ricco.html,
+      /<a href="https:\/\/example\.org\/a" target="_blank" rel="noopener noreferrer">Avviso<\/a>/);
+  }
+});
+
+test("a short notice blocks unsupported schemes, scripts and event attributes", () => {
+  const { visibile } = comunicazione(
+    '<p onclick="x()"><script>x()</script><a href="javascript:x()">uno</a>' +
+    '<a href="data:text/html,x">due</a><a href="mailto:a@example.org">tre</a>' +
+    '<a href="https://example.org/" onmouseover="x()">quattro</a></p>');
+  assert.equal(visibile,
+    'tre<a href="https://example.org/" target="_blank" rel="noopener noreferrer">quattro</a>');
 });

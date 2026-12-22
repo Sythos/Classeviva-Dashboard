@@ -32,6 +32,7 @@
       "invalid_auth": "Wrong credentials, or the account is locked.",
       "cannot_connect": "Cannot reach ClasseViva.",
       "anno_non_valido": "School year not recognised. Use \"Ultimo\", or a format like 25/26, 2025/2026 or 25.",
+      "anno_non_disponibile": "The school year is not available for this account. Select a different year, or try again later.",
       "wrong_account": "This account is different from the account that is already set up."
     },
     "abort": {
@@ -62,6 +63,7 @@
       "invalid_auth": "Wrong credentials, or the account is locked.",
       "cannot_connect": "Cannot reach ClasseViva.",
       "anno_non_valido": "School year not recognised. Use \"Ultimo\", or a format like 25/26, 2025/2026 or 25.",
+      "anno_non_disponibile": "The school year is not available for this account. Select a different year, or try again later.",
       "wrong_account": "This account is different from the account that is already set up.",
       "already_configured": "An instance for this school year already exists."
     }

@@ -155,6 +155,25 @@ class PortfolioYearTests(unittest.TestCase):
         vuoto = self._risolvi((500, None), client)
         self.assertEqual(vuoto.piani_anno(), [(client.server, None, False)])
 
+    def _fisso(self, anno, risposta):
+        client = api.CvvDashboardApi(None, "u", "p", anno)
+        return self._risolvi(risposta, client).piani_anno()
+
+    def test_fixed_year_uses_only_a_confirmed_server(self):
+        risposta = (200, _portfolio(2025, 2026))
+        server = const.BASE_HOST
+        self.assertEqual(self._fisso(2026, risposta), [(server, 2026, False)])
+        self.assertEqual(
+            self._fisso(2025, risposta), [(api.host_storico(server, 2025), 2025, True)]
+        )
+        self.assertEqual(self._fisso(2027, risposta), [])
+
+    def test_fixed_year_without_portfolio_has_no_server(self):
+        for risposta in ((500, None), (None, ""), (200, _portfolio())):
+            for anno in (2025, 2026, 2027):
+                with self.subTest(risposta=risposta, anno=anno):
+                    self.assertEqual(self._fisso(anno, risposta), [])
+
 
 class ErrorCodeTests(unittest.TestCase):
     def _messaggio(self, corpo):

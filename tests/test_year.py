@@ -158,7 +158,7 @@ class _Account:
 
         async def get(host, path, token):
             for risorsa in ("grades", "didactics", "notes/all", "absences/details",
-                            "noticeboard", "agenda"):
+                            "noticeboard", "agenda", "lessons"):
                 if f"/{risorsa}" in path:
                     self.rest.append((host, risorsa))
                     return self.risposte.get((host, risorsa), (404, {}))
@@ -183,6 +183,81 @@ class _Account:
 
     def server_chiamati(self):
         return {host for host, _ in self.rest + self.portale}
+
+
+class LessonReadTests(unittest.TestCase):
+    """A malformed lesson answer is a failed read, not an empty list."""
+
+    BUONA = {"lessons": [{"evtDate": "2026-12-11", "subjectDesc": "Materia"}]}
+
+    def _leggi(self, account, body):
+        account.risposte[(NOW, "lessons")] = (200, body)
+        return account.aggiorna()
+
+    def _sensore(self, account):
+        return sensor.LessonsSensor(account.coordinator, "entry").extra_state_attributes
+
+    def test_malformed_answer_keeps_the_last_good_list(self):
+        account = _Account()
+        buone = self._leggi(account, self.BUONA)["lezioni"]
+        self.assertEqual(len(buone), 1)
+        for body in ({"error": "x"}, {"lessons": "x"}, [1], "x"):
+            data = self._leggi(account, body)
+            self.assertEqual(data["lezioni"], buone, body)
+            self.assertEqual(data["lezioni_stato"], "errore", body)
+            attributi = self._sensore(account)
+            self.assertEqual((attributi["anno"], attributi["stato"]), (2026, "errore"))
+
+    def test_valid_empty_list_replaces_the_old_list(self):
+        for body in ([], {"lessons": []}):
+            account = _Account()
+            self._leggi(account, self.BUONA)
+            data = self._leggi(account, body)
+            self.assertEqual(data["lezioni"], [])
+            self.assertEqual(data["lezioni_stato"], "ok")
+
+    def test_change_of_the_data_year_keeps_the_lessons(self):
+        account = _Account()
+        buone = self._leggi(account, self.BUONA)["lezioni"]
+        account.coordinator.data["anno_dati"] = 2025
+        self.assertEqual(self._leggi(account, {"error": "x"})["lezioni"], buone)
+
+    def test_lessons_of_another_year_are_not_kept(self):
+        account = _Account()
+        self._leggi(account, self.BUONA)
+        account.coordinator.api.newest_yy = 2027
+        self.assertEqual(self._leggi(account, {"error": "x"})["lezioni"], [])
+
+
+class SavedAgendaTests(unittest.TestCase):
+    """A failed web read keeps the last valid agenda."""
+
+    EVENTO = {"evento_id": 1, "start": "2026-10-06T08:00:00", "tipo": "nota"}
+
+    def _account(self):
+        account = _Account()
+        account.risposte[(NOW, "agenda")] = (200, {"agenda": []})
+        account.pagine[(NOW, "agenda")] = [self.EVENTO]
+        return account
+
+    def test_failed_web_read_keeps_the_saved_agenda(self):
+        account = self._account()
+        prima = account.aggiorna()
+        del account.pagine[(NOW, "agenda")]
+        for _ in range(2):
+            dati = account.aggiorna()
+            self.assertEqual(dati["agenda_stato"], "errore")
+            for campo in ("agenda", "agenda_anno", "agenda_fonte"):
+                self.assertEqual(dati[campo], prima[campo])
+
+    def test_valid_empty_web_read_clears_the_saved_agenda(self):
+        account = self._account()
+        account.aggiorna()
+        account.pagine[(NOW, "agenda")] = []
+        account.pagine[(OLD, "agenda")] = []
+        dati = account.aggiorna()
+        self.assertEqual(dati["agenda_stato"], "ok")
+        self.assertEqual(dati["agenda"], [])
 
 
 class SharedFirstReadTests(unittest.TestCase):
@@ -715,6 +790,61 @@ class SelectedYearTests(unittest.TestCase):
         account.aggiorna()
         self.assertEqual(account.card()["anno"], 2025)
         self.assertIn((OLD, "voti"), account.portale)
+        self.assertNotIn((NOW, "voti"), account.portale)
+
+    def _fisso(self, anno):
+        account = _Account()
+        account.coordinator.anno = account.coordinator.api.anno = anno
+        account.coordinator.api.login = mock.AsyncMock()
+        return account
+
+    def test_a_confirmed_current_year_uses_the_current_server(self):
+        account = self._fisso(2026)
+        account.aggiorna()
+        self.assertEqual(account.server_chiamati(), {NOW})
+        account.coordinator.api.login.assert_not_awaited()
+
+    def test_an_unconfirmed_year_sends_no_data_request(self):
+        fallito = _MODULI["coordinator"].UpdateFailed
+        for anno, newest in ((2025, None), (2026, None), (2027, 2026)):
+            with self.subTest(anno=anno, newest=newest):
+                account = self._fisso(anno)
+                account.coordinator.api.newest_yy = newest
+                with self.assertRaises(fallito):
+                    account.aggiorna()
+                self.assertEqual(account.server_chiamati(), set())
+                # The login reads the portfolio again.
+                account.coordinator.api.login.assert_awaited_once()
+
+    def test_a_failed_year_check_keeps_the_data_and_the_first_read_records(self):
+        account = self._fisso(2025)
+        account.pagine[(OLD, "voti")] = _pagina_voti("7")
+        prima = account.aggiorna()
+        registro = account.coordinator.hass.data["cvv_dashboard_prima_lettura"]
+        tracker = dict(registro)
+        data_voto = prima["voti"][0]["data"]
+        account.coordinator.api.newest_yy = None
+        with mock.patch.object(
+            _MODULI["first_read"].PrimaLettura, "async_aggiorna"
+        ) as aggiorna:
+            with self.assertRaises(_MODULI["coordinator"].UpdateFailed):
+                account.aggiorna()
+        aggiorna.assert_not_called()
+        self.assertEqual(registro, tracker)
+        self.assertIs(account.coordinator.data, prima)
+        self.assertEqual(account.coordinator.data["voti"][0]["data"], data_voto)
+
+    def test_a_later_portfolio_answer_makes_the_year_available(self):
+        account = self._fisso(2025)
+        api = account.coordinator.api
+        api.newest_yy = None
+
+        async def login():
+            api.newest_yy = 2026
+
+        api.login = login
+        account.aggiorna()
+        self.assertEqual(account.server_chiamati(), {OLD, NOW})
         self.assertNotIn((NOW, "voti"), account.portale)
 
 

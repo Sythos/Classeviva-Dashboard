@@ -61,7 +61,7 @@ Select the symbol to open the Home Assistant Updates page. Install the update th
 |---|---|---|
 | `vista` | `medie`, `voti`, `bacheca`, `agenda`, `note`, `scrutini`, `compiti`, `assenze`, `colloqui`, `combo` | `combo` |
 | `account` | Student part of the entity ID. The card uses only the sensors with exactly this student part. | Detected account |
-| `anno_scolastico` | A year, for example `25/26` | Latest year |
+| `anno_scolastico` | A year, for example `25/26` | Automatic. If `selettore_anno` is `false`, the latest year of the Voti sensors. |
 | `titolo` | Heading text; an empty value hides the heading | Student name |
 | `animazioni` | `true` or `false` | `true` |
 | `selettore_anno` | `true` or `false` | `true` |
@@ -89,15 +89,15 @@ massimo: 10
 
 ## Grades and messages
 
-Grades use a colour scale from red to green. Bacheca text is formatted for display. Links open in a new browser tab. The card does not run scripts from a notice.
+Grades use a colour scale from red to green. Bacheca text is formatted for display. Links open in a new browser tab. A short notice shows active links immediately. For a long notice, select **Leggi tutto** to use the links. The card does not run scripts from a notice.
 
 The Bacheca view has three separate actions for notice text:
 
 - **Carica testi** loads missing notice text. It does not mark a notice as read.
 - **Leggi tutto** expands long text in the card. It does not change the read state.
-- **Apri (la segna come letta)** asks ClasseViva for the notice text. This action marks the notice as read on the ClasseViva register.
+- **Segna come letta** or **Apri (la segna come letta)** marks the notice as read on the ClasseViva register.
 
-The **Apri (la segna come letta)** button appears only for an unread notice without text. After the card has the text, it does not show this button.
+An unread notice has one of these two read buttons. The card shows **Segna come letta** when it has the text. It shows **Apri (la segna come letta)** when it does not have the text. This button also asks ClasseViva for the text.
 
 Opening a report card from this card does not record that you viewed it.
 

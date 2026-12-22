@@ -4,7 +4,26 @@ L'anno scolastico inizia il 1° settembre e termina il 31 agosto.
 
 ## Anno automatico
 
-**Automatico** segue l'anno scolastico che comprende la data di oggi. Se quell'anno non ha dati, la card usa l'ultimo anno fornito da ClasseViva.
+Due impostazioni scelgono l'anno in modo automatico. **Automatico** è una voce del menu della card. **Ultimo** è l'impostazione dell'anno di una voce di integrazione.
+
+### Automatico nella card
+
+**Automatico** seleziona l'anno scolastico che comprende la data di oggi. Se il menu dell'anno non ha quest'anno, la card seleziona l'ultimo anno del menu. La card non esamina i dati per questa scelta.
+
+### Ultimo nell'integrazione
+
+**Ultimo** usa l'ultimo anno scolastico che ClasseViva elenca per l'account. L'integrazione legge i voti per capire se quest'anno è iniziato.
+
+| Risposta di ClasseViva | Risultato |
+|---|---|
+| Una risposta valida, anche con un elenco vuoto | L'anno è iniziato. Un elenco vuoto non provoca il passaggio all'anno precedente. |
+| Un rifiuto della richiesta dei voti, per esempio errore 422 | L'anno non è iniziato. L'integrazione può usare l'anno precedente. |
+| Un errore temporaneo: nessuna risposta, errore 408, 420, 429 o 5xx | Non è una prova. L'integrazione non cambia la sua ultima decisione. |
+| Errore 401 o 403 | Non è una prova. Il login o l'accesso ha un problema. |
+
+Se l'anno corrente ha già fornito dati, la card resta sull'anno corrente. Un successivo rifiuto della richiesta dei voti non cambia questo.
+
+All'inizio di un anno scolastico, **Automatico** e **Ultimo** possono mostrare anni diversi. **Automatico** può aprire il nuovo anno prima che ClasseViva lo avvii. L'integrazione non sostituisce un anno selezionato con un anno diverso. Seleziona l'anno precedente nel menu per vederne i dati.
 
 ## Seleziona un altro anno
 

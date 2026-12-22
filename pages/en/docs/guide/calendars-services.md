@@ -50,4 +50,4 @@ For more than one configured student or year, choose the correct account when th
 
 CVV Dashboard provides signed download links for notice attachments. A link stays valid for 12 hours. Opening a report card from the card does not record that you viewed it.
 
-In the card, **Carica testi** loads missing text without changing the read state. **Leggi tutto** only expands text in the card. **Apri (la segna come letta)** marks the notice as read on the ClasseViva register.
+In the card, **Carica testi** loads missing text without changing the read state. **Leggi tutto** only expands text in the card. It does not mark a notice as read. To mark a notice as read on the ClasseViva register, select **Segna come letta** or **Apri (la segna come letta)**.
