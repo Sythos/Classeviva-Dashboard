@@ -82,6 +82,7 @@ import aiohttp
 
 from .const import BASE_HOST, WEB_USER_AGENT
 from .dates import data_agenda
+from .homeworks import scadenza_valida
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -911,7 +912,12 @@ class CvvDashboardWebApi:
         voci = corpo.get("items") if isinstance(corpo, dict) else None
         if not isinstance(voci, list):
             return self._fallita("homework response has an invalid format", definitiva=True)
-        return [voce for voce in voci if isinstance(voce, dict)]
+        valide = [voce for voce in voci if scadenza_valida(voce)]
+        if voci and not valide:
+            return self._fallita("homework response has no valid rows", definitiva=True)
+        if len(valide) < len(voci):
+            _LOGGER.warning("Homework: ignored %s invalid rows", len(voci) - len(valide))
+        return valide
 
     async def async_fetch_compiti(
         self,
