@@ -17,7 +17,12 @@ Apri **HACS** e cerca **CVV Dashboard** nell'elenco standard. Poi segui [Install
 - Verifica nome utente e password nell'app o nel sito ClasseViva.
 - Controlla il server selezionato. Usa **web.spaggiari.sm** solo per una scuola di San Marino, altrimenti **web.spaggiari.eu**. Puoi cambiarlo in **Configura**.
 - Se la password è cambiata, apri la richiesta di riautenticazione di Home Assistant e inserisci quella nuova.
-- ClasseViva può rispondere 422 al login anche se la password è corretta. L'integrazione riprova. Chiede la password solo se l'errore dura da 3 ore.
+- ClasseViva può rispondere 422 al login anche se la password è corretta.
+- Durante gli aggiornamenti dei dati l'integrazione riprova. Gli aggiornamenti avvengono al caricamento dell'istanza, a intervalli regolari e quando selezioni **Aggiorna**.
+- L'integrazione chiede la password al primo aggiornamento dei dati dopo 3 ore di errore 422.
+- Le 3 ore non valgono nei moduli che controllano l'account. Questi moduli aggiungono l'integrazione, eseguono la riautenticazione o cambiano password, anno o server in **Configura**.
+- Un modulo mostra subito un errore dopo una risposta 422. Il messaggio dice che le credenziali sono errate o l'account è bloccato. Un solo risultato di questo tipo non dimostra che la password sia sbagliata.
+- Ogni istanza configurata ha il proprio timer di 3 ore. Home Assistant tiene il timer solo in memoria. Un riavvio lo azzera e il 422 successivo lo fa ripartire.
 - Non ripetere molti login errati. L'account può bloccarsi per circa 60 minuti.
 - Un errore di connessione o della chiave API può richiedere una versione più recente di CVV Dashboard. Controlla gli aggiornamenti in HACS.
 
