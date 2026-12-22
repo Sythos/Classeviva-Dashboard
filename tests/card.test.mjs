@@ -822,6 +822,55 @@ test("a year of the list is requested for the account that gave the list", async
   assert.equal(card._sensoreVoti().entity_id, "sensor.cvv_dashboard_giovanna_voti");
 });
 
+/** Card with one sensor of 25/26. The server also lists 26/27. Records requests and drawings. */
+async function cardNuovoAnno(config, salvato = null) {
+  const chiamate = [];
+  const { card, hass } = cardAvvio(config, salvato, (msg) => {
+    chiamate.push(msg.anno);
+    return Promise.resolve({
+      ...RISPOSTA, anno: msg.anno, anni: [2026, 2025],
+      entita: { media: { state: "7", attributes: {} } },
+    });
+  });
+  hass.states["sensor.cvv_dashboard_mario_voti"].attributes.anno = "25/26";
+  const disegni = [];
+  const disegna = card._disegna.bind(card);
+  card._disegna = (ent) => {
+    disegni.push(ent.media.attributes.anno);
+    disegna(ent);
+  };
+  card.hass = hass;
+  await new Promise((r) => setImmediate(r));
+  // a later state update of an unrelated entity
+  card.hass = { ...hass, states: { ...hass.states, "sun.sun": { last_updated: "x" } } };
+  await new Promise((r) => setImmediate(r));
+  return { card, chiamate, disegni };
+}
+
+test("Automatic requests the newer year of the list before the first drawing", async () => {
+  const { card, chiamate, disegni } = await cardNuovoAnno({});
+  const anno = card._annoAutomatico(card._elencoAnni());
+  const etichetta = `${anno % 100}/${(anno % 100) + 1}`;
+  assert.deepEqual(chiamate, [2025, 2026]);
+  assert.deepEqual(disegni, [etichetta]);
+  assert.match(card.shadowRoot.innerHTML,
+    new RegExp(`<option value="auto" selected>Automatico \\(${etichetta}\\)`));
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /<span class="anno">/);
+});
+
+for (const [titolo, config, salvato] of [
+  ["a manual year", {}, "2025"],
+  ["a fixed year", { anno_scolastico: "25/26" }, null],
+  ["a disabled selector", { selettore_anno: false }, null],
+  ["a disabled selector with a fixed year", { selettore_anno: false, anno_scolastico: "25/26" }, null],
+]) {
+  test(`${titolo} stays after the card gets a newer year`, async () => {
+    const { chiamate, disegni } = await cardNuovoAnno(config, salvato);
+    assert.deepEqual(chiamate, [2025]);
+    assert.deepEqual(disegni, ["25/26"]);
+  });
+}
+
 test("a rejected configured year keeps the menu with Automatic when there is one local year", async () => {
   const errore = Object.assign(new Error("no year"), { code: "anno_non_disponibile" });
   const { card, hass } = cardAvvio({ anno_scolastico: "25/26" }, null, () => Promise.reject(errore));
