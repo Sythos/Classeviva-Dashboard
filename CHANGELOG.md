@@ -7,6 +7,9 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- A temporary failure to load a school year now has its own error code.
+- The card then asks for the year again after the server pause.
+- An unsupported year or a refused password starts no automatic request.
 - An invalid homework row from the portal no longer hides the valid Agenda copy.
 - A homework row must have a real date and a subject or a text.
 - A homework answer without a usable row shows as a data error. The saved rows stay.
