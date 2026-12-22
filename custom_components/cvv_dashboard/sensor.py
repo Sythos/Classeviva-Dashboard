@@ -640,6 +640,8 @@ class AgendaSensor(_Base):
         return {
             "anno": self._data.get("agenda_anno"),
             "fonte": self._data.get("agenda_fonte"),
+            # "errore": the last read failed. The change of this value redraws the card.
+            "stato_dati": self._data.get("agenda_stato"),
             "totale": len(agenda),
             "items": items,
         }
@@ -860,11 +862,17 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
             if _in_school_year(item.get("inizio"), year_start)
         ]
     agenda_attributes["totale"] = len(agenda_attributes["items"])
-    agenda_attributes["stato_dati"] = data.get("agenda_stato")
+    # After a failed refresh the coordinator keeps the old data: it is not current.
+    aggiornato = coordinator.last_update_success
+    agenda_stato = data.get("agenda_stato") if aggiornato else "errore"
+    agenda_attributes["stato_dati"] = agenda_stato
 
-    compiti_items = compiti_per_card(
-        normalizza_compiti(data.get("compiti"), data.get("agenda"))
-    )
+    compiti = normalizza_compiti(data.get("compiti"), data.get("agenda"))
+    compiti_stato = data.get("compiti_stato") if aggiornato else "errore"
+    # A failed Agenda read also affects the homework rows that come from the Agenda.
+    if agenda_stato == "errore" and len(compiti) > len(normalizza_compiti(data.get("compiti"))):
+        compiti_stato = "errore"
+    compiti_items = compiti_per_card(compiti)
     if year_start is not None:
         compiti_items = [
             item for item in compiti_items
@@ -873,7 +881,7 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
     compiti_attributes = {
         "anno": data.get("compiti_anno") or data.get("agenda_anno"),
         "fonte": data.get("compiti_fonte"),
-        "stato_dati": data.get("compiti_stato"),
+        "stato_dati": compiti_stato,
         "totale": len(compiti_items),
         "items": compiti_items,
     }

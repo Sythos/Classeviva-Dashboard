@@ -1157,3 +1157,42 @@ test("a short notice blocks unsupported schemes, scripts and event attributes", 
   assert.equal(visibile,
     'tre<a href="https://example.org/" target="_blank" rel="noopener noreferrer">quattro</a>');
 });
+
+for (const [vista, chiave, soloCompiti] of [["Agenda", "agenda", false], ["homework", "compiti", true]]) {
+  test(`the ${vista} view marks saved rows after a failed read and clears the mark later`, () => {
+    const { contesto, definiti } = nuovoContesto();
+    carica(contesto);
+    const card = new (definiti.get("cvv-dashboard-card"))();
+    card.setConfig({});
+    const items = [{ inizio: "2999-01-01", materia: "Materia", note: "saved row", tipo: "Compiti" }];
+    const disegna = (stato_dati) =>
+      card._vistaAgenda({ [chiave]: { attributes: { items, stato_dati } } }, soloCompiti);
+    assert.match(disegna("errore"), /possono non essere aggiornati[\s\S]*saved row/);
+    assert.doesNotMatch(disegna("ok"), /Aggiornamento non riuscito/);
+  });
+}
+
+test("an unavailable Agenda sensor never gives a confirmed empty list", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({});
+  const ent = { agenda: { state: "unavailable", attributes: {} } };
+  assert.match(card._vistaAgenda(ent), /Agenda non disponibile/);
+  assert.match(card._vistaAgenda(ent, true), /Compiti non disponibili/);
+});
+
+test("a change of the Agenda sensor state redraws the card", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({});
+  const id = "sensor.cvv_dashboard_mario_agenda";
+  const stato = (last_updated) => ({ states: { [id]: { entity_id: id, last_updated, attributes: {} } } });
+  let disegni = 0;
+  card._disegna = () => { disegni += 1; };
+  card.hass = stato("2026-10-01T10:00:00Z");
+  card.hass = stato("2026-10-01T10:00:00Z");
+  card.hass = stato("2026-10-01T11:00:00Z");
+  assert.equal(disegni, 2);
+});
