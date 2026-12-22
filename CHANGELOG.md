@@ -11,8 +11,14 @@ Each section has the version number and the date of the release.
 - The service `leggi_comunicazione` accepts the optional field `anno`. It needs `entry_id`.
 - A school year that you open in the card can now start the password request after three hours of 422 answers.
 - A failed request for that year does not restart the three-hour wait.
+- Errors of the web login and of the previous-year sign-on do not contain remote text or addresses.
+- These errors keep the HTTP status and the type of the exception for diagnosis.
 - A malformed item in the noticeboard answer does not stop the update of the other data.
 - The sensor then keeps the last good noticeboard list and sets `obsoleto` to true.
+- The card shows that the noticeboard is not available after a failed first read.
+- The card shows a warning above an old noticeboard list.
+- The update button stays available when the noticeboard list is empty.
+- A noticeboard list request without an answer stops after 10 seconds. The other data stays available.
 - The Colloqui view shows a warning when a read fails and saved rows remain.
 - The view then does not show a saved free slot as available.
 
