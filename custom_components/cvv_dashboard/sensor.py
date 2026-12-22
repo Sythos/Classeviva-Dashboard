@@ -456,6 +456,10 @@ class NotesSensor(_Base):
     _label = "Note"
     _icon = "mdi:alert-circle"
 
+    def _note_rest(self) -> list[dict]:
+        """Note REST: solo le righe che sono oggetti."""
+        return [n for n in self._data.get("notes") or [] if isinstance(n, dict)]
+
     def _note(
         self,
         limit: int | None = NOTE_LIMIT,
@@ -463,7 +467,8 @@ class NotesSensor(_Base):
     ) -> list[dict]:
         web = self._data.get("note_web")
         def testo(value):
-            value = value or ""
+            # un valore che non e' testo non si taglia e non va nella card
+            value = value if isinstance(value, str) else ""
             return value if text_limit is None else value[:text_limit]
 
         def azione(nota):
@@ -488,6 +493,7 @@ class NotesSensor(_Base):
                 }
                 for n in (web if limit is None else web[:limit])
             ]
+        rest = self._note_rest()
         return [
             {
                 "data": n.get("evtDate"),
@@ -496,16 +502,12 @@ class NotesSensor(_Base):
                 "autore": n.get("authorName"),
                 "testo": testo(n.get("evtText") or n.get("evtValue")),
             }
-            for n in (
-                self._data.get("notes", [])
-                if limit is None
-                else self._data.get("notes", [])[:limit]
-            )
+            for n in (rest if limit is None else rest[:limit])
         ]
 
     @property
     def native_value(self):
-        return len(self._data.get("note_web") or self._data.get("notes", []))
+        return len(self._data.get("note_web") or self._note_rest())
 
     @property
     def extra_state_attributes(self):
@@ -520,6 +522,8 @@ class NotesSensor(_Base):
         return {
             "anno": self._data.get("note_anno"),
             "fonte": self._data.get("note_fonte"),
+            # lo stato riguarda il REST: conta solo senza le note del portale
+            "stato_dati": "ok" if self._data.get("note_web") else self._data.get("notes_stato"),
             "disciplinari": sum(1 for n in note if n["categoria"] == CATEGORIA_DISCIPLINARE),
             "annotazioni": sum(1 for n in note if n["categoria"] == CATEGORIA_ANNOTAZIONE),
             "richiami": sum(1 for n in note if n.get("richiamo")),
