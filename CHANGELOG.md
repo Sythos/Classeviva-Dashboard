@@ -26,6 +26,7 @@ Each section has the version number and the date of the release.
 - A noticeboard list request without an answer stops after 10 seconds. The other data stays available.
 - The Colloqui view shows a warning when a read fails and saved rows remain.
 - The view then does not show a saved free slot as available.
+- The guides now describe the automatic school-year selection correctly.
 
 ## 0.4.22 - 2026-12-21
 
