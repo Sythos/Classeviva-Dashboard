@@ -7,6 +7,9 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- An empty first grade page of the web portal now saves an empty first-read baseline.
+- A grade that appears later gets the date of its first read.
+- A grade page with an HTTP error status is now a failed read.
 - The integration now checks each level of the teaching material answer.
 - It skips an invalid teacher, folder, or item and keeps the valid ones.
 - The sensor `File Docenti` has the new attribute `stato_dati`. The value `errore` shows a failed or invalid read.
