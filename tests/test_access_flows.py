@@ -439,6 +439,10 @@ class CardDataYearTests(unittest.TestCase):
             self._chiama("lettore_b", "sensor.b_voti", 2025), ("B2025", "entry_b:2025")
         )
 
+    def test_the_current_year_uses_the_configured_coordinator(self):
+        self.assertEqual(self._chiama("lettore_b", "sensor.b_voti", 2026), ("B", "entry_b"))
+        self.hass.coord_b_anno.async_refresh.assert_not_called()
+
     def test_reader_of_another_account_gets_no_data(self):
         for anno in (2026, 2025):
             with self.subTest(anno=anno):

@@ -684,7 +684,8 @@ class CvvDashboardCard extends HTMLElement {
       chiamata = Promise.resolve(hass.callWS({
         type: "cvv_dashboard/card_data",
         entity_id: scelto.entity.entity_id,
-        ...(scelto.remoto ? { anno: scelto.anno } : {}),
+        // sempre: il server non deve rispondere con un altro anno scolastico
+        anno: scelto.anno,
       }));
     } catch (err) {
       chiamata = Promise.reject(err);
