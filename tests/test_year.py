@@ -428,10 +428,42 @@ class Login422Tests(unittest.TestCase):
         # After the new password the count starts again.
         self.assertEqual(self._rifiuto(101 + ore), "riprova")
 
+    def test_no_new_login_soon_after_a_422(self):
+        c = self.modulo.CvvDashboardCoordinator(
+            self.hass, "user", "password", retry_scope="entry-a"
+        )
+        errore = self.api.CvvDashboardLoginRifiutato("422")
+        self.assertEqual(self._aggiorna_coord(c, 100, errore), "riprova")
+        # Setup retries come seconds apart, each with a new coordinator.
+        for ora in (105, 115, 100 + 25 * 60 - 1):
+            with self.subTest(ora=ora):
+                self.assertEqual(self._aggiorna(ora, errore), "riprova")
+        c = self.modulo.CvvDashboardCoordinator(
+            self.hass, "user", "password", retry_scope="entry-a"
+        )
+        self.assertEqual(self._aggiorna_coord(c, 100 + 25 * 60, errore), "riprova")
+        c.api.async_fetch.assert_awaited_once()
+
+    def test_the_pause_does_not_call_the_server(self):
+        self.assertEqual(self._rifiuto(100), "riprova")
+        c = self.modulo.CvvDashboardCoordinator(
+            self.hass, "user", "password", retry_scope="entry-a"
+        )
+        self.assertEqual(self._aggiorna_coord(c, 110, None), "riprova")
+        c.api.async_fetch.assert_not_awaited()
+
+    def test_the_pause_is_per_entry_and_ends_with_the_timer(self):
+        self.assertEqual(self._rifiuto(100), "riprova")
+        errore = self.api.CvvDashboardAuthError("401")
+        self.assertEqual(self._aggiorna(101, errore, "entry-b"), "password")
+        self.modulo._rimuovi_timer_422(self.hass, "entry-a")
+        self.assertNotIn("cvv_dashboard_ultimo_422", self.hass.data)
+        self.assertEqual(self._aggiorna(102, errore), "password")
+
     def test_another_communication_error_restarts_the_count(self):
         self.assertEqual(self._rifiuto(0), "riprova")
         errore = self.api.CvvDashboardApiError("offline")
-        self.assertEqual(self._aggiorna(60, errore), "riprova")
+        self.assertEqual(self._aggiorna(30 * 60, errore), "riprova")
         self.assertEqual(self._rifiuto(4 * 3600), "riprova")
 
     def test_temporary_year_coordinator_shares_its_entry_timer(self):
@@ -521,7 +553,7 @@ class Login422Tests(unittest.TestCase):
         self.assertEqual(self._rifiuto(200, "entry-b"), "riprova")
 
         errore = self.api.CvvDashboardApiError("offline")
-        self.assertEqual(self._aggiorna(300, errore, "entry-a"), "riprova")
+        self.assertEqual(self._aggiorna(30 * 60, errore, "entry-a"), "riprova")
         self.assertEqual(self._rifiuto(100 + ore, "entry-a"), "riprova")
         self.assertEqual(self._rifiuto(200 + ore, "entry-b"), "password")
 
@@ -536,7 +568,7 @@ class Login422Tests(unittest.TestCase):
                 self.hass.data = {}
                 self.assertEqual(self._rifiuto(100), "riprova")
                 errore = self.api.CvvDashboardAuthError(status)
-                self.assertEqual(self._aggiorna(101, errore), "password")
+                self.assertEqual(self._aggiorna(30 * 60, errore), "password")
                 self.assertEqual(self._rifiuto(4 * 3600), "riprova")
 
     def test_removing_an_entry_clears_only_its_timer(self):
