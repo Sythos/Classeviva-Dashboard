@@ -13,6 +13,7 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The help of the Account field now says that a school year always needs an account.
 - Absences and lessons with the same hour are now sorted by the minutes.
 - A lesson with an impossible or absent date is now ignored. The valid lessons stay.
 - A lesson row with an unreadable field no longer makes the full answer invalid.
