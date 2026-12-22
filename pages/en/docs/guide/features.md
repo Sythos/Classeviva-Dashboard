@@ -91,7 +91,15 @@ massimo: 10
 
 Grades use a colour scale from red to green. Bacheca text is formatted for display. Links open in a new browser tab. The card does not run scripts from a notice.
 
-Opening a notice with **Leggi tutto** marks it as read on the ClasseViva register. Opening a report card from this card does not record that you viewed it.
+The Bacheca view has three separate actions for notice text:
+
+- **Carica testi** loads missing notice text. It does not mark a notice as read.
+- **Leggi tutto** expands long text in the card. It does not change the read state.
+- **Apri (la segna come letta)** asks ClasseViva for the notice text. This action marks the notice as read on the ClasseViva register.
+
+The **Apri (la segna come letta)** button appears only for an unread notice without text. After the card has the text, it does not show this button.
+
+Opening a report card from this card does not record that you viewed it.
 
 ## Unread notes
 

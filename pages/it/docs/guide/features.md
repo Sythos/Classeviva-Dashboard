@@ -91,7 +91,15 @@ massimo: 10
 
 I voti usano una scala di colore dal rosso al verde. Il testo della Bacheca è formattato per la visualizzazione. I link si aprono in una nuova scheda del browser. La card non esegue script contenuti in una comunicazione.
 
-Aprire una comunicazione con **Leggi tutto** la segna come letta nel registro ClasseViva. Aprire una pagella da questa card non registra la presa visione.
+La vista Bacheca ha tre azioni distinte per il testo delle comunicazioni:
+
+- **Carica testi** carica i testi mancanti. Non segna le comunicazioni come lette.
+- **Leggi tutto** espande un testo lungo nella card. Non cambia lo stato di lettura.
+- **Apri (la segna come letta)** chiede a ClasseViva il testo della comunicazione. Questa azione segna la comunicazione come letta nel registro ClasseViva.
+
+Il pulsante **Apri (la segna come letta)** compare solo per una comunicazione non letta e senza testo. Quando la card ha il testo, non mostra questo pulsante.
+
+Aprire una pagella da questa card non registra la presa visione.
 
 ## Annotazioni da leggere
 

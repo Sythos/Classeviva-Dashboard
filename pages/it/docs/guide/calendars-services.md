@@ -50,4 +50,4 @@ Se hai più di uno studente o anno configurato, scegli l'account corretto quando
 
 CVV Dashboard fornisce link firmati per scaricare gli allegati delle comunicazioni. Ogni link resta valido 12 ore. Aprire una pagella dalla card non registra la presa visione.
 
-Aprire una comunicazione con **Leggi tutto** la segna come letta. Usa **Carica testi** per caricare il testo mancante senza cambiare lo stato di lettura.
+Nella card, **Carica testi** carica i testi mancanti senza cambiare lo stato di lettura. **Leggi tutto** espande soltanto il testo nella card. **Apri (la segna come letta)** segna la comunicazione come letta nel registro ClasseViva.
