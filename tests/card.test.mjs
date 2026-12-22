@@ -1172,6 +1172,42 @@ for (const [vista, chiave, soloCompiti] of [["Agenda", "agenda", false], ["homew
   });
 }
 
+// The dates of the Agenda depend on the school year. The homework dates do not.
+function righeDellAnno(annoScolastico, soloCompiti) {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({});
+  const riga = (inizio, note) => ({ inizio, note, materia: "Materia", tipo: "Compiti" });
+  const items = [riga("2000-10-01", "earlier row"), riga("2999-01-01", "later row")];
+  const anno = `${annoScolastico}/${annoScolastico + 1}`;
+  return card._vistaAgenda(
+    { media: { attributes: { anno } }, agenda: { attributes: { items } } },
+    soloCompiti,
+  );
+}
+
+const adessoPerAnno = new Date();
+const annoInCorso = adessoPerAnno.getFullYear() - (adessoPerAnno.getMonth() >= 8 ? 0 : 1);
+
+test("the Agenda of the active school year hides earlier dates", () => {
+  const html = righeDellAnno(annoInCorso, false);
+  assert.match(html, /later row/);
+  assert.doesNotMatch(html, /earlier row/);
+});
+
+test("the Agenda of a completed school year shows all dates", () => {
+  assert.match(righeDellAnno(2000, false), /earlier row[\s\S]*later row/);
+});
+
+test("the homework view hides earlier dates for each school year", () => {
+  for (const anno of [2000, annoInCorso]) {
+    const html = righeDellAnno(anno, true);
+    assert.match(html, /later row/);
+    assert.doesNotMatch(html, /earlier row/);
+  }
+});
+
 test("an unavailable Agenda sensor never gives a confirmed empty list", () => {
   const { contesto, definiti } = nuovoContesto();
   carica(contesto);
