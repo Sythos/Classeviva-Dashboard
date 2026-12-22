@@ -11,6 +11,8 @@ Each section has the version number and the date of the release.
 - A failed request for that year does not restart the three-hour wait.
 - A note read is uncertain when the portal answer does not contain the ID of the note.
 - A note stays unread when the answer has no text and the new list shows the note as unread.
+- A malformed item in the noticeboard answer does not stop the update of the other data.
+- The sensor then keeps the last good noticeboard list and sets `obsoleto` to true.
 
 ## 0.4.22 - 2026-12-21
 

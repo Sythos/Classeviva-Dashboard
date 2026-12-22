@@ -123,6 +123,21 @@ def _codice_errore(data) -> str:
     return f": {codice}" if codice else ""
 
 
+def _comunicazione_valida(voce) -> bool:
+    """True se la voce della bacheca ha una forma che il codice sa leggere.
+
+    I campi assenti o null sono ammessi.
+    """
+    if not isinstance(voce, dict):
+        return False
+    if any(not isinstance(voce.get(k), (str, type(None))) for k in ("pubDT", "cntTitle")):
+        return False
+    allegati = voce.get("attachments")
+    return allegati is None or (
+        isinstance(allegati, list) and all(isinstance(a, dict) for a in allegati)
+    )
+
+
 class CvvDashboardApi:
     """Gestisce login, scelta del server/anno e download dei dati."""
 
@@ -468,9 +483,13 @@ class CvvDashboardApi:
             self.server, f"/rest/v1/students/{self.student_id}/noticeboard", self.token
         )
         nb_items = nb_body.get("items") if (nb_status == 200 and isinstance(nb_body, dict)) else None
-        nb_valida = isinstance(nb_items, list)
+        # una sola voce malformata rende non valida tutta la risposta
+        nb_valida = isinstance(nb_items, list) and all(map(_comunicazione_valida, nb_items))
         result["noticeboard"] = nb_items if nb_valida else []
-        # elenco vuoto ma valido (ok) o richiesta fallita (errore): vedi il coordinatore
+        for voce in result["noticeboard"]:
+            voce["attachments"] = voce.get("attachments") or []
+        # elenco vuoto ma valido (ok) o risposta fallita o non valida (errore):
+        # vedi il coordinatore
         result["noticeboard_stato"] = "ok" if nb_valida else "errore"
         await self._aggiungi_testi(result["noticeboard"])
 
