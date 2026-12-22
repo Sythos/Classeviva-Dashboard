@@ -15,6 +15,8 @@ Each section has the version number and the date of the release.
 - These errors keep the HTTP status and the type of the exception for diagnosis.
 - A malformed item in the noticeboard answer does not stop the update of the other data.
 - The sensor then keeps the last good noticeboard list and sets `obsoleto` to true.
+- An HTTP error or an invalid answer of the web agenda is a failed read. It is not an empty agenda.
+- After a failed read, the integration keeps the last good agenda if REST gives no events.
 
 ## 0.4.22 - 2026-12-21
 
