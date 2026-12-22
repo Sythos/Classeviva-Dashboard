@@ -7,10 +7,14 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- A failed refresh of a school year on demand now starts a pause of five minutes, also with saved data.
+- The card keeps the saved data and shows a warning with the time of the last successful refresh.
+- After the pause, the card asks for the data again. A successful refresh removes the warning.
 - The setup and the options now accept only the school years that the card can request.
 - These years are the portfolio years and the year before the latest one. Existing entries keep their year.
 - A card without an account filter requests a listed year for the account that gave the list.
 - The guides now describe the Agenda dates of a completed school year and the separate rule for homework.
+- The Lovelace installation guides now list `assenze` as a value of `vista`.
 - The grade rows and all average values now come from the same read.
 - A new grade list without a grade for the average no longer shows an old average.
 - After a failed grade read, the integration keeps the full previous grade data.
@@ -58,6 +62,7 @@ Each section has the version number and the date of the release.
 - The Agenda does not accept an event with a date that is impossible or has a wrong format.
 - The Agenda keeps the valid events when other events in the same answer have an invalid date.
 - A malformed or slow notice text answer no longer stops the update. The notice stays in the list without its text.
+- The guides now explain the service fields `entry_id` and `anno`. They give an example for each service.
 
 ## 0.4.22 - 2026-12-21
 

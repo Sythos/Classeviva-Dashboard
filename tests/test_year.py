@@ -29,6 +29,15 @@ class _Coordinator:
         self.config_entry = None
         self.last_update_success = True
 
+    async def async_refresh(self):
+        """As the real class: a failed refresh keeps the previous data."""
+        try:
+            self.data = await self._async_update_data()
+        except Exception:
+            self.last_update_success = False
+        else:
+            self.last_update_success = True
+
 
 class _CoordinatorEntity:
     def __init__(self, coordinator):
@@ -1063,6 +1072,94 @@ class SelectedYearTests(unittest.TestCase):
         account.aggiorna()
         self.assertEqual(account.server_chiamati(), {OLD, NOW})
         self.assertNotIn((NOW, "voti"), account.portale)
+
+
+class HistoricalYearCacheTests(unittest.TestCase):
+    """Cache and retry of a school year that the card loads on demand."""
+
+    def setUp(self):
+        self.modulo = _MODULI["coordinator"]
+        sorgente = (_DIR / "__init__.py").read_text(encoding="utf-8")
+        inizio = sorgente.index("async def _coordinatore_anno(")
+        fine = sorgente.index("@websocket_api.websocket_command(", inizio)
+        spazio = {
+            "asyncio": asyncio,
+            "time": self.modulo.time,
+            "DOMAIN": "cvv_dashboard",
+            "CACHE_ANNO_SECONDI": 1800,
+            "HomeAssistant": object,
+            "HomeAssistantError": RuntimeError,
+            "CvvDashboardCoordinator": self.modulo.CvvDashboardCoordinator,
+        }
+        exec(sorgente[inizio:fine], spazio)
+        self.carica = spazio["_coordinatore_anno"]
+        self.hass = types.SimpleNamespace(data={"cvv_dashboard": {}})
+        self.base = self.modulo.CvvDashboardCoordinator(self.hass, "user", "password")
+        self.base.api.anni_disponibili = lambda: [2025]
+        self.scarica = mock.AsyncMock(return_value={"noticeboard": []})
+        patch = mock.patch.object(
+            self.modulo.CvvDashboardCoordinator, "_scarica_dati", self.scarica
+        )
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def _richiesta(self, ora):
+        with mock.patch.object(self.modulo.time, "monotonic", return_value=ora):
+            _, coordinatore = asyncio.run(self.carica(self.hass, "entry", self.base, 2025))
+            return sensor.card_data(coordinatore, "entry:2025")["aggiornamento"]
+
+    def _guasto(self):
+        self.scarica.side_effect = self.modulo.UpdateFailed("offline")
+
+    def _recupero(self):
+        self.scarica.side_effect = None
+
+    def test_first_load_failure_waits_and_then_retries(self):
+        self._guasto()
+        for ora in (1000, 1001, 1299):
+            with self.assertRaises(RuntimeError):
+                self._richiesta(ora)
+        self.assertEqual(self.scarica.await_count, 1)
+        self._recupero()
+        self.assertEqual(self._richiesta(1300)["stato"], "ok")
+        self.assertEqual(self.scarica.await_count, 2)
+
+    def test_failed_refresh_marks_the_cache_and_uses_the_backoff(self):
+        ok = self._richiesta(1000)
+        self.assertEqual((ok["stato"], ok["riprova_tra"]), ("ok", 0))
+        self._richiesta(2799)
+        self.assertEqual(self.scarica.await_count, 1)
+        self._guasto()
+        stato = self._richiesta(2800)
+        self.assertEqual((stato["stato"], stato["riprova_tra"]), ("errore", 300))
+        self.assertEqual(stato["ultimo"], ok["ultimo"])
+        stato = self._richiesta(2900)
+        self.assertEqual((stato["stato"], stato["riprova_tra"]), ("errore", 200))
+        self.assertEqual(self.scarica.await_count, 2)
+        self.assertEqual(self._richiesta(3100)["riprova_tra"], 300)
+        self.assertEqual(self.scarica.await_count, 3)
+
+    def test_later_success_clears_the_error_and_renews_the_cache(self):
+        self._richiesta(1000)
+        self._guasto()
+        self._richiesta(2800)
+        self._recupero()
+        stato = self._richiesta(3100)
+        self.assertEqual((stato["stato"], stato["riprova_tra"]), ("ok", 0))
+        self._richiesta(3200)
+        self.assertEqual(self.scarica.await_count, 3)
+
+    def test_failed_manual_refresh_is_not_shown_as_current(self):
+        """The service refreshes the coordinator without the cache function."""
+        self._richiesta(1000)
+        self._guasto()
+        coordinatore = self.hass.data["cvv_dashboard"]["_anni"]["entry:2025"]["coord"]
+        with mock.patch.object(self.modulo.time, "monotonic", return_value=1100):
+            asyncio.run(coordinatore.async_refresh())
+        # a note or a notice that the user reads sets this flag again
+        coordinatore.last_update_success = True
+        self.assertEqual(self._richiesta(1200)["stato"], "errore")
+        self.assertEqual(self.scarica.await_count, 2)
 
 
 class _RispostaPortale:
