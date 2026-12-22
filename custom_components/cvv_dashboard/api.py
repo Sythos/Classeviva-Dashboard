@@ -463,7 +463,7 @@ class CvvDashboardApi:
         result["media"] = _average(grades)
 
         # --- File / materiale dei docenti (didattica) ----------------------
-        did_body, _, _ = await self._get_year_bound("didactics")
+        did_body, _, result["didactics_anno"] = await self._get_year_bound("didactics")
         # nel JSON la chiave è scritta "didacticts" (refuso lato Spaggiari)
         if isinstance(did_body, dict):
             result["didactics"] = did_body.get("didacticts") or did_body.get("didactics") or []
@@ -471,7 +471,7 @@ class CvvDashboardApi:
             result["didactics"] = []
 
         # --- Note disciplinari ---------------------------------------------
-        notes_body, _, _ = await self._get_year_bound("notes/all")
+        notes_body, _, result["notes_anno"] = await self._get_year_bound("notes/all")
         result["notes"] = _flatten_notes(notes_body)
 
         # --- Assenze, ritardi e uscite (solo lettura) ----------------------
