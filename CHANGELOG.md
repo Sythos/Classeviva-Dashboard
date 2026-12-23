@@ -14,6 +14,8 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- An invalid homework publication date no longer stops the drawing of the card. The card hides only that date.
+- An invalid end date in a REST Agenda row no longer removes the row.
 - The read service now always sends a request to the portal. A cached notice text does not mark a notice as read.
 - The read service now gives a clear error for a failed login or a timeout. The notice state does not change.
 - The card now sends the displayed school year when you open a notice of a configured year.
