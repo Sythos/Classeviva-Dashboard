@@ -59,6 +59,40 @@ class ParserTest(unittest.TestCase):
         self.assertNotIn("data_registrazione", voto)
 
 
+class DateTest(unittest.TestCase):
+    def _leggi(self, data_breve, anno=2026, voto="7"):
+        pagina = _pagina().replace("14/12", data_breve).replace("<p>7</p>", f"<p>{voto}</p>")
+        dati = web.parse_voti(pagina, anno)
+        return [v["data"] for v in dati["voti"]], dati["date_non_valide"]
+
+    def test_impossible_or_unreadable_date_is_not_a_grade(self):
+        for data in ("31/02", "31/04", "00/10", "10/13", "10/00", "", "14", "aa/bb",
+                     f"1/{10 ** 30}"):
+            with self.subTest(data=data):
+                self.assertEqual(self._leggi(data), ([], 1))
+
+    def test_leap_day_needs_a_leap_year(self):
+        # February of the school year 2027 is in 2028, a leap year
+        self.assertEqual(self._leggi("29/02", 2027), (["2028-02-29"], 0))
+        self.assertEqual(self._leggi("29/02", 2026), ([], 1))
+
+    def test_without_a_school_year_the_text_stays(self):
+        self.assertEqual(self._leggi("29/02", None), (["29/02"], 0))
+        self.assertEqual(self._leggi("", None), ([""], 0))
+        self.assertEqual(self._leggi("31/02", None), ([], 1))
+
+    def test_letter_and_half_point_grades_stay(self):
+        for voto in ("s", "7½"):
+            with self.subTest(voto=voto):
+                self.assertEqual(self._leggi("14/12", voto=voto), (["2026-12-14"], 0))
+
+    def test_empty_placeholder_and_empty_value_are_not_invalid(self):
+        for pagina in (_pagina().replace('evento_id="1"', 'evento_id=""'),
+                       _pagina().replace("<p>7</p>", "<p></p>")):
+            dati = web.parse_voti(pagina.replace("14/12", "31/02"), 2026)
+            self.assertEqual((dati["voti"], dati["date_non_valide"]), ([], 0))
+
+
 class _Response:
     url = "https://web.example/voti"
 
