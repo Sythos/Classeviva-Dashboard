@@ -127,3 +127,15 @@ test("the request carries the selected year", async () => {
   await card._leggiNota("abc", ent);
   assert.equal(chiamate[0].anno, 2025);
 });
+
+test("a late note answer does not draw the data of another context", async () => {
+  let rispondi;
+  const { card, ent } = nuovaScheda(() => new Promise((r) => { rispondi = r; }));
+  let disegni = 0;
+  card._disegna = () => { disegni += 1; };
+  const lettura = card._leggiNota("abc", ent);
+  card._datiEntita = { note: { attributes: { items: [{ chiave: "def", letta: false }] } } };
+  rispondi({ esito: "letta", testo: "t" });
+  await lettura;
+  assert.equal(disegni, 1);
+});
