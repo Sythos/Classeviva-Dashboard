@@ -86,6 +86,16 @@ def _esegui(coro):
     return asyncio.run(coro)
 
 
+DATA = "2026-10-01T08:00:00"
+
+
+def _voce(**campi):
+    return {"pubId": 7, "evtCode": "CF", "pubDT": DATA, "cntTitle": "T", **campi}
+
+
+CHIAVE = ("CF", "7", DATA, "T")
+
+
 class NoticeboardReadTests(unittest.TestCase):
     def test_fixed_past_year_falls_back_to_current_server(self):
         sessione = _Sessione({
@@ -116,25 +126,24 @@ class NoticeboardReadTests(unittest.TestCase):
     def test_explicit_read_sends_the_request_with_a_cached_text(self):
         sessione = _Sessione({BASE_HOST: _Risposta(200, {"item": {"text": "nuovo"}})})
         c = _client(sessione, None)
-        c._testi["CF/7"] = "in cache"
+        c.ricorda_testo(_voce(), "in cache")
         self.assertEqual(_esegui(c.leggi_comunicazione("CF", 7)), "nuovo")
         self.assertEqual(len(sessione.chiamate), 1)
-        self.assertEqual(c._testi, {"CF/7": "nuovo"})
 
     def test_cached_text_does_not_hide_a_failed_read(self):
         sessione = _Sessione({BASE_HOST: _Risposta(500, None)})
         c = _client(sessione, None)
-        c._testi["CF/7"] = "in cache"
+        c.ricorda_testo(_voce(), "in cache")
         self.assertIsNone(_esegui(c.leggi_comunicazione("CF", 7)))
-        self.assertEqual(c._testi, {"CF/7": "in cache"})
+        self.assertEqual(c._testi, {CHIAVE: "in cache"})
 
     def test_preview_uses_the_cache_without_a_request(self):
         for stato in (True, False, None):
             with self.subTest(stato=stato):
                 sessione = _Sessione({})
                 c = _client(sessione, None)
-                c._testi["CF/7"] = "in cache"
-                voce = {"pubId": 7, "evtCode": "CF", "readStatus": stato}
+                c.ricorda_testo(_voce(), "in cache")
+                voce = _voce(readStatus=stato)
                 _esegui(c._aggiungi_testi([voce]))
                 self.assertEqual(voce["text"], "in cache")
                 self.assertIs(voce["readStatus"], stato)
@@ -146,12 +155,53 @@ class NoticeboardReadTests(unittest.TestCase):
             [h for h, _a, _s in c.piani_anno()], ["web25.spaggiari.eu"]
         )
 
-    def test_cache_does_not_reuse_the_text_of_another_event_code(self):
-        sessione = _Sessione({BASE_HOST: _Risposta(200, {"item": {"text": "nuovo"}})})
+
+
+class PreviewTextTests(unittest.TestCase):
+    """The current text has priority. The cache needs a safe match."""
+
+    def _prova(self, voci, in_cache="vecchio"):
+        sessione = _Sessione({})
         c = _client(sessione, None)
-        c._testi["CF/7"] = "vecchio"
-        self.assertEqual(_esegui(c.leggi_comunicazione("AL", 7)), "nuovo")
-        self.assertEqual(len(sessione.chiamate), 1)
+        c.ricorda_testo(_voce(), in_cache)
+        _esegui(c._aggiungi_testi(voci))
+        self.assertEqual(sessione.chiamate, [])
+        return c
+
+    def test_current_text_replaces_the_cached_text(self):
+        voce = _voce(text="nuovo", readStatus=False)
+        c = self._prova([voce])
+        self.assertEqual(voce["text"], "nuovo")
+        self.assertNotIn("testo_da_cache", voce)
+        self.assertIs(voce["readStatus"], False)
+        # a later answer without a text gets the newest text
+        dopo = _voce(readStatus=False)
+        _esegui(c._aggiungi_testi([dopo]))
+        self.assertEqual(dopo["text"], "nuovo")
+
+    def test_an_answer_without_a_usable_text_gets_the_safe_cache_entry(self):
+        for testo in (None, "", "  "):
+            with self.subTest(testo=testo):
+                voce = _voce(text=testo, readStatus=False)
+                self._prova([voce])
+                self.assertEqual(voce["text"], "vecchio")
+                self.assertTrue(voce["testo_da_cache"])
+
+    def test_the_same_ids_of_another_notice_do_not_match(self):
+        for campi in (
+            {"pubDT": "2025-10-01T08:00:00"}, {"pubDT": "2026-10-02T08:00:00"},
+            {"pubDT": None}, {"cntTitle": "Altro"}, {"evtCode": "AL"},
+        ):
+            with self.subTest(campi=campi):
+                voce = _voce(readStatus=False, **campi)
+                self._prova([voce])
+                self.assertNotIn("text", voce)
+
+    def test_repeated_ids_in_one_answer_are_ambiguous(self):
+        voci = [_voce(readStatus=True), _voce(readStatus=True, pubDT="2025-10-01")]
+        c = self._prova(voci)
+        self.assertFalse(any("text" in v for v in voci))
+        self.assertEqual(c._testi, {})
 
 
 class NoticeDetailShapeTests(unittest.TestCase):
@@ -161,11 +211,12 @@ class NoticeDetailShapeTests(unittest.TestCase):
         c = _client(_Sessione({BASE_HOST: _Risposta(200, corpo)}), None)
         return c, _esegui(c.leggi_comunicazione("CF", 7))
 
-    def test_valid_text_is_returned_and_cached(self):
+    def test_valid_text_is_returned(self):
         for testo in ("testo", ""):
             c, letto = self._leggi({"item": {"text": testo}})
             self.assertEqual(letto, testo)
-            self.assertEqual(c._testi, {"CF/7": testo})
+            # without the row, the client cannot identify the notice
+            self.assertEqual(c._testi, {})
 
     def test_malformed_detail_gives_none_and_no_cache(self):
         corpi = (
