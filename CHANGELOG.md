@@ -14,6 +14,10 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The sensors `Media` and `Voti` have the new attribute `stato_dati`.
+  The value `conservato` shows grades from an earlier read. The value `errore` shows that no grades are available.
+- The Medie view and the Voti view now show a warning for grades from an earlier read.
+- A failed first read of the grades no longer shows as a year without grades.
 - The card now forgets an opened notice when you change the view, the student, or the school year.
   A read notice does not stay in the unread-only list after you return.
 - A late answer for an opened notice does not change a different view.
