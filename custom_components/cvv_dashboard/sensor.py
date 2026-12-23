@@ -196,10 +196,14 @@ class _Base(CoordinatorEntity, SensorEntity):
     def _data(self) -> dict:
         return self.coordinator.data or {}
 
+    def _download_path(self, **params) -> str:
+        """Unsigned download path: the same data always gives the same text."""
+        params["entry_id"] = self._entry_id
+        return f"{DOWNLOAD_URL}?{urlencode(params)}"
+
     def _download_url(self, **params) -> str:
         """URL firmata (valida ~12h) verso la vista di download degli allegati."""
-        params["entry_id"] = self._entry_id
-        path = f"{DOWNLOAD_URL}?{urlencode(params)}"
+        path = self._download_path(**params)
         if async_sign_path is not None:
             try:
                 return async_sign_path(self.coordinator.hass, path, timedelta(hours=12))
@@ -285,6 +289,12 @@ class GradesSensor(_Base):
 
     @property
     def extra_state_attributes(self):
+        attributes = self._attributes()
+        # The card watches sensor timestamps: this hash covers the rows over the limit.
+        attributes["voti_revisione"] = _revisione(self.card_attributes())
+        return attributes
+
+    def _attributes(self, limit: int | None = VOTI_LIMIT) -> dict:
         voti = _grades(self.coordinator)
         return {
             "anno": self._data.get("grades_year") or self.coordinator.etichetta_anno or None,
@@ -292,14 +302,12 @@ class GradesSensor(_Base):
             "insufficienze": sum(1 for v in voti if v.get("negativo")),
             "periodi": self._data.get("periodi", {}),
             "stato_dati": _stato_voti(self.coordinator),
-            "items": self._items(),
+            "items": self._items(limit=limit),
         }
 
     def card_attributes(self) -> dict:
         """Attributi completi per la risposta WebSocket della card."""
-        attributes = dict(self.extra_state_attributes)
-        attributes["items"] = self._items(limit=None)
-        return attributes
+        return self._attributes(limit=None)
 
 
 class DidacticsSensor(_Base):
@@ -352,7 +360,24 @@ class NoticeboardSensor(_Base):
 
     @property
     def extra_state_attributes(self):
-        return self._attributes()
+        # The hash covers the full text and all notices. It does not use signed URLs.
+        card = self._card_attributes(
+            anno_effettivo(self.coordinator), link=self._download_path
+        )
+        return self._attributes(revision=_revisione(card))
+
+    def _card_attributes(self, year_start: int | None, link=None) -> dict:
+        """All notices of the school year for the card, with the full text."""
+        attributes = self._attributes(
+            item_limit=None,
+            text_limit=None,
+            school_year=year_start,
+            byte_budget=None,
+            link=link,
+        )
+        # the read action of the card sends this year with the publication ID
+        attributes["anno_inizio"] = year_start
+        return attributes
 
     def _attributes(
         self,
@@ -360,7 +385,10 @@ class NoticeboardSensor(_Base):
         text_limit: int | None = TESTO_MAX,
         school_year: int | None = None,
         byte_budget: int | None = NOTICEBOARD_ATTRIBUTE_BUDGET,
+        link=None,
+        revision: str | None = None,
     ) -> dict:
+        link = link or self._download_url
         # Le non lette hanno priorità. Fra le lette, tieni le più recenti.
         tutte_le_com = self._data.get("noticeboard", [])
         if school_year is not None:
@@ -400,6 +428,9 @@ class NoticeboardSensor(_Base):
             "omesse": len(tutte_le_com),
             "items": [],
         }
+        # Add the hash before the size checks: it is part of the byte budget.
+        if revision is not None:
+            attributi["bacheca_revisione"] = revision
 
         def aggiorna_conteggi() -> None:
             attributi["mostrate"] = len(attributi["items"])
@@ -417,7 +448,7 @@ class NoticeboardSensor(_Base):
                 attachments.append(
                     {
                         "nome": a.get("fileName"),
-                        "download_url": self._download_url(
+                        "download_url": link(
                             kind="noticeboard",
                             evt=c.get("evtCode"),
                             pub=c.get("pubId"),
@@ -560,7 +591,30 @@ class NotesSensor(_Base):
 
     @property
     def extra_state_attributes(self):
-        return self._attributes()
+        attributes = self._attributes()
+        attributes["note_revisione"] = _revisione(
+            self._card_attributes(anno_effettivo(self.coordinator))
+        )
+        return attributes
+
+    def _card_attributes(self, year_start: int | None) -> dict:
+        """All notes of the school year for the card, with the full text."""
+        attributes = self._attributes(limit=None, text_limit=None)
+        if year_start is not None:
+            attributes["items"] = [
+                item for item in attributes["items"]
+                if _in_school_year(item.get("data"), year_start)
+            ]
+        items = attributes["items"]
+        attributes["disciplinari"] = sum(
+            1 for item in items if item.get("categoria") == CATEGORIA_DISCIPLINARE
+        )
+        attributes["annotazioni"] = sum(
+            1 for item in items if item.get("categoria") == CATEGORIA_ANNOTAZIONE
+        )
+        attributes["richiami"] = sum(1 for item in items if item.get("richiamo"))
+        attributes["da_leggere"] = sum(1 for item in items if not item.get("letta", True))
+        return attributes
 
     def _attributes(
         self,
@@ -612,9 +666,36 @@ class ScrutiniSensor(_Base):
 
     @property
     def extra_state_attributes(self):
-        return self._attributes()
+        attributes = self._attributes()
+        card = self._card_attributes(
+            anno_effettivo(self.coordinator), link=self._download_path
+        )
+        attributes["scrutini_revisione"] = _revisione(card)
+        return attributes
 
-    def _attributes(self, limit: int | None = SCRUTINI_LIMIT) -> dict:
+    def _card_attributes(self, year_start: int | None, link=None) -> dict:
+        """All documents of the school year for the card."""
+        attributes = self._attributes(limit=None, link=link)
+        if year_start is not None:
+            items = []
+            for item in attributes["items"]:
+                if not item.get("anno"):
+                    items.append(item)
+                    continue
+                try:
+                    item_year = parse_anno(item["anno"])
+                except ValueError:
+                    continue
+                if item_year in (None, year_start):
+                    items.append(item)
+            attributes["items"] = items
+        attributes["ultimo"] = (
+            attributes["items"][0]["descrizione"] if attributes["items"] else None
+        )
+        return attributes
+
+    def _attributes(self, limit: int | None = SCRUTINI_LIMIT, link=None) -> dict:
+        link = link or self._download_url
         items = []
         documenti = self._data.get("scrutini", [])
         if limit is not None:
@@ -628,7 +709,7 @@ class ScrutiniSensor(_Base):
                     "presa_visione_richiesta": d.get("richiede_presa_visione"),
                     "tipo": d.get("tipo"),
                     # il PDF vive dietro la sessione del portale: passa dal proxy
-                    "download_url": self._download_url(
+                    "download_url": link(
                         kind="scrutinio",
                         ref=impronta_scrutinio(self._entry_id, d),
                     ),
@@ -776,7 +857,13 @@ class TalksSensor(_Base):
 
     @property
     def extra_state_attributes(self):
-        return self._attributes(limit=TALKS_LIMIT, completo=False)
+        attributes = self._attributes(limit=TALKS_LIMIT, completo=False)
+        attributes["colloqui_revisione"] = _revisione(self._card_attributes())
+        return attributes
+
+    def _card_attributes(self) -> dict:
+        """All talks for the card. Links and messages of booked talks stay out."""
+        return self._attributes(limit=None, completo=True)
 
     def _attributes(self, limit: int | None = TALKS_LIMIT, completo: bool = False) -> dict:
         voci = self._voci()
@@ -840,7 +927,15 @@ class AbsencesSensor(_Base):
 
     @property
     def extra_state_attributes(self):
-        return self._attributes(limit=ABSENCES_LIMIT)
+        attributes = self._attributes(limit=ABSENCES_LIMIT)
+        attributes["assenze_revisione"] = _revisione(
+            self._card_attributes(anno_effettivo(self.coordinator))
+        )
+        return attributes
+
+    def _card_attributes(self, year_start: int | None) -> dict:
+        """All absences of the school year for the card."""
+        return self._attributes(limit=None, year_start=year_start)
 
     def _attributes(self, limit: int | None = ABSENCES_LIMIT, year_start: int | None = None) -> dict:
         voci = self._voci(year_start)
@@ -908,32 +1003,12 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
     media_value = media_sensor.native_value
     media_attributes = media_sensor.extra_state_attributes
 
-    board_attributes = noticeboard_sensor._attributes(
-        item_limit=None,
-        text_limit=None,
-        school_year=year_start,
-        byte_budget=None,
-    )
-    # the read action of the card sends this year with the publication ID
-    board_attributes["anno_inizio"] = year_start
+    board_attributes = noticeboard_sensor._card_attributes(year_start)
     board_items = board_attributes["items"]
     board_value = sum(1 for item in board_items if item.get("letto") is False)
 
-    note_attributes = notes_sensor._attributes(limit=None, text_limit=None)
-    if year_start is not None:
-        note_attributes["items"] = [
-            item for item in note_attributes["items"]
-            if _in_school_year(item.get("data"), year_start)
-        ]
+    note_attributes = notes_sensor._card_attributes(year_start)
     note_items = note_attributes["items"]
-    note_attributes["disciplinari"] = sum(
-        1 for item in note_items if item.get("categoria") == CATEGORIA_DISCIPLINARE
-    )
-    note_attributes["annotazioni"] = sum(
-        1 for item in note_items if item.get("categoria") == CATEGORIA_ANNOTAZIONE
-    )
-    note_attributes["richiami"] = sum(1 for item in note_items if item.get("richiamo"))
-    note_attributes["da_leggere"] = sum(1 for item in note_items if not item.get("letta", True))
 
     agenda_attributes = agenda_sensor._card_attributes(year_start)
     compiti, compiti_stato = agenda_sensor._compiti()
@@ -951,29 +1026,9 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
         "items": compiti_items,
     }
 
-    scrutini_attributes = scrutini_sensor._attributes(limit=None)
-    if year_start is not None:
-        items = []
-        for item in scrutini_attributes["items"]:
-            if not item.get("anno"):
-                items.append(item)
-                continue
-            try:
-                item_year = parse_anno(item["anno"])
-            except ValueError:
-                continue
-            if item_year in (None, year_start):
-                items.append(item)
-        scrutini_attributes["items"] = items
-    scrutini_attributes["ultimo"] = (
-        scrutini_attributes["items"][0]["descrizione"]
-        if scrutini_attributes["items"] else None
-    )
-
-    talks_attributes = talks_sensor._attributes(limit=None, completo=True)
-    absences_attributes = AbsencesSensor(coordinator, entry_id)._attributes(
-        limit=None, year_start=year_start
-    )
+    scrutini_attributes = scrutini_sensor._card_attributes(year_start)
+    talks_attributes = talks_sensor._card_attributes()
+    absences_attributes = AbsencesSensor(coordinator, entry_id)._card_attributes(year_start)
 
     # un aggiornamento fallito lascia i dati dell'ultima lettura buona: va detto
     errore = getattr(coordinator, "errore_a", None) is not None
