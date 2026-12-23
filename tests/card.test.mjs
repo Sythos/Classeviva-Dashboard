@@ -1869,6 +1869,59 @@ test("the editor keeps the disabled selector and the configured year", () => {
   assert.equal("anno_scolastico" in eventi[0].detail.config, false);
 });
 
+test("the editor help matches the card with the year menu", () => {
+  const { editor } = editorAnni({});
+  const html = editor.shadowRoot.innerHTML;
+  assert.match(html, /<option value="">Automatico \(anno in corso, se disponibile\)</);
+  assert.match(html, /anche Automatico, ha la precedenza e resta nel browser/);
+  assert.match(html, /altri anni del registro, senza un altro sensore/);
+});
+
+test("the editor help matches the card without the year menu", () => {
+  const { editor } = editorAnni({ selettore_anno: false, voti: "sensor.cvv_dashboard_mario_0_voti" });
+  const html = editor.shadowRoot.innerHTML;
+  assert.match(html, /<option value="">Automatico \(ultimo anno dei sensori Voti\)</);
+  assert.match(html, /ignora la scelta salvata nel browser/);
+  assert.doesNotMatch(html, /anno in corso|richiedono un filtro/);
+});
+
+test("the editor help changes when the year menu is turned off", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const editor = new (definiti.get("cvv-dashboard-card-editor"))();
+  const controlli = {};
+  editor.shadowRoot.querySelector = (nome) => {
+    const controllo = { addEventListener: (tipo, funzione) => { controllo[tipo] = funzione; } };
+    controlli[nome] = controllo;
+    return controllo;
+  };
+  editor.dispatchEvent = () => {};
+  editor.setConfig({});
+  controlli["#sel"].change({ target: { checked: false } });
+  assert.match(editor.shadowRoot.innerHTML, /Automatico \(ultimo anno dei sensori Voti\)/);
+});
+
+test("without the year menu and a fixed year the card uses the latest sensor year", () => {
+  const card = cardAnni({ selettore_anno: false }, "2025");
+  card._hass.states["sensor.cvv_dashboard_mario_voti"].attributes.anno = "24/25";
+  assert.equal(card._selezionaAnno().anno, 2024);
+  assert.equal(card._htmlSelettore(), "");
+});
+
+test("a saved Automatic choice hides the menu of one year with a different fixed year", () => {
+  const card = cardAnni({ anno_scolastico: "20/21" }, "auto");
+  card._anniServer = [];
+  assert.equal(card._htmlSelettore(), "");
+});
+
+test("an unavailable saved year hides the one-year menu and stays in the browser", async () => {
+  const chiave = `${CHIAVE_ANNO_PANNELLO}giovanna`;
+  const { pannello, memoria, apri } = pannelloConAnni({ [chiave]: "2024" });
+  await apri("giovanna");
+  assert.equal(pannello._card._htmlSelettore(), "");
+  assert.equal(memoria.get(chiave), "2024");
+});
+
 function vistaVoti(vista, stato_dati, conRighe) {
   const { contesto, definiti } = nuovoContesto();
   carica(contesto);
