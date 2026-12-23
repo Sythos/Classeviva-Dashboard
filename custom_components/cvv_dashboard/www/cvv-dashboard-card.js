@@ -94,6 +94,14 @@ function oraOrdine(ora) {
   return m ? [Number(m[1]), Number(m[2] || 0)] : [0, 0];
 }
 
+// The one rule for an average: a finite number or a numeric text. Zero is valid.
+// Other values give null: the card shows them as unavailable.
+function valoreMedia(valore) {
+  const n = typeof valore === "number" ? valore
+    : typeof valore === "string" && valore.trim() ? Number(valore) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
 function annoInizio(valore) {
   const numeri = String(valore || "").match(/\d+/g);
   if (!numeri) return null;
@@ -1290,9 +1298,8 @@ class CvvDashboardCard extends HTMLElement {
         <h3>${this._esc(this._capo(materia))}</h3>
         ${
           media
-            ? `<span class="dett-media" style="color:${this._colore(media.media)}">${this._numero(
-                media.media
-              )}</span>`
+            ? `<span class="dett-media" style="color:${this._colore(
+                valoreMedia(media.media))}">${this._numero(valoreMedia(media.media))}</span>`
             : ""
         }
       </div>
@@ -1348,9 +1355,9 @@ class CvvDashboardCard extends HTMLElement {
   // ----------------------------------------------------------------- medie
 
   /** Cerchio pieno: la circonferenza fa da righello, l'arco si ferma alla media. */
-  _cerchio(media, valida, d, max) {
-    const n = parseFloat(media);
-    const frazione = valida && !isNaN(n) ? Math.max(0, Math.min(1, n / max)) : 0;
+  _cerchio(media, d, max) {
+    const n = valoreMedia(media);
+    const frazione = n === null ? 0 : Math.max(0, Math.min(1, n / max));
     const spessore = Math.max(7, d * 0.075);
     const r = (d - spessore) / 2;
     const giro = 2 * Math.PI * r;
@@ -1369,7 +1376,7 @@ class CvvDashboardCard extends HTMLElement {
         </svg>
         <div class="dentro">
           <span class="num" style="font-size:${d * 0.3}px;color:${colore}">${
-      valida ? this._numero(n) : "—"
+      this._numero(n)
     }</span>
           <span class="eti" style="font-size:${Math.max(9, d * 0.068)}px">media</span>
         </div>
@@ -1380,8 +1387,7 @@ class CvvDashboardCard extends HTMLElement {
     const media = ent.media ? ent.media.state : null;
     const periodi = this._attr(ent.media, "per_periodo", {}) || {};
     const materie = this._attr(ent.media, "per_materia", []) || [];
-    const valida = media && media !== "unknown" && media !== "unavailable";
-    if (!valida && !materie.length)
+    if (valoreMedia(media) === null && !materie.length)
       return `<div class="vuoto">Nessuna media disponibile per questo anno.</div>`;
 
     const d = parseFloat(this._config.dimensione) || 170;
@@ -1395,7 +1401,7 @@ class CvvDashboardCard extends HTMLElement {
     const insuff = this._attr(ent.voti, "insufficienze", 0);
 
     const cerchio = `
-      ${this._cerchio(media, valida, d, max)}
+      ${this._cerchio(media, d, max)}
       ${
         nVoti
           ? `<div class="cerchio-sotto sotto" style="font-size:${Math.max(
@@ -1412,7 +1418,7 @@ class CvvDashboardCard extends HTMLElement {
       mostraPeriodi && voci.length
         ? `<div class="linee">${voci
             .map(([nome, val], i) => {
-              const v = parseFloat(val);
+              const v = valoreMedia(val);
               const perc = Math.max(0, Math.min(100, (v / max) * 100));
               return `<div class="linea">
                 <div class="cap">
@@ -1446,11 +1452,10 @@ class CvvDashboardCard extends HTMLElement {
 
     const max = parseFloat(this._config.massimo) || 10;
     const insuff = this._attr(ent.voti, "insufficienze", 0);
-    const valida = media && media !== "unknown" && media !== "unavailable";
 
-    const testa = valida
+    const testa = valoreMedia(media) !== null
       ? `<div class="sommario">
-           ${this._cerchio(media, valida, 100, max)}
+           ${this._cerchio(media, 100, max)}
            <div class="d">
              <strong>Media generale</strong>
              <span>${voti.length} ${voti.length === 1 ? "voto" : "voti"}${
@@ -1462,15 +1467,16 @@ class CvvDashboardCard extends HTMLElement {
 
     const elenco = materie
       .map((m, i) => {
-        const perc = Math.max(0, Math.min(100, (m.media / max) * 100));
+        const valore = valoreMedia(m.media);
+        const perc = Math.max(0, Math.min(100, (valore / max) * 100));
         return `<div class="materia">
           <div class="riga">
             <button class="nome" data-materia="${this._esc(m.materia)}"
                     title="Vedi tutti i voti di ${this._esc(m.materia)}">${this._esc(
           this._capo(m.materia)
         )}</button>
-            <span class="val" style="color:${this._colore(m.media)}">${this._numero(
-          m.media
+            <span class="val" style="color:${this._colore(valore)}">${this._numero(
+          valore
         )}${
           m.insufficienze
             ? ` <span class="tag insuff" title="${m.insufficienze} voti insufficienti su ${m.voti}">${m.insufficienze} insuff.</span>`
@@ -1481,7 +1487,7 @@ class CvvDashboardCard extends HTMLElement {
           </div>
           <div class="pista">
             <span style="--w:${perc}%;--ritardo:${i * 0.045}s;background:${this._colore(
-          m.media
+          valore
         )}"></span>
           </div>
         </div>`;
