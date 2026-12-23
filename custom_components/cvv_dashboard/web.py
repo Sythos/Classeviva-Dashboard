@@ -697,6 +697,10 @@ class CvvDashboardWebApi:
             ) as resp:
                 await resp.read()
 
+            # a 422 of another request can arrive during the GET
+            if self.in_pausa():
+                raise CvvDashboardWebError("Login in pausa dopo un errore 422")
+
             async with self._session.post(
                 f"https://{self._server}{LOGIN_PATH}",
                 data={"cid": "", "uid": self._username, "pwd": self._password,
