@@ -43,6 +43,15 @@ The Agenda card and the Home Assistant calendars use the same local date and tim
 - A time without an offset is already local time. It does not change.
 - A date and an all-day event keep the written day.
 
+## Grades with an invalid date
+
+A grade on the web portal can have a missing date or a date that does not exist. The integration then handles the page as incomplete:
+
+- If previous grades are available, the Voti view keeps them.
+- If no previous grades are available, the view shows the grades with a valid date.
+- In the two cases, the view shows a warning.
+- The integration saves no received date from this page.
+
 ## Received date of a grade
 
 The list **Ultimi voti** in the Voti view can show `[Voto ricevuto il: gg/mm/aaaa]` after the subject name.
