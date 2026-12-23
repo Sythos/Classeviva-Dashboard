@@ -33,6 +33,19 @@ CONF_SERVER = "Server"
 # Opzione della config entry: mostra la dashboard nel menu laterale.
 CONF_SIDEBAR = "Sidebar"
 
+# School scale of a numeric grade, for web grades and REST grades.
+VOTO_MINIMO = 0
+VOTO_MASSIMO = 10
+
+
+def voto_in_scala(numero: float) -> float | None:
+    """The number if it is on the school scale, or None.
+
+    NaN and infinity are not on the scale.
+    """
+    return numero if VOTO_MINIMO <= numero <= VOTO_MASSIMO else None
+
+
 # Valore che significa "usa l'anno piu' recente che l'account puo' vedere".
 ANNO_ULTIMO = "Ultimo"
 
