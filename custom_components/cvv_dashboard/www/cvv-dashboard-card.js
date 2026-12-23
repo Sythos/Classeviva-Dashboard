@@ -1471,13 +1471,19 @@ class CvvDashboardCard extends HTMLElement {
       : def;
   }
 
+  /** A missing or unavailable sensor has no current data, also with old attributes. */
+  _nonDisponibile(entita) {
+    return !entita || entita.state === "unavailable";
+  }
+
   /**
    * Stato di una sezione. "conservato": la lettura e' fallita e i dati sono di una
-   * lettura precedente. "errore": la lettura e' fallita e non ci sono dati buoni.
+   * lettura precedente. "errore": la lettura e' fallita e non ci sono dati buoni,
+   * oppure il sensore manca o non e' disponibile.
    */
   _statoSezione(entita) {
     const stato = this._attr(entita, "stato_dati", "ok");
-    const errore = stato === "errore";
+    const errore = stato === "errore" || this._nonDisponibile(entita);
     const avviso = errore || stato === "conservato"
       ? `<div class="avviso">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
       : "";
@@ -1515,12 +1521,18 @@ class CvvDashboardCard extends HTMLElement {
       </div>`;
   }
 
-  /** Stato dei voti: avviso per i dati non attuali e testo per la vista vuota. */
-  _statoVoti(ent) {
+  /**
+   * Stato dei voti: avviso per i dati non attuali e testo per la vista vuota.
+   * `necessari`: i sensori senza i quali la vista non puo' confermare un elenco vuoto.
+   */
+  _statoVoti(ent, necessari) {
     const stato = this._attr(ent.voti, "stato_dati") || this._attr(ent.media, "stato_dati");
-    const errore = stato === "errore" || !!(ent.voti && ent.voti.state === "unavailable");
+    // a sensor that the view does not need counts only when it is present
+    const fallito = stato === "errore" ||
+      [ent.voti, ent.media].some((e) => e && this._nonDisponibile(e));
+    const errore = fallito || necessari.some((e) => this._nonDisponibile(e));
     return {
-      avviso: stato === "conservato"
+      avviso: fallito || stato === "conservato"
         ? `<div class="avviso-dati" role="status">Aggiornamento dei voti non riuscito: questi dati possono non essere aggiornati.</div>`
         : "",
       nonDisponibile: errore
@@ -1533,7 +1545,7 @@ class CvvDashboardCard extends HTMLElement {
     const media = ent.media ? ent.media.state : null;
     const periodi = this._attr(ent.media, "per_periodo", {}) || {};
     const materie = this._attr(ent.media, "per_materia", []) || [];
-    const { avviso, nonDisponibile } = this._statoVoti(ent);
+    const { avviso, nonDisponibile } = this._statoVoti(ent, [ent.media]);
     if (valoreMedia(media) === null && !materie.length)
       return nonDisponibile ||
         `${avviso}<div class="vuoto">Nessuna media disponibile per questo anno.</div>`;
@@ -1595,7 +1607,7 @@ class CvvDashboardCard extends HTMLElement {
     const media = ent.media ? ent.media.state : null;
     const materie = this._attr(ent.media, "per_materia", []) || [];
     const voti = this._attr(ent.voti, "items", []) || [];
-    const { avviso, nonDisponibile } = this._statoVoti(ent);
+    const { avviso, nonDisponibile } = this._statoVoti(ent, [ent.voti, ent.media]);
     if (!materie.length && !voti.length)
       return nonDisponibile ||
         `${avviso}<div class="vuoto">Nessun voto disponibile per questo anno.</div>`;
@@ -1687,11 +1699,10 @@ class CvvDashboardCard extends HTMLElement {
     // a failed read or a missing sensor never counts as a confirmed empty list
     const { errore, avviso } = this._statoSezione(ent.bacheca);
     if (!items.length) {
-      const nonDisponibile = errore || !ent.bacheca || ent.bacheca.state === "unavailable";
       // without the entry the action would update every account
       const barraVuota = entryId ? `<div class="barra-azioni">${aggiorna}</div>` : "";
-      const messaggio = nonDisponibile ? "Comunicazioni non disponibili." : "Nessuna comunicazione.";
-      return `${nonDisponibile ? "" : avviso}${barraVuota}<div class="vuoto">${messaggio}</div>`;
+      const messaggio = errore ? "Comunicazioni non disponibili." : "Nessuna comunicazione.";
+      return `${errore ? "" : avviso}${barraVuota}<div class="vuoto">${messaggio}</div>`;
     }
     const totale = this._attr(ent.bacheca, "totale", items.length);
     // letto null: stato sconosciuto, non conta come da leggere ma si puo' aprire
@@ -2153,7 +2164,8 @@ class CvvDashboardCard extends HTMLElement {
         `${a.data || ""} ${a.ora_inizio || ""}`.localeCompare(`${b.data || ""} ${b.ora_inizio || ""}`)
       );
     // saved rows stay visible after a failed read, but they are not current
-    const vecchi = stato === "errore" || stato === "errore_dati" || stato === "conservato";
+    const assente = this._nonDisponibile(ent.colloqui);
+    const vecchi = assente || stato === "errore" || stato === "errore_dati" || stato === "conservato";
     const causa = stato === "errore_dati" || this._attr(ent.colloqui, "causa", "") === "errore_dati"
       ? "Errore dati: la risposta dei colloqui non è riconosciuta."
       : "Aggiornamento non riuscito.";
@@ -2161,12 +2173,14 @@ class CvvDashboardCard extends HTMLElement {
       ? `<div class="avviso-colloqui" role="status">${causa} Questi dati possono non essere aggiornati.</div>`
       : "";
     if (!items.length) {
-      if (!ent.colloqui || stato === "errore")
+      if (stato === "errore")
         return `<div class="vuoto">Colloqui non disponibili.</div>`;
       if (stato === "errore_dati")
         return `<div class="vuoto">Errore dati: la risposta dei colloqui non è riconosciuta.</div>`;
       if (stato === "non_disponibile")
         return `<div class="vuoto">Funzione non disponibile per questo account.</div>`;
+      if (assente)
+        return `<div class="vuoto">Colloqui non disponibili.</div>`;
       const vuoto = `<div class="vuoto">Nessun colloquio disponibile nei prossimi 28 giorni.</div>`;
       return `${avviso}${vuoto}`;
     }
@@ -2224,10 +2238,10 @@ class CvvDashboardCard extends HTMLElement {
   _vistaAgenda(ent, soloCompiti = false) {
     const agenda = this._attr(ent.agenda, "items", []) || [];
     const compitiCard = this._attr(ent.compiti, "items", null);
-    // a failed read or an unavailable sensor never counts as current data
+    // a failed read or a missing or unavailable sensor never counts as current data
     const fonte = soloCompiti && Array.isArray(compitiCard) ? ent.compiti : ent.agenda;
     const stato = this._attr(fonte, "stato_dati");
-    const errore = stato === "errore" || !!(fonte && fonte.state === "unavailable");
+    const errore = stato === "errore" || this._nonDisponibile(fonte);
     const avviso = errore || stato === "conservato"
       ? `<div class="avviso-dati" role="status">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
       : "";
