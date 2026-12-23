@@ -130,6 +130,11 @@ def _assenze(giorno):
     return {"events": [{"evtCode": "ABA0", "evtDate": giorno, "isJustified": False}]}
 
 
+def _voto_rest(giorno, voto):
+    return {"evtDate": giorno, "subjectDesc": "Materia", "periodDesc": "Primo periodo",
+            "decimalValue": voto}
+
+
 def _risposte():
     """Both servers answer. The current year has no grade. The previous year has data."""
     return {
@@ -908,9 +913,12 @@ class YearNotStartedTests(unittest.TestCase):
             for portale in (True, False):
                 with self.subTest(body=body, portale=portale):
                     account = self._account()
+                    vecchio = _voto_rest("2025-10-23", 7)
+                    account.risposte[(OLD, "grades")] = (200, {"grades": [vecchio]})
                     if not portale:
                         del account.pagine[(OLD, "voti")]
                     prima = account.aggiorna()
+                    self.assertEqual(prima["grades"], [vecchio])
                     account.risposte[(NOW, "grades")] = (200, body)
                     with self.assertLogs(level="WARNING"):
                         dopo = account.aggiorna()
@@ -925,7 +933,10 @@ class YearNotStartedTests(unittest.TestCase):
     def test_an_invalid_current_answer_and_a_failed_fallback_keep_the_data(self):
         account = self._account()
         del account.pagine[(OLD, "voti")]
+        vecchio = _voto_rest("2025-10-23", 7)
+        account.risposte[(OLD, "grades")] = (200, {"grades": [vecchio]})
         prima = account.aggiorna()
+        self.assertEqual(prima["grades"], [vecchio])
         account.risposte[(NOW, "grades")] = (200, {"grades": [None]})
         account.risposte[(OLD, "grades")] = (503, "")
         with self.assertLogs(level="WARNING"):
@@ -935,17 +946,30 @@ class YearNotStartedTests(unittest.TestCase):
         self.assertEqual(account.card()["anno"], 2025)
 
     def test_a_valid_current_answer_starts_the_year(self):
-        for righe in ([], _risposte()[(OLD, "grades")][1]["grades"]):
+        vecchio = _voto_rest("2025-10-23", 7)
+        corrente = _voto_rest("2026-10-05", 8)
+        # a row of the previous year in the current answer is not on the card
+        estraneo = _voto_rest("2025-11-10", 4)
+        for righe, date_scheda in (([], []), ([corrente, estraneo], ["2026-10-05"])):
             with self.subTest(righe=righe):
                 account = self._account()
-                account.aggiorna()
+                # only the REST answer gives the grades of the previous year
+                del account.pagine[(OLD, "voti")]
+                account.risposte[(OLD, "grades")] = (200, {"grades": [vecchio]})
+                prima = account.aggiorna()
+                self.assertEqual(prima["grades"], [vecchio])
+                self.assertEqual([h for h, r in account.rest if r == "grades"], [NOW, OLD])
                 account.risposte[(NOW, "grades")] = (200, {"grades": righe})
                 data = account.aggiorna()
                 self.assertFalse(account.coordinator.api.anno_non_iniziato)
                 self.assertEqual(data["grades"], righe)
                 self.assertEqual(data["grades_stato"], "ok")
                 self.assertEqual(data["grades_year"], 2026)
-                self.assertEqual(account.card()["anno"], 2026)
+                card = account.card()
+                self.assertEqual(card["anno"], 2026)
+                voti = card["entita"]["voti"]["attributes"]["items"]
+                self.assertEqual([v["data"] for v in voti], date_scheda)
+                self.assertEqual([h for h, r in account.rest if r == "grades"], [NOW])
                 self.assertNotIn((OLD, "didactics"), account.rest)
 
     def test_current_portal_grades_set_the_current_year(self):
@@ -1004,7 +1028,10 @@ class SectionYearTests(unittest.TestCase):
 
     def _fallback(self):
         account = YearNotStartedTests._account(self)
-        account.aggiorna()
+        account.risposte[(OLD, "grades")] = (
+            200, {"grades": [_voto_rest("2025-10-23", 7)]}
+        )
+        self.assertTrue(account.aggiorna()["grades"])
         self.assertEqual(account.card()["anno"], 2025)
         return account
 
