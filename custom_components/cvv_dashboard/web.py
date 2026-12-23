@@ -81,7 +81,7 @@ from urllib.parse import urlsplit
 import aiohttp
 
 from .const import BASE_HOST, WEB_USER_AGENT
-from .dates import data_agenda
+from .dates import data_agenda, orario_evento
 from .homeworks import scadenza_valida
 
 _LOGGER = logging.getLogger(__name__)
@@ -336,9 +336,7 @@ def parse_eventi(eventi: list[dict]) -> list[dict]:
         autore = _riga_singola(e.get("autore_desc") or "")
 
         fuori.append({
-            "evtDatetimeBegin": inizio,
-            "evtDatetimeEnd": fine or inizio,
-            "isFullDay": bool(e.get("allDay")),
+            **orario_evento(e.get("allDay"), inizio, fine or inizio),
             "subjectDesc": materia or autore,
             "notes": _riga_singola(e.get("title") or ""),
             "authorName": autore,
