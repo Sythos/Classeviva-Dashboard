@@ -22,7 +22,10 @@ def _author(voce: dict) -> str:
 
 
 def _date(value) -> str | None:
-    """Return "YYYY-MM-DD" when the full value is a real date, else None."""
+    """Return "YYYY-MM-DD" when the full value is a real date, else None.
+
+    This is the format of the publication date ("assignmentDate") in each homework row.
+    """
     data = data_agenda(value)
     return data[:10] if data else None
 
@@ -116,6 +119,7 @@ def normalizza(
                 "homeworkId": identificativo,
                 "tipo": TIPO_COMPITI,
                 "authorName": _author(voce),
+                "assignmentDate": _date(voce.get("assignmentDate")),
             }
         )
         eventi.append(evento)
