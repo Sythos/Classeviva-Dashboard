@@ -14,6 +14,8 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- A valid grade of the current school year now keeps that year after a later error 422 for the grades.
+  The grade needs a date in that year and a numeric value or a label.
 - Homework rows with linked IDs now show as one task. The order of the rows does not change the result.
 - A homework ID with a wrong type or format no longer joins two different tasks.
 - The card now shows an average of zero as a valid value. An invalid average stays unavailable.
