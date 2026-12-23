@@ -914,6 +914,23 @@ class CrossSourceTests(unittest.TestCase):
                 self.assertEqual(talks.link_prenotato(voci, 101), "https://meet.example.org/x")
                 self.assertEqual(talks.messaggi_prenotato(voci, 101)[0]["testo"], "Testo")
 
+    def test_conflicting_rows_with_one_talk_id_keep_their_own_date_and_times(self):
+        altro_giorno = _prenotato(2)["talkDate"]
+        booked = (self.DATA, "09:00", "09:10")
+        casi = {
+            "other day": ({"frameDate": altro_giorno}, (altro_giorno, "09:00", "09:10")),
+            "other start": ({"startHour": "09:05"}, (self.DATA, "09:05", "09:10")),
+            "other end": ({"endHour": "09:15"}, (self.DATA, "09:00", "09:15")),
+        }
+        for nome, (extra, frame) in casi.items():
+            with self.subTest(nome):
+                voci = self._unisci(self._frame(**extra), _prenotato(1, **self.DETTAGLI))
+                self.assertEqual([v["id"] for v in voci], ["101", "101"])
+                self.assertCountEqual(
+                    [(v["data"], v["ora_inizio"], v["ora_fine"]) for v in voci], [frame, booked])
+                ordinate = talks.filtra_ordina(voci, OGGI)
+                self.assertEqual(len(ordinate), 2)
+
     def test_booked_frame_row_never_uses_the_frame_id_as_talk_id(self):
         voci = self._unisci(self._frame(talkId=None))
         self.assertEqual(voci[0]["id"], "")
