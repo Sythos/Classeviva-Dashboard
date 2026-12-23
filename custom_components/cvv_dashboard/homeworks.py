@@ -70,9 +70,22 @@ def normalizza(
             continue
 
         ora = _time(voce.get("expiryTime"))
-        if not ora:
+        if ora:
+            giorno = scadenza
+            # A time with an offset belongs to the written day, not to the local day.
+            if (
+                time.fromisoformat(ora).tzinfo
+                and not voce.get("expiryDate")
+                and voce.get("evtDatetimeBegin")
+            ):
+                giorno = voce["evtDatetimeBegin"].strip()[:10]
+            # The date and the time change to local values together.
+            unito = data_agenda(f"{giorno}T{ora}")
+            if unito:
+                scadenza, ora = unito.split("T", 1)
+        elif not voce.get("isFullDay"):
             scritto = voce.get("evtDatetimeBegin")
-            inizio = data_agenda(scritto, bool(voce.get("isFullDay")))
+            inizio = data_agenda(scritto)
             # The local day can differ from the written day: take both from one value.
             if inizio and "T" in inizio and scadenza in (inizio[:10], scritto.strip()[:10]):
                 scadenza = inizio[:10]
