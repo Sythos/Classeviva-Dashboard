@@ -88,3 +88,90 @@ test("talks: kept rows have the old-data label and the cause", () => {
   assert.match(html, /non è riconosciuta/);
   assert.doesNotMatch(html, />Disponibile</);
 });
+
+// Attributes that an unavailable sensor can keep from an earlier state.
+const VECCHI_ATTRIBUTI = [{}, ...["ok", "conservato", "errore"].map((stato_dati) => ({ items: [], stato_dati }))];
+const NON_DISPONIBILE = /non disponibil/;
+
+for (const [nome, [sezione, disegna, vuoto]] of Object.entries(VISTE)) {
+  const vista = (entita) => disegna(nuovaScheda(), entita ? { [sezione]: entita } : {});
+
+  test(`${nome}: an unavailable sensor is not an empty list`, () => {
+    for (const attributes of VECCHI_ATTRIBUTI) {
+      const html = vista({ state: "unavailable", attributes });
+      assert.match(html, NON_DISPONIBILE);
+      assert.doesNotMatch(html, vuoto);
+    }
+  });
+
+  test(`${nome}: a missing sensor is not an empty list`, () => {
+    const html = vista(undefined);
+    assert.match(html, NON_DISPONIBILE);
+    assert.doesNotMatch(html, vuoto);
+  });
+
+  test(`${nome}: a zero count with an empty list is a valid result`, () => {
+    // without its own list, the Compiti view reads the Agenda sensor
+    for (const attributes of nome === "compiti" ? [{ items: [] }] : [{}, { items: [] }]) {
+      const html = vista({ state: "0", attributes });
+      assert.match(html, vuoto);
+      assert.doesNotMatch(html, NON_DISPONIBILE);
+    }
+  });
+}
+
+test("an unavailable sensor keeps the specific states of the talks", () => {
+  const vista = (stato_dati) => nuovaScheda()._vistaColloqui({
+    colloqui: { state: "unavailable", attributes: { items: [], stato_dati } },
+  });
+  assert.match(vista("non_disponibile"), /Funzione non disponibile per questo account/);
+  assert.match(vista("errore_dati"), /non è riconosciuta/);
+});
+
+test("an unavailable sensor marks the rows of its old attributes", () => {
+  const casi = [
+    ["_vistaBacheca", "bacheca", { pub_id: "1", titolo: "T", letto: true, testo: "x" }],
+    ["_vistaNote", "note", { categoria: "annotazione", testo: "x", letta: true }],
+    ["_vistaScrutini", "scrutini", { descrizione: "x" }],
+    ["_vistaAssenze", "assenze", { data: "2026-10-01", tipo: "assenza" }],
+  ];
+  for (const [metodo, sezione, riga] of casi) {
+    const html = nuovaScheda()[metodo]({
+      [sezione]: { state: "unavailable", attributes: { items: [riga] } },
+    });
+    assert.match(html, VECCHI, metodo);
+  }
+  const colloquio = { data: "2026-12-24", docente: "A", stato: "disponibile" };
+  const html = nuovaScheda()._vistaColloqui({
+    colloqui: { state: "unavailable", attributes: { items: [colloquio] } },
+  });
+  assert.match(html, /Non aggiornato/);
+});
+
+// view -> [render, needed sensors, text of a confirmed empty view]
+const VISTE_VOTI = {
+  medie: ["_vistaMedie", ["media"], /Nessuna media/],
+  voti: ["_vistaVoti", ["voti", "media"], /Nessun voto/],
+};
+
+for (const [nome, [metodo, necessari, vuoto]] of Object.entries(VISTE_VOTI)) {
+  const buoni = () => ({
+    voti: { state: "0", attributes: { items: [] } },
+    media: { state: "unknown", attributes: {} },
+  });
+
+  test(`${nome}: good sensors without grades give the empty view`, () => {
+    assert.match(nuovaScheda()[metodo](buoni()), vuoto);
+  });
+
+  test(`${nome}: a missing or unavailable sensor is not an empty view`, () => {
+    for (const chiave of necessari) {
+      for (const entita of [undefined, { state: "unavailable", attributes: {} },
+        { state: "unavailable", attributes: { items: [], stato_dati: "ok" } }]) {
+        const html = nuovaScheda()[metodo]({ ...buoni(), [chiave]: entita });
+        assert.match(html, /Voti non disponibili/, chiave);
+        assert.doesNotMatch(html, vuoto, chiave);
+      }
+    }
+  });
+}

@@ -105,7 +105,7 @@ test("a hass object that arrives before setConfig is processed after setConfig",
   card.setConfig({});
   await new Promise((r) => setImmediate(r));
   assert.doesNotMatch(card.shadowRoot.innerHTML, /Caricamento anno/);
-  assert.doesNotMatch(card.shadowRoot.innerHTML, /non disponibili/);
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /Dati dell(&#39;|')anno non disponibili/);
 });
 
 test("a hass object without states does not throw", () => {
@@ -183,7 +183,7 @@ test("two cards in one page work with a shared hass object", async () => {
   const hass = hassCon(() => Promise.resolve(RISPOSTA));
   carte.forEach((c) => { c.hass = hass; });
   await new Promise((r) => setImmediate(r));
-  for (const c of carte) assert.doesNotMatch(c.shadowRoot.innerHTML, /non disponibili/);
+  for (const c of carte) assert.doesNotMatch(c.shadowRoot.innerHTML, /Dati dell(&#39;|')anno non disponibili/);
 });
 
 /** Contenitore minimo: tiene solo l'avviso di aggiornamento come primo figlio. */
