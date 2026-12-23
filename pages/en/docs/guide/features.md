@@ -96,10 +96,12 @@ The `vista` value `combo` shows all available views. The value `note` opens **An
 The year selector follows these rules:
 
 - It appears when the menu has more than one year.
-- With one year, it appears only if you set or saved a different year.
+- With one year, it appears only if `anno_scolastico` sets a different year and the browser has no saved selection.
 - With no year, it does not appear.
 - `anno_scolastico` sets the start year and does not disable the selector.
 - `selettore_anno: false` hides the selector.
+- An unavailable saved year changes to **Automatico**.
+- A supported year without its own Voti sensor loads when you select it.
 
 The selection stays in the browser. Each student has a separate selection. Read [School year](school-year.md#when-the-card-shows-the-year-menu) for all conditions.
 

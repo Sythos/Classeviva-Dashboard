@@ -192,7 +192,7 @@ Opzioni comuni:
 |---|---|---|
 | `vista` | `medie`, `voti`, `bacheca`, `agenda`, `note`, `scrutini`, `compiti`, `assenze`, `colloqui`, `combo` | `combo` |
 | `account` | parte studente dell'entity_id, se hai più studenti; la card usa solo i sensori con esattamente questa parte | — |
-| `anno_scolastico` | anno configurato, ad esempio `"26/27"` | `Automatico` (anno di oggi se nel menu, altrimenti il più recente) |
+| `anno_scolastico` | anno configurato, ad esempio `"26/27"` | `Automatico` (anno di oggi se nel menu, altrimenti il più recente); con `selettore_anno: false`, l'ultimo anno dei sensori Voti |
 | `titolo` | testo dell'intestazione (`""` per nasconderla) | nome dello studente |
 | `animazioni` | `true` / `false` | `true` |
 | `selettore_anno` | `true` / `false`: mostra il menu per cambiare anno | `true` |
@@ -203,8 +203,9 @@ Opzioni comuni:
 In alto a destra la card mostra un **menu a tendina con l'anno scolastico**:
 
 - Il menu compare quando ha più di un anno.
-- Con un solo anno compare solo se hai impostato o salvato un anno diverso: offre
-  **Automatico**, l'unico anno e l'anno diverso. Altrimenti la card scrive solo l'anno dei dati.
+- Con un solo anno compare solo se `anno_scolastico` imposta un anno diverso e il browser non ha
+  una scelta salvata: offre **Automatico**, l'unico anno e l'anno diverso. Altrimenti la card
+  scrive solo l'anno dei dati.
 - Se ClasseViva non restituisce alcun anno, il menu ha solo gli anni dei sensori Voti. Se anche
   i sensori non hanno un anno, il menu non compare: senza `anno_scolastico` la card mostra i
   dati senza anno, con `anno_scolastico` mostra un messaggio.
@@ -220,10 +221,14 @@ In alto a destra la card mostra un **menu a tendina con l'anno scolastico**:
   usano la stessa regola. Il menu mostra anche gli anni delle istanze già configurate.
 - La scelta resta nel browser ed è separata per ogni studente, anche nella pagina del menu
   laterale. Se l'anno salvato non è disponibile per lo studente, la card usa **Automatico**,
-  anche quando è impostato `anno_scolastico`.
+  anche quando è impostato `anno_scolastico`. Con un solo anno il menu quindi sparisce.
+  Il browser conserva il valore salvato e la card lo ricontrolla quando ricarichi la pagina.
 - Un anno che non ha un'istanza viene scaricato **al momento**, riusando il login già
   attivo, e tenuto in cache per 30 minuti: non servono altri accessi al registro. Il
-  primo caricamento di un anno passato può richiedere qualche secondo.
+  primo caricamento di un anno passato può richiedere qualche secondo. Non serve un sensore Voti
+  di quell'anno: la card chiede l'anno all'integrazione tramite la
+  connessione WebSocket di Home Assistant e usa un sensore Voti dello studente per riconoscere
+  l'account.
 - `anno_scolastico` nella configurazione è l'anno di partenza e non disattiva il menu: la
   scelta fatta nel menu, anche **Automatico**, ha la precedenza.
 - Con `selettore_anno: false` il menu sparisce, la scelta salvata non conta e vale solo
