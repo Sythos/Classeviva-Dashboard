@@ -6,6 +6,7 @@
 # The real parser and the real first-read module run. aiohttp is replaced by a small stub.
 # Run: python -m unittest discover -s tests
 import asyncio
+import copy
 import importlib.util
 import pathlib
 import sys
@@ -87,6 +88,7 @@ class FakeStore:
     def __init__(self, content=None, fail_load=False):
         self.content = content
         self.fail_load = fail_load
+        self.fail_save = False
         self.saves = 0
 
     async def async_load(self):
@@ -95,7 +97,9 @@ class FakeStore:
         return self.content
 
     async def async_save(self, data):
-        self.content = data
+        if self.fail_save:
+            raise OSError("full")
+        self.content = copy.deepcopy(data)
         self.saves += 1
 
 
@@ -201,6 +205,65 @@ class FirstReadTest(unittest.TestCase):
             _esegui(prima, _voti("1", "2", "3"), "2026-12-29"),
             [None, "2026-12-21", "2026-12-29"],
         )
+
+    def test_failed_save_is_tried_again_and_keeps_the_first_date(self):
+        prima = self._prima()
+        _esegui(prima, _voti("1"), "2026-12-20")
+        saved = self.store.content
+        self.store.fail_save = True
+        for giorno in ("2026-12-28", "2026-12-29"):
+            self.assertEqual(_esegui(prima, _voti("1", "2"), giorno), [None, "2026-12-28"])
+            self.assertEqual(self.store.content, saved)
+        self.store.fail_save = False
+        self.assertEqual(_esegui(prima, _voti("1", "2"), "2026-12-30"), [None, "2026-12-28"])
+        self.assertEqual(_esegui(self._prima(), _voti("1", "2"), "2027-01-05"), [None, "2026-12-28"])
+        # the confirmed save is not repeated
+        saves = self.store.saves
+        _esegui(prima, _voti("1", "2"), "2027-01-06")
+        self.assertEqual(self.store.saves, saves)
+
+    def test_failed_baseline_save_is_tried_again(self):
+        prima = self._prima()
+        self.store.fail_save = True
+        _esegui(prima, _voti("1"), "2026-12-20")
+        self.assertIsNone(self.store.content)
+        self.store.fail_save = False
+        _esegui(prima, _voti("1"), "2026-12-21")
+        self.assertEqual(_esegui(self._prima(), _voti("1", "2"), "2026-12-28"), [None, "2026-12-28"])
+
+    def test_failed_empty_baseline_save_is_tried_again(self):
+        prima = self._prima()
+        self.store.fail_save = True
+        asyncio.run(prima.async_baseline_vuota())
+        self.assertIsNone(self.store.content)
+        self.store.fail_save = False
+        asyncio.run(prima.async_baseline_vuota())
+        self.assertEqual(_esegui(self._prima(), _voti("1"), "2026-12-28"), ["2026-12-28"])
+
+    def test_concurrent_updates_save_the_pending_dates(self):
+        prima = self._prima()
+        _esegui(prima, _voti("1"), "2026-12-20")
+        salva = self.store.async_save
+        chiamate = []
+
+        async def fallisce_la_prima(data):
+            chiamate.append(data)
+            await asyncio.sleep(0)
+            if len(chiamate) == 1:
+                raise OSError("full")
+            await salva(data)
+
+        self.store.async_save = fallisce_la_prima
+
+        async def due():
+            await asyncio.gather(
+                prima.async_aggiorna(_voti("1", "2"), "2026-12-28"),
+                prima.async_aggiorna(_voti("1", "2"), "2026-12-29"),
+            )
+
+        asyncio.run(due())
+        self.assertEqual(len(chiamate), 2)
+        self.assertEqual(self.store.content["visti"][first_read.chiave_voto(self.scope, "2")], "2026-12-28")
 
     def test_missing_or_invalid_store_is_a_new_baseline(self):
         for store in (FakeStore(), FakeStore({"v": 9}), FakeStore({"v": 1, "visti": {"a": "xx"}}), FakeStore("text")):
