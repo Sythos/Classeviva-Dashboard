@@ -52,6 +52,8 @@ Select an available year in the year menu, such as `25/26`. The selection stays 
 
 The card can load another year when you select it. It uses the existing login and keeps the data in cache for 30 minutes. The first load of an old year can take a few seconds.
 
+A supported year does not need its own Voti sensor or a second integration entry. The card requests the year from the integration through the Home Assistant WebSocket connection. A Voti sensor of the student identifies the account.
+
 If a refresh of that year fails, the card keeps the saved data and shows a warning. The integration waits five minutes before the next attempt. A successful refresh removes the warning.
 
 Use one of these formats in configuration:
@@ -68,8 +70,16 @@ The menu has the years of the Voti sensors of the student and the supported year
 |---|---|
 | The menu has more than one year. | The card shows the menu. |
 | The menu has one year, and the card uses that year. | The card hides the menu. It shows the year of the data next to the title. |
-| The menu has one year, but you set or saved a different year. | The card shows **Automatico**, the one year, and the different year. Use the menu to leave that year. |
+| The menu has one year, `anno_scolastico` sets a different year, and the browser has no saved selection. | The card shows **Automatico**, the one year, and the different year. Use the menu to leave that year. |
 | `selettore_anno` is `false`. | The card hides the menu. |
+
+### Saved year that is not confirmed
+
+A saved year can have no Voti sensor. The card then reads the list of years from ClasseViva before it uses that year.
+
+If the list does not have the saved year, the card uses **Automatico**, also when you set `anno_scolastico`. With one year, the card then hides the menu.
+
+The browser keeps the saved value. The card checks it again when you reload the page.
 
 ### ClasseViva returns no year
 
