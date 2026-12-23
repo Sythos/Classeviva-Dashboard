@@ -201,8 +201,14 @@ Opzioni comuni:
 
 ### Cambiare anno scolastico
 
-In alto a destra la card mostra un **menu a tendina con l'anno scolastico**, quando ce n'è
-più di uno:
+In alto a destra la card mostra un **menu a tendina con l'anno scolastico**:
+
+- Il menu compare quando ha più di un anno.
+- Con un solo anno compare solo se hai impostato o salvato un anno diverso: offre
+  **Automatico**, l'unico anno e l'anno diverso. Altrimenti la card scrive solo l'anno dei dati.
+- Se ClasseViva non restituisce alcun anno, il menu ha solo gli anni dei sensori Voti. Se anche
+  i sensori non hanno un anno, il menu non compare: senza `anno_scolastico` la card mostra i
+  dati senza anno, con `anno_scolastico` mostra un messaggio.
 
 - **Automatico** è una scelta del menu della card (distinta da **Ultimo**, che è l'impostazione
   dell'integrazione). Seleziona l'anno scolastico che comprende la data di oggi: il nuovo anno
@@ -214,12 +220,17 @@ più di uno:
   precede il più recente. Il menu, il caricamento al momento, la configurazione e le opzioni
   usano la stessa regola. Il menu mostra anche gli anni delle istanze già configurate.
 - La scelta resta nel browser ed è separata per ogni studente, anche nella pagina del menu
-  laterale. Se l'anno salvato non è disponibile per lo studente, la card usa **Automatico**.
+  laterale. Se l'anno salvato non è disponibile per lo studente, la card usa **Automatico**,
+  anche quando è impostato `anno_scolastico`.
 - Un anno che non ha un'istanza viene scaricato **al momento**, riusando il login già
   attivo, e tenuto in cache per 30 minuti: non servono altri accessi al registro. Il
   primo caricamento di un anno passato può richiedere qualche secondo.
-- `anno_scolastico` nella configurazione resta l'anno di partenza. Con
-  `selettore_anno: false` il menu sparisce e vale solo `anno_scolastico`.
+- `anno_scolastico` nella configurazione è l'anno di partenza e non disattiva il menu: la
+  scelta fatta nel menu, anche **Automatico**, ha la precedenza.
+- Con `selettore_anno: false` il menu sparisce, la scelta salvata non conta e vale solo
+  `anno_scolastico`. Senza `anno_scolastico` la card usa l'ultimo anno dei sensori Voti, che
+  può essere diverso da quello della data di oggi.
+- Se la card non può usare l'anno fisso, mostra un messaggio e non i dati di un altro anno.
 
 ```yaml
 type: custom:cvv-dashboard-card

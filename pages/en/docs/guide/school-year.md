@@ -36,7 +36,7 @@ The setup and the options reject all other years. An existing entry keeps its ye
 
 ## Select another year
 
-The year menu appears when the card can use more than one year. Select an available year, such as `25/26`. The selection stays in the browser.
+Select an available year in the year menu, such as `25/26`. The selection stays in the browser.
 
 <figure markdown>
   ![The school year menu with the automatic option and available school years.](../assets/images/selettore_anno.jpeg)
@@ -53,9 +53,33 @@ Use one of these formats in configuration:
 - `2025/2026`
 - `25` for a school year that starts in 2025
 
+## When the card shows the year menu
+
+The menu has the years of the Voti sensors of the student and the supported years from ClasseViva. **Automatico** shows the year that it selects, for example `Automatico (26/27)`.
+
+| Condition | Year menu |
+|---|---|
+| The menu has more than one year. | The card shows the menu. |
+| The menu has one year, and the card uses that year. | The card hides the menu. It shows the year of the data next to the title. |
+| The menu has one year, but you set or saved a different year. | The card shows **Automatico**, the one year, and the different year. Use the menu to leave that year. |
+| `selettore_anno` is `false`. | The card hides the menu. |
+
+### ClasseViva returns no year
+
+If ClasseViva returns no year, the menu has only the years of the Voti sensors. The card does not add other years. The rules in the table apply to these years.
+
+If the Voti sensors also have no school year, the card shows no year menu:
+
+- Without `anno_scolastico`, the card shows the data of the sensors without a school year.
+- With `anno_scolastico`, the card shows a message. The message says that the year selection needs a Voti sensor with a school year.
+
+If you set a year that has no Voti sensor, ClasseViva cannot confirm it. The card shows a message and no data for that year.
+
 ## Set a fixed year on one card
 
-Set `anno_scolastico` to the year that the card must use. Set `selettore_anno` to `false` to hide the year menu:
+Set `anno_scolastico` to the year that the card must use at the start. This option does not disable the year menu. A selection in the menu, also **Automatico**, has priority over this option. The browser keeps the selection.
+
+Set `selettore_anno` to `false` to hide the year menu. The card then uses only `anno_scolastico` and ignores a saved selection:
 
 ~~~yaml
 type: custom:cvv-dashboard-card
@@ -66,6 +90,10 @@ selettore_anno: false
 
 Keep the selector enabled if you want to change the year in the card.
 
+If `selettore_anno` is `false` and you do not set `anno_scolastico`, the card uses the latest year of the Voti sensors. This year can be different from the year of today's date.
+
+If the card cannot use the fixed year, it shows a message. It does not show the data of a different year.
+
 ## Multiple students
 
-The browser keeps a separate year selection for each student, also in the full-screen student panel. If the saved year is not available for a student, the card uses **Automatico**. Add a separate integration entry for an account and year only when you need its sensors and calendars to stay separate.
+The browser keeps a separate year selection for each student, also in the full-screen student panel. If the saved year is not available for a student, the card uses **Automatico**, also when you set `anno_scolastico`. Add a separate integration entry for an account and year only when you need its sensors and calendars to stay separate.
