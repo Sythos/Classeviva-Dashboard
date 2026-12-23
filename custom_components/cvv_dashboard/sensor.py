@@ -880,6 +880,8 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
         school_year=year_start,
         byte_budget=None,
     )
+    # the read action of the card sends this year with the publication ID
+    board_attributes["anno_inizio"] = year_start
     board_items = board_attributes["items"]
     board_value = sum(1 for item in board_items if item.get("letto") is False)
 
