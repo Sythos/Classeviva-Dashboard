@@ -17,8 +17,8 @@ leggi_comunicazione:
     entry_id:
       name: Account
       description: >-
-        Da indicare solo se hai configurato CVV Dashboard piu' volte (piu' studenti
-        o piu' anni scolastici).
+        Obbligatorio con l'anno scolastico, anche con una sola configurazione.
+        Senza anno serve solo se puoi leggere piu' di una configurazione.
       required: false
       selector:
         config_entry:
@@ -41,7 +41,10 @@ carica_testi_bacheca:
   fields:
     entry_id:
       name: Account
-      description: Solo se hai configurato CVV Dashboard piu' volte.
+      description: >-
+        Obbligatorio con l'anno scolastico, anche con una sola configurazione.
+        Senza anno e' facoltativo: se vuoto, vale per tutte le configurazioni che
+        puoi leggere.
       required: false
       selector:
         config_entry:
@@ -64,7 +67,10 @@ aggiorna:
   fields:
     entry_id:
       name: Account
-      description: Solo se hai configurato CVV Dashboard piu' volte.
+      description: >-
+        Obbligatorio con l'anno scolastico, anche con una sola configurazione.
+        Senza anno e' facoltativo: se vuoto, vale per tutte le configurazioni che
+        puoi leggere.
       required: false
       selector:
         config_entry:
