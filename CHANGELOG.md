@@ -11,8 +11,13 @@ Each section has the version number and the date of the release.
 - The yellow update alert now reads the Home Assistant Marketplace. It no longer reads HACS.
 - The guides now describe installation and updates with the Marketplace.
 - The guides now state that `massimo` changes the display scale in the Medie view and in the Voti view.
+- All sensors and card views now use the state `conservato` for data from an earlier read.
+  The state `errore` now shows that no good data is available. Check your automations that read these states.
 
 ### Fixed
+
+- The Bacheca, Assenze, and Colloqui views now mark old data after a failed update.
+- A read of a note or a notice no longer makes old data look current in a sensor.
 
 - The Colloqui view now labels a talk time when the other time is unknown.
   It shows `Inizio` for a start time and `Fine` for an end time.
