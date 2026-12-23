@@ -42,7 +42,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .absences import ordina as ordina_assenze
-from .api import parse_anno, stato_lettura
+from .api import numero_voto, parse_anno, stato_lettura
 from .const import DOMAIN
 from .coordinator import CvvDashboardCoordinator
 from .download import DOWNLOAD_URL
@@ -110,10 +110,7 @@ def _in_school_year(value, year_start: int) -> bool:
 
 def _rest_grade(row: dict) -> dict:
     """One REST grade with the fields of a web grade, for rows and summaries."""
-    try:
-        value = float(row.get("decimalValue"))
-    except (TypeError, ValueError):
-        value = None
+    value = numero_voto(row.get("decimalValue"))
     period = row.get("periodDesc")
     return {
         "data": row.get("evtDate"),
@@ -274,7 +271,7 @@ class GradesSensor(_Base):
                 "data": g.get("evtDate"),
                 "materia": g.get("subjectDesc"),
                 "voto": g.get("displayValue") or g.get("decimalValue"),
-                "valore": g.get("decimalValue"),
+                "valore": _rest_grade(g)["valore"],
                 "tipo": g.get("componentDesc") or g.get("evtCode"),
                 "note": g.get("notesForFamily"),
                 "periodo": _rest_grade(g)["periodo"],

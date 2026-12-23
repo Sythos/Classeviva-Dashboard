@@ -18,6 +18,8 @@ Each section has the version number and the date of the release.
 - The grade sensors now use only the grades of the selected school year for counts, averages and lists.
 - The REST grades now also give the subject averages, the period averages, and the low grade count.
 - A REST grade below 6 counts as a low grade.
+- The integration now ignores a REST grade row with an unsafe number, for example a boolean or `NaN`.
+- A very large number in a REST grade no longer stops the update.
 - The help of the Account field now says that a school year always needs an account.
 - Absences and lessons with the same hour are now sorted by the minutes.
 - A lesson with an impossible or absent date is now ignored. The valid lessons stay.

@@ -59,6 +59,34 @@ class GradeRowTests(_Base):
                 self.assertEqual(data["agenda"], [EVENTO])
                 self._altre_sezioni(data)
 
+    def test_invalid_numbers_are_not_grades(self):
+        errati = (True, False, "NaN", "Infinity", "-Infinity", float("nan"), float("inf"),
+                  float("-inf"), 10 ** 400, "1e999", 1e308, "sette", "7,5")
+        righe = [{**VOTO, "decimalValue": v} for v in errati]
+        righe += [{**VOTO, "displayValue": v} for v in (True, float("nan"), 10 ** 400)]
+        for riga in righe:
+            with self.subTest(riga=riga), self.assertLogs(level="WARNING"):
+                account, data = self._aggiorna(voti={"grades": [riga, VOTO]})
+                self.assertEqual(data["grades"], [VOTO])
+                self.assertEqual(data["media"], 7)
+                numero, voci = self._voti(account)
+                self.assertEqual((numero, [v["valore"] for v in voci]), (1, [7]))
+                entita = account.card()["entita"]
+                self.assertEqual((entita["voti"]["state"], entita["media"]["state"]), (1, 7))
+
+    def test_numeric_text_and_judgment_stay(self):
+        testo = {**VOTO, "decimalValue": "6.5", "displayValue": "6½"}
+        giudizio = {**VOTO, "decimalValue": None, "displayValue": "Buono"}
+        vuoto = {**VOTO, "decimalValue": "", "displayValue": "Ottimo"}
+        account, data = self._aggiorna(voti={"grades": [testo, giudizio, vuoto]})
+        self.assertEqual(data["grades"], [testo, giudizio, vuoto])
+        self.assertEqual(data["media"], 6.5)
+        numero, voci = self._voti(account)
+        self.assertEqual(numero, 3)
+        self.assertEqual([v["valore"] for v in voci], [6.5, None, None])
+        self.assertEqual([v["voto"] for v in voci], ["6½", "Buono", "Ottimo"])
+        self.assertEqual(account.card()["entita"]["media"]["state"], 6.5)
+
     def test_row_with_missing_fields_is_safe(self):
         account, data = self._aggiorna(voti={"grades": [{}]})
         self.assertEqual(data["grades"], [{}])
