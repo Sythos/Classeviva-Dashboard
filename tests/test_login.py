@@ -96,6 +96,126 @@ class LoginTests(unittest.TestCase):
                     self._errore(status, testo, classe)
 
 
+class _ClientError(Exception):
+    """Like aiohttp: a TimeoutError is not a ClientError. The stub uses OSError."""
+
+
+class _TimeoutAiohttp(_ClientError, TimeoutError):
+    """Like the socket timeouts of aiohttp: both a ClientError and a TimeoutError."""
+
+
+class _RispostaGuasta(_Risposta):
+    """One step of a request fails or never ends."""
+
+    def __init__(self, testo, fase, guasto):
+        super().__init__(200, testo)
+        self._fase = fase
+        self._guasto = guasto
+
+    async def _passo(self, fase):
+        if fase != self._fase:
+            return
+        if self._guasto is None:
+            await asyncio.Event().wait()
+        raise self._guasto
+
+    async def __aenter__(self):
+        await self._passo("request")
+        return self
+
+    async def json(self, content_type=None):
+        await self._passo("body")
+        return await super().json()
+
+
+class _SessioneGuasta:
+    def __init__(self, punto=None, guasto=None):
+        self._punto, _, self._fase = (punto or "").partition(" ")
+        self._guasto = guasto
+
+    def _risposta(self, punto, testo):
+        fase = self._fase if punto == self._punto else None
+        return _RispostaGuasta(testo, fase, self._guasto)
+
+    def post(self, url, **kwargs):
+        return self._risposta("login", _corpo())
+
+    def get(self, url, **kwargs):
+        return self._risposta("portfolio", json.dumps(_portfolio(2026)))
+
+
+PUNTI = ("login request", "login body", "portfolio request", "portfolio body")
+FLUSSI = ("setup", "options", "reauth")
+
+
+class TimeoutFlowTests(unittest.TestCase):
+    def setUp(self):
+        patch = mock.patch.object(api.aiohttp, "ClientError", _ClientError)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    async def _passo(self, nome, sessione):
+        """Run one flow; return its result and the mock of Home Assistant."""
+        entry = test_server._entry()
+        hass = test_server._hass(entry)
+        if nome == "setup":
+            passo = flusso.CvvDashboardConfigFlow()
+            avvio = passo.async_step_user
+            dati = {const.CONF_USERNAME: "u", const.CONF_PASSWORD: "p"}
+        elif nome == "options":
+            passo = flusso.CvvDashboardOptionsFlow("e1")
+            avvio = passo.async_step_init
+            dati = {const.CONF_ANNO: "Ultimo", const.CONF_PASSWORD: "n"}
+        else:
+            passo = flusso.CvvDashboardConfigFlow()
+            passo.context = {"entry_id": "e1"}
+            avvio = passo.async_step_reauth_confirm
+            dati = {const.CONF_PASSWORD: "n"}
+        passo.hass = hass
+        with mock.patch.object(flusso, "async_get_clientsession", lambda hass: sessione):
+            return await avvio(dati), hass
+
+    def _controlla(self, nome, sessione, errore):
+        risultato, hass = asyncio.run(self._passo(nome, sessione))
+        self.assertEqual(risultato["errors"], {"base": errore})
+        hass.config_entries.async_update_entry.assert_not_called()
+        hass.config_entries.async_reload.assert_not_called()
+
+    def test_a_timeout_is_a_connection_error(self):
+        for nome in FLUSSI:
+            for punto in PUNTI:
+                for guasto in (TimeoutError(), _TimeoutAiohttp()):
+                    with self.subTest(flusso=nome, punto=punto, guasto=type(guasto).__name__):
+                        sessione = _SessioneGuasta(punto, guasto)
+                        self._controlla(nome, sessione, "cannot_connect")
+
+    def test_a_silent_server_is_a_connection_error(self):
+        with mock.patch.object(api, "TIMEOUT_LOGIN", 0.01):
+            for nome in FLUSSI:
+                for punto in PUNTI:
+                    with self.subTest(flusso=nome, punto=punto):
+                        self._controlla(nome, _SessioneGuasta(punto), "cannot_connect")
+
+    def test_rejected_credentials_and_422_stay_authentication_errors(self):
+        for nome in FLUSSI:
+            for status in (401, 422):
+                with self.subTest(flusso=nome, status=status):
+                    self._controlla(nome, _Sessione(status, HTML), "invalid_auth")
+
+    def test_cancellation_stops_the_flow(self):
+        async def annulla(nome, punto):
+            compito = asyncio.create_task(self._passo(nome, _SessioneGuasta(punto)))
+            await asyncio.sleep(0.01)
+            compito.cancel()
+            await compito
+
+        for nome in FLUSSI:
+            for punto in PUNTI:
+                with self.subTest(flusso=nome, punto=punto):
+                    with self.assertRaises(asyncio.CancelledError):
+                        asyncio.run(annulla(nome, punto))
+
+
 def _portfolio(*anni):
     return {"portfolio": {"items": [{"personalInfo": {"schoolYY": a}} for a in anni]}}
 

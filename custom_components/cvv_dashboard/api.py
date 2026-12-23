@@ -82,6 +82,9 @@ TIMEOUT_BACHECA = 10
 # Seconds for one notice text and for all notice texts of one update.
 TIMEOUT_TESTO = 5
 TIMEOUT_TESTI = 10
+# Seconds for the login answer and, separately, for the year portfolio. The
+# config flow has no other limit.
+TIMEOUT_LOGIN = 30
 
 # Stati sotto 500 che indicano un problema temporaneo, non un rifiuto del registro.
 STATI_TEMPORANEI = (408, 420, 429)
@@ -460,16 +463,19 @@ class CvvDashboardApi:
             "otp": None,
         }
         try:
-            async with self._session.post(
-                f"https://{self.server}{LOGIN_URL}",
-                headers=self._headers(),
-                json=payload,
-            ) as resp:
-                status = resp.status
-                try:
-                    data = await resp.json(content_type=None)
-                except ValueError:  # per esempio una pagina HTML di manutenzione
-                    data = None
+            async with asyncio.timeout(TIMEOUT_LOGIN):
+                async with self._session.post(
+                    f"https://{self.server}{LOGIN_URL}",
+                    headers=self._headers(),
+                    json=payload,
+                ) as resp:
+                    status = resp.status
+                    try:
+                        data = await resp.json(content_type=None)
+                    except ValueError:  # per esempio una pagina HTML di manutenzione
+                        data = None
+        except TimeoutError as err:
+            raise CvvDashboardApiError("Connessione fallita: tempo scaduto.") from err
         except aiohttp.ClientError as err:
             raise CvvDashboardApiError(f"Connessione fallita: {err}") from err
 
@@ -511,11 +517,17 @@ class CvvDashboardApi:
         self.student_id = m.group()
         self.ident_prefisso = re.sub(r"[^A-Za-z]", "", ident[: m.start()]).upper()
 
-        await self._resolve_years()
+        try:
+            await self._resolve_years()
+        except TimeoutError as err:
+            raise CvvDashboardApiError("Lettura del portfolio: tempo scaduto.") from err
 
     async def _resolve_years(self) -> None:
         """Legge da myportfolio l'anno scolastico più recente e calcola il server storico."""
-        status, data = await self._get(self.server, "/rest/v1/xauth/myportfolio", self.token)
+        async with asyncio.timeout(TIMEOUT_LOGIN):
+            status, data = await self._get(
+                self.server, "/rest/v1/xauth/myportfolio", self.token, solleva_timeout=True
+            )
         anni: set[int] = set()
         riuscita = status == 200 and isinstance(data, dict)
         if riuscita:
@@ -601,18 +613,29 @@ class CvvDashboardApi:
         """Sul server dell'anno in corso vale `token`, sugli storici `tokenAP`."""
         return self.token if host == self.server else self.token_ap
 
-    async def _get(self, host: str, path: str, token: str | None):
-        """GET che ritorna (status, json|text). Non solleva su status != 200."""
+    async def _get(
+        self, host: str, path: str, token: str | None, solleva_timeout: bool = False
+    ):
+        """GET che ritorna (status, json|text). Non solleva su status != 200.
+
+        Con `solleva_timeout` un tempo scaduto di aiohttp solleva TimeoutError
+        invece di valere come un errore di rete.
+        """
         url = f"https://{host}{path}"
         try:
             async with self._session.get(url, headers=self._headers(token)) as resp:
                 status = resp.status
                 try:
                     body = await resp.json(content_type=None)
+                except TimeoutError:
+                    raise
                 except Exception:  # noqa: BLE001 - a volte tornano testo/redirect
                     body = await resp.text()
                 return status, body
         except aiohttp.ClientError as err:
+            # alcuni timeout di aiohttp sono sia ClientError sia TimeoutError
+            if solleva_timeout and isinstance(err, TimeoutError):
+                raise
             _LOGGER.debug("Errore rete su %s: %s", url, err)
             return None, str(err)
 
