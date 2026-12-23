@@ -22,7 +22,11 @@ CVV Dashboard uses Italian labels because these are the labels in the card. The 
 
 If an update fails, a view keeps the data of an earlier read and shows a warning.
 The sensor attribute `stato_dati` (`stato` for Lezioni) then has the value `conservato`.
-The value `errore` shows that no good data is available.
+The value `errore` shows that the last read failed or is incomplete, and no earlier data replaces it.
+With `errore`, the rows come from the current read and can be incomplete. Without rows, no usable data is available.
+
+For example, the web portal read of the Agenda can fail while the ClasseViva API gives rows.
+The Agenda then shows these rows with a warning about incomplete data.
 
 ## Agenda and Compiti dates
 

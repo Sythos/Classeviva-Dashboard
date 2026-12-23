@@ -19,6 +19,11 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The guides now give the exact meaning of the state `errore`.
+  The last read failed or is incomplete, and no earlier data replaces it.
+  Current rows can be incomplete. Without rows, no usable data is available.
+- The Agenda and homework views now show a warning about incomplete data for such rows.
+- The Agenda no longer reports `ok` when the current year read fails and REST rows remain.
 - A data update can no longer change a notice that you read back to unread.
   The read action and the data update now run one after the other.
 - The read action of a notice now tries a second server only after the first server refuses the request.
@@ -67,7 +72,8 @@ Each section has the version number and the date of the release.
 - The guides now describe installation and updates with the Marketplace.
 - The guides now state that `massimo` changes the display scale in the Medie view and in the Voti view.
 - All sensors and card views now use the state `conservato` for data from an earlier read.
-  The state `errore` now shows that no good data is available. Check your automations that read these states.
+  The state `errore` now shows a failed or incomplete read without earlier data.
+  Rows of the current read can be incomplete. Check your automations that read these states.
 - The guides now describe the data load and the read confirmation of `leggi_comunicazione` as separate steps.
 
 ### Fixed

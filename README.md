@@ -79,7 +79,7 @@ A 300 px e meno le schede mostrano le sole icone.
 - **0.4.20, voti.** L'elenco "Ultimi voti" mostra la data di registrazione dopo il nome della materia, nel formato `[Registrato il: gg/mm/aaaa]`. Se la data manca o non è valida, mostra `[Registrazione precedente]`.
 - **0.4.21, voti.** L'elenco "Ultimi voti" mostra la data in cui l'integrazione legge per la prima volta un voto, nel formato `[Voto ricevuto il: gg/mm/aaaa]`. Se la data manca, il testo non compare. Non è la data di ClasseViva.
 - **0.4.22, correzioni.** La card mantiene i dati completi quando scegli un sensore e chiede al server l'anno scolastico configurato. Un errore sulle assenze non mostra più un elenco vuoto: la card tiene l'ultimo elenco valido e avvisa. I pulsanti "Carica testi" e "Aggiorna" della bacheca agiscono solo sullo studente e sull'anno scelti. I download delle pagelle usano un riferimento stabile e tipi di contenuto sicuri.
-- **0.4.23, Marketplace e dati conservati.** Serve Home Assistant 2026.11.0 o successivo. L'avviso giallo di aggiornamento legge il Marketplace di Home Assistant. Lo stato `conservato` indica dati di una lettura precedente e `errore` indica che non ci sono dati validi: controlla le automazioni che leggono questi stati. La versione corregge anche voti e medie, bacheca, agenda, compiti, colloqui e scelta dell'anno scolastico.
+- **0.4.23, Marketplace e dati conservati.** Serve Home Assistant 2026.11.0 o successivo. L'avviso giallo di aggiornamento legge il Marketplace di Home Assistant. Lo stato `conservato` indica dati di una lettura precedente e `errore` indica una lettura non riuscita o incompleta senza dati precedenti (le righe presenti possono essere incomplete): controlla le automazioni che leggono questi stati. La versione corregge anche voti e medie, bacheca, agenda, compiti, colloqui e scelta dell'anno scolastico.
 
 Il dettaglio di ogni versione, in inglese, è nel [changelog](CHANGELOG.md).
 
@@ -397,7 +397,8 @@ Controlla i nomi esatti delle entità in *Strumenti per sviluppatori → Stati*.
 
 Ogni sensore indica quanto sono aggiornati i dati con l'attributo `stato_dati` (`stato` per Lezioni).
 Il valore `conservato` indica dati di una lettura precedente, perché l'ultima non è riuscita.
-Il valore `errore` indica che non ci sono dati validi.
+Il valore `errore` indica che l'ultima lettura non è riuscita o è incompleta, senza dati precedenti che la sostituiscono.
+Con `errore`, le righe presenti vengono dalla lettura attuale e possono essere incomplete. Senza righe non ci sono dati utilizzabili.
 
 | Servizio | Cosa fa |
 |---|---|
