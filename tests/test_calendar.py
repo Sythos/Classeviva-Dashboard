@@ -178,7 +178,7 @@ class LocalDateRuleTest(unittest.TestCase):
             ({}, "2026-09-01"),
         ):
             with self.subTest(valore=valore):
-                self.assertEqual(self._eventi(valore, **campi), [(valore, date(2026, 9, 1))])
+                self.assertEqual(self._eventi(valore, **campi), [("2026-09-01", date(2026, 9, 1))])
 
 
 class CurrentEventTest(unittest.TestCase):

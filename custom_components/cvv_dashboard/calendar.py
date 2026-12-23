@@ -47,6 +47,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import CvvDashboardCoordinator
+from .dates import flag_giornata
 from .homeworks import normalizza as normalizza_compiti
 from .web import (
     TIPI_RUMOROSI,
@@ -107,7 +108,7 @@ def _testo(value) -> str:
 def _to_event(item: dict) -> CalendarEvent | None:
     begin = item.get("evtDatetimeBegin") or item.get("evtDateBegin") or item.get("evtDate")
     end = item.get("evtDatetimeEnd") or item.get("evtDateEnd")
-    is_full_day = bool(item.get("isFullDay"))
+    is_full_day = flag_giornata(item.get("isFullDay")) is True
     if is_full_day:
         # The written day is the day of the event: no time zone conversion.
         begin, end = str(begin or "")[:10], str(end or "")[:10]

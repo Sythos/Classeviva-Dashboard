@@ -219,9 +219,14 @@ class AgendaDateTests(unittest.TestCase):
         valore = "2026-10-07T00:00:00+05:00"
         self.assertEqual(dates.data_agenda(valore, True), valore)
         riga = {"isFullDay": True, "evtDatetimeBegin": valore, "evtDatetimeEnd": valore}
-        self.assertEqual(dates.eventi_rest([riga]), [riga])
+        # an all-day event keeps only the written date
+        giorno = "2026-10-07"
+        self.assertEqual(
+            dates.eventi_rest([riga]),
+            [{"isFullDay": True, "evtDatetimeBegin": giorno, "evtDatetimeEnd": giorno}],
+        )
         evento = web.parse_eventi([dict(EVENTO, start=valore, end=valore)])[0]
-        self.assertEqual(evento["evtDatetimeBegin"], valore)
+        self.assertEqual(evento["evtDatetimeBegin"], giorno)
 
     def test_portal_events_are_ordered_by_local_time(self):
         righe = [
@@ -244,6 +249,10 @@ class AgendaDateTests(unittest.TestCase):
             ({"expiryDate": "2026-10-07T00:00:00+05:00"}, "2026-10-07"),
             # an all-day row keeps the written day, without a time
             ({"evtDatetimeBegin": inizio, "isFullDay": True}, "2026-10-07"),
+            ({"evtDatetimeBegin": inizio, "isFullDay": True, "expiryTime": "23:30:00+00:00"},
+             "2026-10-07"),
+            # a text flag "false" does not make the row all-day
+            ({"evtDatetimeBegin": inizio, "isFullDay": "false"}, "2026-10-08T01:30:00+02:00"),
             # a due time with an offset changes together with its day
             ({"evtDatetimeBegin": inizio, "expiryTime": "23:30:00+00:00"},
              "2026-10-08T01:30:00+02:00"),
@@ -288,7 +297,7 @@ class AgendaDateTests(unittest.TestCase):
             risultato = _leggi_http(200, righe)
         self.assertEqual(risultato["stato"], "ok")
         self.assertEqual([e["evtId"] for e in risultato["agenda"]], ["b"])
-        self.assertEqual(risultato["agenda"][0]["evtDatetimeEnd"], EVENTO["start"])
+        self.assertEqual(risultato["agenda"][0]["evtDatetimeEnd"], EVENTO["start"][:10])
 
     def test_rest_events_use_the_same_dates(self):
         righe = [
@@ -309,6 +318,17 @@ class AgendaDateTests(unittest.TestCase):
             ],
         )
         self.assertEqual(dates.eventi_rest(None), [])
+
+    def test_portal_events_use_the_shared_all_day_rule(self):
+        orario = "2025-10-05T00:00:00"
+        for valore, intera in ((True, True), ("TRUE", True), ("false", False), (None, False)):
+            with self.subTest(valore=valore):
+                evento = web.parse_eventi([{**EVENTO, "allDay": valore}])[0]
+                atteso = "2025-10-05" if intera else orario
+                self.assertEqual(
+                    (evento["isFullDay"], evento["evtDatetimeBegin"], evento["evtDatetimeEnd"]),
+                    (intera, atteso, atteso),
+                )
 
     def test_agenda_homework_uses_the_same_dates(self):
         voci = [

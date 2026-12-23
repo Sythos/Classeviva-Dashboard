@@ -237,6 +237,7 @@ class MediaSensor(_Base):
             "anno": self._data.get("grades_year") or self.coordinator.etichetta_anno or None,
             "per_materia": summaries["medie_materia"],
             "per_periodo": summaries["medie_periodo"],
+            "stato_dati": self._data.get("voti_stato"),
         }
 
 
@@ -292,6 +293,7 @@ class GradesSensor(_Base):
             "fonte": self._data.get("voti_fonte"),
             "insufficienze": sum(1 for v in voti if v.get("negativo")),
             "periodi": self._data.get("periodi", {}),
+            "stato_dati": self._data.get("voti_stato"),
             "items": self._items(),
         }
 
@@ -914,6 +916,9 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
     agenda_attributes["stato_dati"] = agenda_stato
     if not aggiornato:
         note_attributes["stato_dati"] = "errore"
+        letti = data.get("voti_stato") in ("ok", "conservato")
+        for attributes in (grade_attributes, media_attributes):
+            attributes["stato_dati"] = "conservato" if letti else "errore"
 
     compiti = normalizza_compiti(data.get("compiti"), data.get("agenda"))
     compiti_stato = data.get("compiti_stato") if aggiornato else "errore"
