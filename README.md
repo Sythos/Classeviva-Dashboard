@@ -412,7 +412,9 @@ dell'anno con **Automatico (26/27)**.
 ![Scheda Bacheca](https://raw.githubusercontent.com/Sythos/Classeviva-Dashboard/main/docs/screenshots/bacheca.jpeg)
 
 La scheda **Bacheca**: le comunicazioni con data, titolo, un'anteprima del testo con *Leggi tutto* e lo
-stato "in corso". Sopra l'elenco ci sono *Solo da leggere*, *Carica testi* e *Aggiorna*.
+stato "in corso". Sopra l'elenco ci sono *Solo da leggere*, *Carica testi* e *Aggiorna*. Con *Solo da
+leggere* attivo, una comunicazione appena aperta resta nell'elenco finché non cambi filtro, vista,
+studente o anno scolastico.
 
 ### Selettore dell'anno
 
