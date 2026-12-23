@@ -108,6 +108,37 @@ def _in_school_year(value, year_start: int) -> bool:
     return date(year_start, 9, 1) <= event_date < date(year_start + 1, 9, 1)
 
 
+def _rest_grade(row: dict) -> dict:
+    """One REST grade with the fields of a web grade, for rows and summaries."""
+    try:
+        value = float(row.get("decimalValue"))
+    except (TypeError, ValueError):
+        value = None
+    period = row.get("periodDesc")
+    return {
+        "data": row.get("evtDate"),
+        "materia": row.get("subjectDesc") or "",
+        # the API check does not cover this field: only a text is a period
+        "periodo": period if isinstance(period, str) else "",
+        "valore": value,
+        # REST has no flag for a low grade: the pass mark is 6
+        "negativo": value is not None and value < 6,
+    }
+
+
+def _grades(data: dict) -> list[dict]:
+    """The grades for all totals: the web grades, or else the REST grades."""
+    return data.get("voti") or [_rest_grade(g) for g in data.get("grades") or []]
+
+
+def _summaries(grades: list[dict]) -> dict:
+    """Averages of the grades. A REST grade can have no subject or no period."""
+    summaries = calcola_medie(grades)
+    summaries["medie_materia"] = [m for m in summaries["medie_materia"] if m["materia"]]
+    summaries["medie_periodo"].pop("", None)
+    return summaries
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
     coordinator: CvvDashboardCoordinator = hass.data[DOMAIN][entry.entry_id]
     eid = entry.entry_id
@@ -191,10 +222,12 @@ class MediaSensor(_Base):
 
     @property
     def extra_state_attributes(self):
+        # The coordinator data has stored summaries for the web grades only.
+        summaries = self._data if self._data.get("voti") else _summaries(_grades(self._data))
         return {
             "anno": self._data.get("grades_year") or self.coordinator.etichetta_anno or None,
-            "per_materia": self._data.get("medie_materia", []),
-            "per_periodo": self._data.get("medie_periodo", {}),
+            "per_materia": summaries.get("medie_materia", []),
+            "per_periodo": summaries.get("medie_periodo", {}),
         }
 
 
@@ -232,6 +265,8 @@ class GradesSensor(_Base):
                 "valore": g.get("decimalValue"),
                 "tipo": g.get("componentDesc") or g.get("evtCode"),
                 "note": g.get("notesForFamily"),
+                "periodo": _rest_grade(g)["periodo"],
+                "negativo": _rest_grade(g)["negativo"],
             }
             for g in (
                 self._data.get("grades", [])
@@ -246,7 +281,7 @@ class GradesSensor(_Base):
 
     @property
     def extra_state_attributes(self):
-        voti = self._data.get("voti") or []
+        voti = _grades(self._data)
         return {
             "anno": self._data.get("grades_year") or self.coordinator.etichetta_anno or None,
             "fonte": self._data.get("voti_fonte"),
@@ -834,18 +869,18 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
     grade_attributes = grades_sensor.card_attributes()
     grade_attributes["items"] = grade_items
 
-    # Recompute summaries from the same complete, date-filtered web grades
+    # Recompute summaries from the same complete, date-filtered web or REST grades
     # displayed in the card. The regular sensor keeps its compact stored value.
-    web_grades = data.get("voti") or []
-    if web_grades:
+    grades = _grades(data)
+    if grades:
         if year_start is not None:
-            web_grades = [v for v in web_grades if _in_school_year(v.get("data"), year_start)]
-        summaries = calcola_medie(web_grades)
+            grades = [v for v in grades if _in_school_year(v.get("data"), year_start)]
+        summaries = _summaries(grades)
         media_value = summaries["media"]
         media_attributes = dict(media_sensor.extra_state_attributes)
         media_attributes["per_materia"] = summaries["medie_materia"]
         media_attributes["per_periodo"] = summaries["medie_periodo"]
-        grade_attributes["insufficienze"] = sum(1 for v in web_grades if v.get("negativo"))
+        grade_attributes["insufficienze"] = sum(1 for v in grades if v.get("negativo"))
     else:
         media_value = media_sensor.native_value
         media_attributes = media_sensor.extra_state_attributes

@@ -13,7 +13,8 @@ from test_year import _MODULI, NOW, OLD, _Account, _pagina_voti, sensor
 SCHEDE = '<ul><li><a href="#S1">Primo periodo</a></li></ul>'
 CAMPI = ("voti", "grades", "medie_materia", "medie_periodo", "periodi", "media",
          "grades_year", "voti_fonte")
-RIGA_REST = {"evtDate": "2026-10-05", "subjectDesc": "Materia", "decimalValue": 4}
+RIGA_REST = {"evtDate": "2026-10-05", "subjectDesc": "Materia", "decimalValue": 4,
+             "periodDesc": "Primo periodo"}
 
 
 def _pagina(voto):
@@ -138,7 +139,7 @@ class GradeSnapshotTests(unittest.TestCase):
             self.assertEqual(card["media"]["attributes"][chiave],
                              sensore.extra_state_attributes[chiave], chiave)
             self.assertEqual(bool(sensore.extra_state_attributes[chiave]),
-                             media is not None and voti._data.get("voti_fonte") != "rest", chiave)
+                             media is not None, chiave)
         self.assertEqual(voti.native_value, righe)
         self.assertEqual(card["voti"]["state"], righe)
 
@@ -206,6 +207,85 @@ class GradeSnapshotTests(unittest.TestCase):
         account.risposte[(NOW, "grades")] = (200, {"grades": []})
         account.aggiorna()
         self._verifica(account, None, 0)
+
+
+def _riga(data, voto, **altro):
+    return {**RIGA_REST, "evtDate": data, "decimalValue": voto, **altro}
+
+
+class RestYearTotalsTests(unittest.TestCase):
+    """The card calculates every REST total from the rows of the school year."""
+
+    def _account(self, *righe):
+        account = _Account()
+        account.risposte[(NOW, "grades")] = (200, {"grades": list(righe)})
+        account.aggiorna()
+        return account
+
+    def _totali(self, entita):
+        return (
+            entita["voti"]["state"],
+            entita["media"]["state"],
+            entita["media"]["attributes"]["per_materia"],
+            entita["media"]["attributes"]["per_periodo"],
+            entita["voti"]["attributes"]["insufficienze"],
+        )
+
+    def _attesi(self, righe, media, insufficienze):
+        materie = [{"materia": "Materia", "media": media, "voti": righe,
+                    "insufficienze": insufficienze}]
+        return (righe, media, materie, {"Primo periodo": media}, insufficienze)
+
+    def test_prior_year_grade_is_not_in_any_total(self):
+        righe = [_riga("2026-09-20", 8), _riga("2026-08-20", 4, subjectDesc="Altra")]
+        account = self._account(*righe)
+        entita = account.card()["entita"]
+        self.assertEqual(self._totali(entita), self._attesi(1, 8, 0))
+        self.assertEqual([v["data"] for v in entita["voti"]["attributes"]["items"]],
+                         ["2026-09-20"])
+        # the stored REST snapshot does not change
+        self.assertEqual(account.coordinator.data["grades"], righe)
+
+    def test_all_rows_outside_the_year(self):
+        account = self._account(_riga("2026-08-20", 4), _riga("2026-06-01", 7))
+        self.assertEqual(self._totali(account.card()["entita"]), (0, None, [], {}, 0))
+
+    def test_row_without_a_date_does_not_remove_the_other_rows(self):
+        account = self._account(_riga("2026-09-20", 5), _riga(None, 9), _riga("abc", 9))
+        self.assertEqual(self._totali(account.card()["entita"]), self._attesi(1, 5, 1))
+
+    def test_web_data_replaces_the_rest_rows(self):
+        account = _Account()
+        account.pagine[(NOW, "voti")] = _pagina("8")
+        account.risposte[(NOW, "grades")] = (200, {"grades": [_riga("2026-09-20", 4)]})
+        account.aggiorna()
+        self.assertEqual(self._totali(account.card()["entita"]), self._attesi(1, 8, 0))
+
+    def test_rest_and_web_show_the_same_totals(self):
+        web = _Account()
+        web.pagine[(NOW, "voti")] = _pagina("4").replace(
+            'class="cella_div', 'class="cella_div f_reg_voto_negativo')
+        web.aggiorna()
+        rest = self._account(RIGA_REST)
+        self.assertEqual(self._totali(rest.card()["entita"]),
+                         self._totali(web.card()["entita"]))
+
+    def test_no_school_year_keeps_all_rows(self):
+        account = _Account()
+        account.coordinator.api.newest_yy = account.coordinator.api.prev_host = None
+        account.risposte[(NOW, "grades")] = (
+            200, {"grades": [_riga("2026-09-20", 8), _riga("2026-08-20", 4)]})
+        account.aggiorna()
+        card = account.card()
+        self.assertIsNone(card["anno"])
+        self.assertEqual(self._totali(card["entita"]), self._attesi(2, 6, 1))
+
+    def test_rows_without_subject_period_or_number(self):
+        account = self._account(
+            _riga("2026-09-20", 6, subjectDesc=None, periodDesc=None),
+            _riga("2026-09-21", None, periodDesc=["x"]),
+        )
+        self.assertEqual(self._totali(account.card()["entita"]), (2, 6, [], {}, 0))
 
 
 if __name__ == "__main__":
