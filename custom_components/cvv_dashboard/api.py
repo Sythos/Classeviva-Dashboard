@@ -169,8 +169,9 @@ _TESTI_VOTO = ("evtDate", "subjectDesc", "componentDesc", "evtCode", "notesForFa
 # Much higher than each grade scale. The sum of the grades cannot become infinite.
 _LIMITE_VOTO = 1000
 _TESTI_NOTA = ("evtDate", "evtText", "evtValue", "authorName")
+# The end dates are optional: `eventi_rest` replaces an invalid end date.
 _TESTI_AGENDA = (
-    "evtDatetimeBegin", "evtDatetimeEnd", "evtDateBegin", "evtDateEnd", "evtDate",
+    "evtDatetimeBegin", "evtDateBegin", "evtDate",
     "subjectDesc", "notes", "authorName", "evtCode", "tipo",
 )
 
