@@ -1032,6 +1032,36 @@ def parse_anno(valore) -> int | None:
     return primo
 
 
+def anno_dei_dati(anno_scelto: int | None, data: dict) -> int | None:
+    """Anno di inizio dei dati: quello scelto, o quello letto dai dati."""
+    if anno_scelto is not None:
+        return anno_scelto
+    for source in (
+        data.get("anno_dati"),
+        data.get("grades_year"),
+        data.get("compiti_anno"),
+        data.get("agenda_anno"),
+        data.get("note_anno"),
+        data.get("scrutini_anno"),
+    ):
+        if source:
+            try:
+                year_start = parse_anno(source)
+            except ValueError:
+                continue
+            if year_start is not None:
+                return year_start
+    return None
+
+
+def righe_rest_anno(righe: list | None, year_start: int | None) -> list[dict]:
+    """REST grades of the school year. Without a school year, all rows stay."""
+    righe = righe or []
+    if year_start is None:
+        return righe
+    return [g for g in righe if in_school_year(g.get("evtDate"), year_start)]
+
+
 def _average(grades: list) -> float | None:
     numeri = (numero_voto(g.get("decimalValue")) for g in grades or [])
     vals = [n for n in numeri if n is not None]
