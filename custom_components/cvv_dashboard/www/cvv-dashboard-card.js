@@ -115,6 +115,14 @@ function bersaglioAzione(chiave) {
     : { entry_id: testo };
 }
 
+// "YYYY-MM-DD" of a text that starts with a real date, else "". Other types give "".
+function giornoValido(valore) {
+  const m = typeof valore === "string" && /^(\d{4}-\d{2}-\d{2})(?:$|[T ])/.exec(valore);
+  if (!m) return "";
+  const data = new Date(`${m[1]}T00:00:00Z`);
+  return !isNaN(data) && data.toISOString().startsWith(m[1]) ? m[1] : "";
+}
+
 function annoEtichetta(anno) {
   return `${String(anno % 100).padStart(2, "0")}/${String((anno + 1) % 100).padStart(2, "0")}`;
 }
@@ -2086,9 +2094,11 @@ class CvvDashboardCard extends HTMLElement {
     const compiti = Array.isArray(compitiCard)
       ? compitiCard
       : agenda.filter((e) => (e.tipo || "").toLowerCase().startsWith("compiti"));
+    // A start value that is not a text counts as absent.
+    const inizio = (e) => (typeof e.inizio === "string" ? e.inizio : "");
     const items = soloCompiti
-      ? compiti.filter((e) => (e.inizio || "").slice(0, 10) >= oggi)
-      : agenda.filter((e) => annoPassato || (e.inizio || "").slice(0, 10) >= oggi);
+      ? compiti.filter((e) => inizio(e).slice(0, 10) >= oggi)
+      : agenda.filter((e) => annoPassato || inizio(e).slice(0, 10) >= oggi);
     if (!items.length) {
       const testo = errore
         ? `${soloCompiti ? "Compiti non disponibili" : "Agenda non disponibile"}. Verifica la connessione al portale ClasseViva.`
@@ -2100,13 +2110,13 @@ class CvvDashboardCard extends HTMLElement {
 
     const perGiorno = {};
     items.forEach((e) => {
-      const g = (e.inizio || "").slice(0, 10);
+      const g = inizio(e).slice(0, 10);
       (perGiorno[g] = perGiorno[g] || []).push(e);
     });
 
     // The sensor sends the newest events first: order the events of each day by time.
     Object.values(perGiorno).forEach((lista) =>
-      lista.sort((a, b) => (a.inizio || "").localeCompare(b.inizio || ""))
+      lista.sort((a, b) => inizio(a).localeCompare(inizio(b)))
     );
 
     const giorni = Object.keys(perGiorno).sort();
@@ -2128,11 +2138,11 @@ class CvvDashboardCard extends HTMLElement {
         const righe = perGiorno[g]
           .map((e) => {
             const compiti = (e.tipo || "").toLowerCase().startsWith("compiti");
-            const ora = (e.inizio || "").slice(11, 16);
-            const pubblicato = (e.pubblicato || "").slice(0, 10);
-            const dataPubblicazione = /^\d{4}-\d{2}-\d{2}$/.test(pubblicato)
+            const ora = inizio(e).slice(11, 16);
+            const pubblicato = giornoValido(e.pubblicato);
+            const dataPubblicazione = pubblicato
               ? new Date(`${pubblicato}T00:00:00`).toLocaleDateString("it-IT")
-              : pubblicato;
+              : "";
             const dettaglioCompito = soloCompiti
               ? [
                   e.autore ? `<small>Docente: ${this._esc(e.autore)}</small>` : "",

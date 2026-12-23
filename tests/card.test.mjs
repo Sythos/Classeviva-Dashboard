@@ -1603,3 +1603,37 @@ for (const vista of ["_vistaVoti", "_vistaMedie"]) {
     assert.match(vistaVoti(vista, "ok", false), /Nessun/);
   });
 }
+
+function compitiConDate(righe) {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({});
+  return card._vistaAgenda({ compiti: { attributes: { items: righe } } }, true);
+}
+
+const compito = (note, altro) => ({ inizio: "2999-01-01", materia: "Materia", note, tipo: "Compiti", ...altro });
+
+test("the homework view shows a valid publication date", () => {
+  const attesa = new Date("2026-10-01T00:00:00").toLocaleDateString("it-IT");
+  for (const pubblicato of ["2026-10-01", "2026-10-01T09:00:00"]) {
+    assert.ok(compitiConDate([compito("row", { pubblicato })]).includes(`Pubblicato: ${attesa}`));
+  }
+});
+
+test("an invalid publication date does not hide a homework row", () => {
+  const errate = [undefined, null, "", "abc", "2026-02-30", "2026-10-01junk", 5, true, { x: 1 }, ["2026-10-01"]];
+  for (const pubblicato of errate) {
+    const html = compitiConDate([compito("first row", { pubblicato }), compito("second row")]);
+    assert.match(html, /first row[\s\S]*second row/);
+    assert.doesNotMatch(html, /Pubblicato/);
+  }
+});
+
+test("a start value that is not a text does not stop the homework view", () => {
+  for (const inizio of [5, true, { x: 1 }, ["2999-01-01"]]) {
+    const html = compitiConDate([compito("bad row", { inizio }), compito("good row")]);
+    assert.match(html, /good row/);
+    assert.doesNotMatch(html, /bad row/);
+  }
+});
