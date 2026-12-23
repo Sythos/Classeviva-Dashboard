@@ -1518,8 +1518,9 @@ for (const [vista, chiave, soloCompiti] of [["Agenda", "agenda", false], ["homew
     const items = [{ inizio: "2999-01-01", materia: "Materia", note: "saved row", tipo: "Compiti" }];
     const disegna = (stato_dati) =>
       card._vistaAgenda({ [chiave]: { attributes: { items, stato_dati } } }, soloCompiti);
-    assert.match(disegna("errore"), /possono non essere aggiornati[\s\S]*saved row/);
-    assert.doesNotMatch(disegna("ok"), /Aggiornamento non riuscito/);
+    assert.match(disegna("conservato"), /possono non essere aggiornati[\s\S]*saved row/);
+    assert.match(disegna("errore"), /possono essere incompleti[\s\S]*saved row/);
+    assert.doesNotMatch(disegna("ok"), /Aggiornamento non riuscito|Lettura non completa/);
   });
 }
 

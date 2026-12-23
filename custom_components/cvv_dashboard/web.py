@@ -1407,9 +1407,11 @@ class CvvDashboardWebApi:
     async def async_fetch_agenda(self, piani: list[tuple[str, int | None, bool]]) -> dict:
         """Scarica l'agenda (compiti, annotazioni, prenotazioni) con gli stessi piani."""
         # "stato" is "ok" when a request gives events, or when all requests
-        # give a valid empty list.
+        # give a valid empty list. "incompleta" is True when a request failed
+        # before the request that gives the events.
         risultato: dict = {
             "agenda": [], "anno": None, "anno_inizio": None, "fonte": None, "stato": "errore",
+            "incompleta": False,
         }
         fallita = False
 
@@ -1429,6 +1431,7 @@ class CvvDashboardWebApi:
             risultato["anno"] = f"{anno}/{anno + 1}" if anno else None
             risultato["anno_inizio"] = anno
             risultato["fonte"] = host
+            risultato["incompleta"] = fallita
             return risultato
 
         if not fallita:
