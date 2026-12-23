@@ -1,15 +1,14 @@
 leggi_comunicazione:
-  name: Leggi comunicazione
+  name: Read a notice
   description: >-
-    Scarica il testo completo di una comunicazione della bacheca. Attenzione: la
-    comunicazione viene marcata come LETTA sul registro, esattamente come se la
-    si aprisse nell'app ufficiale.
+    Get the full text of a noticeboard notice. Warning: this action marks the
+    notice as read on the ClasseViva register.
   fields:
     pub_id:
-      name: ID comunicazione
+      name: Notice ID
       description: >-
-        Il campo pub_id della comunicazione, che si legge negli attributi del
-        sensore Bacheca.
+        The pub_id of the notice. Find it in the attributes of the Bacheca
+        sensor.
       required: true
       example: "12345678"
       selector:
@@ -17,15 +16,16 @@ leggi_comunicazione:
     entry_id:
       name: Account
       description: >-
-        Obbligatorio con l'anno scolastico, anche con una sola configurazione.
-        Senza anno serve solo se puoi leggere piu' di una configurazione.
+        Required with a school year, also with only one configuration. Without a
+        school year, it is necessary only if you can read two or more
+        configurations.
       required: false
       selector:
         config_entry:
           integration: cvv_dashboard
     anno:
-      name: Anno scolastico
-      description: Anno di inizio, per esempio 2025. Richiede l'account.
+      name: School year
+      description: The start year, for example 2025. It requires the account.
       required: false
       selector:
         number:
@@ -34,24 +34,24 @@ leggi_comunicazione:
           mode: box
 
 carica_testi_bacheca:
-  name: Carica testi bacheca
+  name: Load notice texts
   description: >-
-    Scarica dal portale web il testo delle comunicazioni che non ce l'hanno
-    ancora, senza segnarle come lette.
+    Get the missing notice texts from the web portal. This action does not mark
+    the notices as read.
   fields:
     entry_id:
       name: Account
       description: >-
-        Obbligatorio con l'anno scolastico, anche con una sola configurazione.
-        Senza anno e' facoltativo: se vuoto, vale per tutte le configurazioni che
-        puoi leggere.
+        Required with a school year, also with only one configuration. Without a
+        school year, it is optional. An empty value selects all configurations
+        that you can read.
       required: false
       selector:
         config_entry:
           integration: cvv_dashboard
     anno:
-      name: Anno scolastico
-      description: Anno di inizio, per esempio 2025. Richiede l'account.
+      name: School year
+      description: The start year, for example 2025. It requires the account.
       required: false
       selector:
         number:
@@ -60,24 +60,23 @@ carica_testi_bacheca:
           mode: box
 
 aggiorna:
-  name: Aggiorna adesso
+  name: Update now
   description: >-
-    Forza subito il download dei dati da ClasseViva, senza aspettare
-    l'aggiornamento periodico.
+    Get the data from ClasseViva now. Do not wait for the next automatic update.
   fields:
     entry_id:
       name: Account
       description: >-
-        Obbligatorio con l'anno scolastico, anche con una sola configurazione.
-        Senza anno e' facoltativo: se vuoto, vale per tutte le configurazioni che
-        puoi leggere.
+        Required with a school year, also with only one configuration. Without a
+        school year, it is optional. An empty value selects all configurations
+        that you can read.
       required: false
       selector:
         config_entry:
           integration: cvv_dashboard
     anno:
-      name: Anno scolastico
-      description: Anno di inizio, per esempio 2025. Richiede l'account.
+      name: School year
+      description: The start year, for example 2025. It requires the account.
       required: false
       selector:
         number:
