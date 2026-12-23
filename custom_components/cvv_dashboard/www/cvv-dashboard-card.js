@@ -2257,9 +2257,6 @@ class CvvDashboardCard extends HTMLElement {
     const fonte = soloCompiti && Array.isArray(compitiCard) ? ent.compiti : ent.agenda;
     const stato = this._attr(fonte, "stato_dati");
     const errore = stato === "errore" || this._nonDisponibile(fonte);
-    const avviso = errore || stato === "conservato"
-      ? `<div class="avviso-dati" role="status">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
-      : "";
     // Agenda: only today and later days, in ascending order. The date is read
     // at each render, so it is always the current date in the Home Assistant time
     // zone. A school year that is already over keeps all its days.
@@ -2269,18 +2266,31 @@ class CvvDashboardCard extends HTMLElement {
     const compiti = Array.isArray(compitiCard)
       ? compitiCard
       : agenda.filter((e) => (e.tipo || "").toLowerCase().startsWith("compiti"));
+    // "errore" with rows: the rows are from the current read, but it is not complete.
+    const incompleto = stato === "errore" && !this._nonDisponibile(fonte)
+      && (soloCompiti ? compiti : agenda).length > 0;
+    const testoAvviso = incompleto
+      ? "Lettura non completa: questi dati possono essere incompleti."
+      : errore || stato === "conservato"
+        ? "Aggiornamento non riuscito: questi dati possono non essere aggiornati."
+        : "";
+    const avviso = testoAvviso
+      ? `<div class="avviso-dati" role="status">${testoAvviso}</div>`
+      : "";
     // A start value that is not a text counts as absent.
     const inizio = (e) => (typeof e.inizio === "string" ? e.inizio : "");
     const items = soloCompiti
       ? compiti.filter((e) => inizio(e).slice(0, 10) >= oggi)
       : agenda.filter((e) => annoPassato || inizio(e).slice(0, 10) >= oggi);
     if (!items.length) {
-      const testo = errore
-        ? `${soloCompiti ? "Compiti non disponibili" : "Agenda non disponibile"}. Verifica la connessione al portale ClasseViva.`
-        : soloCompiti
-          ? "Nessun compito con scadenza da oggi in poi."
-          : "Nessun evento in agenda.";
-      return `${errore ? "" : avviso}<div class="vuoto">${testo}</div>`;
+      const testo = incompleto
+        ? `Nessun ${soloCompiti ? "compito" : "evento"} da oggi in poi nei dati letti.`
+        : errore
+          ? `${soloCompiti ? "Compiti non disponibili" : "Agenda non disponibile"}. Verifica la connessione al portale ClasseViva.`
+          : soloCompiti
+            ? "Nessun compito con scadenza da oggi in poi."
+            : "Nessun evento in agenda.";
+      return `${errore && !incompleto ? "" : avviso}<div class="vuoto">${testo}</div>`;
     }
 
     const perGiorno = {};
