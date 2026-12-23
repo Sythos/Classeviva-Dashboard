@@ -14,6 +14,7 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The integration now saves the first-read dates again after a failed save. The first date of each grade does not change.
 - The Agenda card and the calendars now show an event on the same local day and time.
   A time with an offset changes to the Home Assistant time zone. All-day events keep the written day.
 - The Agenda and homework views now find today in the Home Assistant time zone, not in the browser time zone.
