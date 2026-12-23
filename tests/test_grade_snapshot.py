@@ -270,6 +270,12 @@ class GradeStatusTests(unittest.TestCase):
         account.pagine[(OLD, "voti")] = _pagina("7")
         self.assertEqual(self._leggi(account, None), ("errore", 0))
 
+    def test_confirmed_empty_year_of_the_card_with_a_failed_previous_year(self):
+        account = self._account(SCHEDE)
+        account.risposte[(NOW, "grades")] = (404, {})
+        self.assertEqual(self._leggi(account, SCHEDE), ("ok", 0))
+        self.assertEqual(account.card()["anno"], 2026)
+
     def test_failed_full_refresh_marks_the_rows_of_the_card(self):
         account = self._account(_pagina("8"))
         self._leggi(account, _pagina("8"))

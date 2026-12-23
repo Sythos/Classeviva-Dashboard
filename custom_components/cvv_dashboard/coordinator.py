@@ -279,9 +279,12 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         data["anno_dati"] = self._anno_dati(data) or (self.data or {}).get("anno_dati")
         righe_web = bool(data.get("voti"))
         self._togli_altri_anni(data)
-        # Righe del portale di un altro anno e anno della scheda non letto:
-        # per la scheda la lettura dei voti e' fallita.
-        if righe_web and not data.get("voti") and data["anno_dati"] not in anni_vuoti:
+        # Conta l'anno della scheda: se il portale conferma che non ha voti, la
+        # lettura e' riuscita anche se un altro anno e' fallito. Se invece le righe
+        # erano di un altro anno e sono state tolte, la lettura e' fallita.
+        if data["anno_dati"] in anni_vuoti:
+            data["voti_web_stato"] = "ok"
+        elif righe_web and not data.get("voti"):
             data["voti_web_stato"] = "errore"
         self._conserva_voti(data)
         self._conserva_precedenti(data)
