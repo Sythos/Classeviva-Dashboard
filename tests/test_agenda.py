@@ -37,7 +37,7 @@ homeworks = sys.modules["cvv_agenda_pkg.homeworks"]
 
 PIANI = [("web.example", 2026, False), ("web25.example", 2025, True)]
 EVENTO = {
-    "evento_id": 1, "start": "2025-10-05T00:00:00", "end": "2025-10-05T00:00:00",
+    "id": 1, "start": "2025-10-05T00:00:00", "end": "2025-10-05T00:00:00",
     "allDay": True, "title": "Test", "tipo": "nota", "nota_2": "Test",
 }
 
@@ -288,6 +288,42 @@ class HomeworkRowTests(unittest.TestCase):
             [(e["notes"], e["evtDatetimeBegin"]) for e in eventi],
             [("Portal", "2026-10-07")],
         )
+
+    def test_one_task_with_two_id_fields_gives_one_row(self):
+        portale = dict(RIGA, evtId=5, homeworkId=90)
+        agenda = {k: v for k, v in RIGA_AGENDA.items() if k != "evtId"}
+        casi = (
+            (portale, dict(agenda, evtId=5)),
+            (portale, dict(agenda, evtId="90")),
+            (portale, dict(agenda, homeworkId=90)),
+            (dict(RIGA, evtId=5), dict(agenda, evtId=5, homeworkId=90)),
+            (dict(RIGA, evtId=None, homeworkId=90), dict(agenda, evtId=5, homeworkId=90)),
+        )
+        for riga, copia in casi:
+            with self.subTest(riga=riga, copia=copia):
+                eventi = homeworks.normalizza([riga], [copia])
+                self.assertEqual([e["notes"] for e in eventi], ["Portal"])
+
+    def test_both_sources_use_the_same_id_priority(self):
+        ids = {"evtId": 5, "homeworkId": 90}
+        for eventi in (
+            homeworks.normalizza([dict(RIGA, **ids)]),
+            homeworks.normalizza([], [dict(RIGA_AGENDA, **ids)]),
+        ):
+            self.assertEqual((eventi[0]["evtId"], eventi[0]["homeworkId"]), (5, 5))
+
+    def test_tasks_with_different_ids_stay_separate(self):
+        eventi = homeworks.normalizza(
+            [dict(RIGA, evtId=1), dict(RIGA, evtId=2)],
+            [dict(RIGA_AGENDA, evtId=3, evtDatetimeBegin="2026-10-07", notes="Portal")],
+        )
+        self.assertEqual([e["evtId"] for e in eventi], [1, 2, 3])
+
+    def test_empty_or_zero_id_does_not_join_rows(self):
+        for valore in (None, "", "  ", 0, "0"):
+            with self.subTest(valore=valore):
+                riga = dict(RIGA, evtId=valore, homeworkId=valore)
+                self.assertEqual(len(homeworks.normalizza([riga, riga])), 2)
 
     def test_first_text_author_is_used(self):
         non_validi = ({"name": "x"}, ["x"], 5, True, "", "   ", None)

@@ -289,7 +289,7 @@ class LessonReadTests(unittest.TestCase):
 class SavedAgendaTests(unittest.TestCase):
     """A failed web read keeps the last valid agenda."""
 
-    EVENTO = {"evento_id": 1, "start": "2026-10-06T08:00:00", "tipo": "nota"}
+    EVENTO = {"id": 1, "start": "2026-10-06T08:00:00", "tipo": "nota"}
 
     def _account(self):
         account = _Account()
@@ -320,7 +320,7 @@ class SavedAgendaTests(unittest.TestCase):
 class StaleStatusTests(unittest.TestCase):
     """The card data marks Agenda and homework rows that are not current."""
 
-    EVENTO = {"evento_id": 1, "start": "2026-10-06T08:00:00", "tipo": "nota"}
+    EVENTO = {"id": 1, "start": "2026-10-06T08:00:00", "tipo": "nota"}
     COMPITO = {"evtId": 5, "expiryDate": "2026-10-07", "homeworkDesc": "Test"}
 
     def _account(self):
@@ -386,7 +386,7 @@ class StaleStatusTests(unittest.TestCase):
     def test_invalid_portal_row_keeps_the_agenda_copy_in_the_card(self):
         account = self._account()
         account.pagine[(NOW, "agenda")] = [
-            {"evento_id": 5, "start": "2026-10-08T08:00:00", "tipo": "compiti"}
+            {"id": 5, "start": "2026-10-08T08:00:00", "tipo": "compiti"}
         ]
         self.compiti["compiti"] = [dict(self.COMPITO, expiryDate="2026-02-31")]
         account.aggiorna()
@@ -395,10 +395,25 @@ class StaleStatusTests(unittest.TestCase):
             ["2026-10-08"],
         )
 
+    def test_card_shows_one_copy_of_a_task_from_two_sources(self):
+        account = self._account()
+        account.pagine[(NOW, "agenda")] = [
+            {"id": "90", "start": "2026-10-07T08:00:00", "tipo": "compiti", "title": "Test"}
+        ]
+        riga = {"expiryDate": "2026-10-07", "homeworkDesc": "Test"}
+        self.compiti["compiti"] = [
+            dict(riga, evtId=5, homeworkId=90), dict(riga, evtId=6), dict(riga, evtId=7),
+        ]
+        account.aggiorna()
+        self.assertEqual(
+            [item["note"] for item in self._stati(account)["compiti"]["items"]],
+            ["Test", "Test", "Test"],
+        )
+
     def test_failed_agenda_read_marks_the_homework_from_the_agenda(self):
         account = self._account()
         account.pagine[(NOW, "agenda")] = [
-            {"evento_id": 2, "start": "2026-10-08T08:00:00", "tipo": "compiti"}
+            {"id": 2, "start": "2026-10-08T08:00:00", "tipo": "compiti"}
         ]
         account.aggiorna()
         del account.pagine[(NOW, "agenda")]
