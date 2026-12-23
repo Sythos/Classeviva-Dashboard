@@ -48,6 +48,10 @@ Each section has the version number and the date of the release.
 - The Agenda, the homework list, and the calendars now use one rule for all-day events.
   A text flag such as `"false"` no longer makes an event all-day.
   A missing flag keeps the time of the event.
+- An expanded notice or booked talk now stays open only in its view, student, account, and school year.
+  A row without an ID keeps its state when the order of the rows changes.
+- The card no longer asks for a meeting link for a row that you did not open in the current view.
+- A late answer for a meeting link or a note does not change the data of a different student or year.
   An all-day event no longer shows the time `00:00` in the card.
 - The read service now always sends a request to the portal. A cached notice text does not mark a notice as read.
 - The read service now gives a clear error for a failed login or a timeout. The notice state does not change.
