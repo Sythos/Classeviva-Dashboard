@@ -42,16 +42,10 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .absences import ordina as ordina_assenze
-from .api import (
-    anno_dei_dati,
-    in_school_year as _in_school_year,
-    numero_voto,
-    parse_anno,
-    righe_rest_anno,
-    stato_lettura,
-)
+from .api import numero_voto, parse_anno, righe_rest_anno, stato_lettura
 from .const import DOMAIN
-from .coordinator import CvvDashboardCoordinator
+from .coordinator import CvvDashboardCoordinator, anno_effettivo
+from .dates import in_school_year as _in_school_year
 from .download import DOWNLOAD_URL
 from .homeworks import normalizza as normalizza_compiti, per_card as compiti_per_card
 from .lessons import ordina as ordina_lezioni
@@ -839,11 +833,6 @@ class LessonsSensor(_Base):
             "stato": self._data.get("lezioni_stato"),
             "items": voci[:LESSONS_LIMIT],
         }
-
-
-def anno_effettivo(coordinator: CvvDashboardCoordinator) -> int | None:
-    """Anno di inizio dei dati del coordinatore: quello scelto, o quello letto dai dati."""
-    return anno_dei_dati(coordinator.anno, coordinator.data or {})
 
 
 def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:

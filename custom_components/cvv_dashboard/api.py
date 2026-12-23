@@ -51,14 +51,13 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from datetime import date
 
 import aiohttp
 
 from .const import ANNO_ULTIMO, API_KEY, USER_AGENT, BASE_HOST
 from .absences import normalizza as normalizza_assenze
 from .absences import valido as assenze_valide
-from .dates import eventi_rest
+from .dates import eventi_rest, in_school_year
 from .lessons import normalizza as normalizza_lezioni
 from .lessons import valido as lezioni_valide
 from .talks import RispostaNonRiconosciuta, descrivi, formato_richiesta, unisci
@@ -542,6 +541,16 @@ class CvvDashboardApi:
                 True,
             ))
         return piani
+
+    def piani_di(self, anno: int | None) -> list[tuple[str, int | None, bool]]:
+        """Piano dell'anno indicato; senza anno vale il primo di `piani_anno`.
+
+        L'elenco e' vuoto se il portfolio non conferma l'anno.
+        """
+        if anno is None:
+            return self.piani_anno()[:1]
+        host = self.host_anno(anno, self.newest_yy, self.server)
+        return [(host, anno, host != self.server)] if host else []
 
     def piani_dati(self) -> list[tuple[str, int | None, bool]]:
         """Piani per i dati della scheda: l'anno concluso solo se il nuovo non e' partito."""
@@ -1027,17 +1036,6 @@ def anno_dei_dati(anno_scelto: int | None, data: dict) -> int | None:
             if year_start is not None:
                 return year_start
     return None
-
-
-def in_school_year(value, year_start: int) -> bool:
-    """True when an ISO date belongs to September 1 through August 31."""
-    if not value:
-        return False
-    try:
-        event_date = date.fromisoformat(str(value)[:10])
-    except ValueError:
-        return False
-    return date(year_start, 9, 1) <= event_date < date(year_start + 1, 9, 1)
 
 
 def righe_rest_anno(righe: list | None, year_start: int | None) -> list[dict]:

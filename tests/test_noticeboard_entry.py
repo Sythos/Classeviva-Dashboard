@@ -48,10 +48,10 @@ class FakeCoordinator:
 
 
 def _regola_anno():
-    """Load the real school-year rule of the API module."""
-    sorgente = (_BASE / "api.py").read_text(encoding="utf-8")
+    """Load the real school-year rule of the dates module."""
+    sorgente = (_BASE / "dates.py").read_text(encoding="utf-8")
     inizio = sorgente.index("def in_school_year(")
-    fine = sorgente.index("def righe_rest_anno(", inizio)
+    fine = sorgente.index("def data_agenda(", inizio)
     spazio = {"date": date}
     exec(sorgente[inizio:fine], spazio)
     return spazio["in_school_year"]
