@@ -78,7 +78,12 @@ Prima di segnare una comunicazione come letta, `leggi_comunicazione` deve trovar
 - Con `anno`, non usa una comunicazione senza una data di pubblicazione valida.
 - Senza `anno`, non filtra per data.
 
-Se non ne trova esattamente una, non invia nulla a ClasseViva.
+Il caricamento dei dati e la conferma di lettura sono due passi separati:
+
+1. Se `anno` è diverso dall'anno della voce, il servizio può prima caricare quell'anno da ClasseViva. Questo caricamento non segna come lette le comunicazioni non lette.
+2. Il servizio poi cerca la comunicazione. Invia la conferma di lettura solo se trova esattamente una comunicazione valida.
+
+Se non trova nessuna comunicazione o ne trova più di una, non invia alcuna conferma di lettura. Lo stato di lettura non cambia.
 
 ### Errori
 
