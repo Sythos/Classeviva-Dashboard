@@ -1079,11 +1079,13 @@ class SectionYearTests(unittest.TestCase):
         self.assertEqual({host for host, _ in account.portale}, {OLD})
         card = sensor.card_data(passato, "entry:2025")
         self.assertEqual(card["anno"], 2025)
+        self.assertEqual(card["entita"]["bacheca"]["attributes"]["anno_inizio"], 2025)
         voti = card["entita"]["voti"]["attributes"]["items"]
         self.assertEqual([v["data"] for v in voti], ["2025-10-23"])
         self.assertEqual(card["entita"]["agenda"]["attributes"]["items"], [])
         corrente = account.card()
         self.assertEqual(corrente["anno"], 2026)
+        self.assertEqual(corrente["entita"]["bacheca"]["attributes"]["anno_inizio"], 2026)
         self.assertEqual(corrente["entita"]["voti"]["attributes"]["items"], [])
         self.assertEqual(len(corrente["entita"]["agenda"]["attributes"]["items"]), 1)
 

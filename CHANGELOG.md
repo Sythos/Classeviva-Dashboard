@@ -14,6 +14,8 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The card now sends the displayed school year when you open a notice of a configured year.
+  Two school years with the same publication ID no longer cause an error.
 - The averages of the REST grades now use only the grades of the selected school year.
 - The grade sensors now use only the grades of the selected school year for counts, averages and lists.
 - The REST grades now also give the subject averages, the period averages, and the low grade count.
