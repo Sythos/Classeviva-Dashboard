@@ -108,6 +108,10 @@ def _testo(value) -> str:
 def _to_event(item: dict) -> CalendarEvent | None:
     begin = item.get("evtDatetimeBegin") or item.get("evtDateBegin") or item.get("evtDate")
     end = item.get("evtDatetimeEnd") or item.get("evtDateEnd")
+    is_full_day = flag_giornata(item.get("isFullDay")) is True
+    if is_full_day:
+        # The written day is the day of the event: no time zone conversion.
+        begin, end = str(begin or "")[:10], str(end or "")[:10]
     start = _parse(begin)
     if start is None:
         return None
@@ -123,7 +127,6 @@ def _to_event(item: dict) -> CalendarEvent | None:
     if notes:
         summary = f"{subject or kind}: {notes[:60]}"
 
-    is_full_day = flag_giornata(item.get("isFullDay")) is True
     if is_full_day or not isinstance(start, datetime):
         # evento "tutto il giorno": CalendarEvent vuole oggetti date
         s = start if not isinstance(start, datetime) else start.date()

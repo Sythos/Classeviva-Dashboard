@@ -1373,6 +1373,46 @@ test("the homework view hides earlier dates for each school year", () => {
   }
 });
 
+test("the Agenda groups and shows the local day and time of the integration", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({});
+  const riga = (inizio, note) => ({ inizio, note, materia: "Materia", tipo: "Verifica" });
+  const items = [
+    riga("2999-10-08T01:30:00+02:00", "after midnight"),
+    riga("2999-10-07T23:00:00+02:00", "before midnight"),
+    riga("2999-10-08T00:30:00+02:00", "first of the day"),
+  ];
+  const html = card._vistaAgenda({ agenda: { attributes: { items } } });
+  assert.equal(html.match(/class="giorno"/g).length, 2);
+  assert.match(html,
+    /7 ottobre[\s\S]*23:00[\s\S]*before midnight[\s\S]*8 ottobre[\s\S]*00:30[\s\S]*first of the day[\s\S]*01:30[\s\S]*after midnight/);
+});
+
+// The two zones are 26 hours apart: their dates are always different.
+for (const fuso of ["Pacific/Kiritimati", "Etc/GMT+12"]) {
+  test(`today is the date in the Home Assistant time zone ${fuso}`, () => {
+    const { contesto, definiti } = nuovoContesto();
+    carica(contesto);
+    const card = new (definiti.get("cvv-dashboard-card"))();
+    card.setConfig({});
+    card._hass = { config: { time_zone: fuso } };
+    const giorno = (scarto) => new Intl.DateTimeFormat("sv-SE", { timeZone: fuso })
+      .format(new Date(Date.now() + scarto * 86400000));
+    const items = [
+      { inizio: giorno(-1), note: "yesterday row", tipo: "Compiti" },
+      { inizio: giorno(0), note: "today row", tipo: "Compiti" },
+    ];
+    const ent = { agenda: { attributes: { items } }, compiti: { attributes: { items } } };
+    for (const soloCompiti of [false, true]) {
+      const html = card._vistaAgenda(ent, soloCompiti);
+      assert.match(html, /today row/);
+      assert.doesNotMatch(html, /yesterday row/);
+    }
+  });
+}
+
 test("an unavailable Agenda sensor never gives a confirmed empty list", () => {
   const { contesto, definiti } = nuovoContesto();
   carica(contesto);

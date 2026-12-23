@@ -33,6 +33,12 @@ Compiti has a separate rule. For each school year, it shows only the homework da
 
 Agenda shows only the events from the ClasseViva Agenda. It does not contain every homework item of the family portal. To find an earlier item that is only in the portal, use the ClasseViva family portal. For a completed year, Agenda shows the earlier homework that the ClasseViva Agenda contains.
 
+The Agenda card and the Home Assistant calendars use the same local date and time:
+
+- A time with a time zone offset changes to the time zone of Home Assistant.
+- A time without an offset is already local time. It does not change.
+- A date and an all-day event keep the written day.
+
 ## Examples
 
 The Grades view shows the general average, subject results, and recent marks.
