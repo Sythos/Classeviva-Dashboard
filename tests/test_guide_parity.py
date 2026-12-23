@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sythos <sythos@gmail.com>
+# Author: Sythos <sythos@gmail.com>
+#
+# Tests of the language rules of the README, the guides, and the service help.
+# Run: python -m unittest discover -s tests
+import json
+import pathlib
+import re
+import unittest
+
+_ROOT = pathlib.Path(__file__).resolve().parent.parent
+_PAGES = _ROOT / "pages"
+_COMPONENT = _ROOT / "custom_components" / "cvv_dashboard"
+# STE limit for a descriptive sentence.
+_MAX_WORDS = 25
+_ITALIAN = re.compile(
+    r"\b(il|della|delle|degli|che|sono|nella|viene|anche|gli|per|non)\b", re.I
+)
+_ENGLISH = re.compile(r"\b(the|your|and|is|with|not|only|if)\b", re.I)
+
+
+def _docs(language):
+    return _PAGES / language / "docs"
+
+
+def _names(language, pattern):
+    root = _docs(language)
+    return sorted(str(path.relative_to(root)) for path in root.rglob(pattern))
+
+
+def _read(language, name):
+    return (_docs(language) / name).read_text(encoding="utf-8")
+
+
+def _nav(language):
+    text = (_PAGES / language / "mkdocs.yml").read_text(encoding="utf-8")
+    block = re.search(r"^nav:\n(.*?)^\S", text, re.M | re.S).group(1)
+    return [
+        (len(indent), target)
+        for indent, target in re.findall(r"^( *)- [^:\n]+: *(\S*)$", block, re.M)
+    ]
+
+
+def _code_blocks(text):
+    blocks = re.findall(r"^ *(~~~|```)(\w*)\n(.*?)^ *\1$", text, re.M | re.S)
+    # The titles and the example names are different in each language.
+    return [
+        (language, re.sub(r"\b(title|nome): .*", r"\1:", body))
+        for _, language, body in blocks
+    ]
+
+
+def _prose(text):
+    """Return the text without code, labels, and link targets."""
+    text = re.sub(r"^ *(~~~|```).*?^ *\1$", "", text, flags=re.M | re.S)
+    text = re.sub(r"`[^`\n]*`|\*\*[^*\n]*\*\*|<[^>\n]*>", "X", text)
+    return re.sub(r"\]\([^)\n]*\)", "]", text)
+
+
+def _structure(text):
+    return {
+        "headings": re.findall(r"^(#+) ", text, re.M),
+        "bullets": len(re.findall(r"^ *- ", text, re.M)),
+        "steps": re.findall(r"^ *(\d+)\. ", text, re.M),
+        "table rows": len(re.findall(r"^\|", text, re.M)),
+        "warnings": re.findall(r"^!!! (\w+)", text, re.M),
+        "figures": len(re.findall(r"<figure", text)),
+        "links": [
+            target.split("#")[0]
+            for target in re.findall(r"\]\(([^)]+)\)", text)
+        ],
+        "code blocks": _code_blocks(text),
+    }
+
+
+class GuideParityTests(unittest.TestCase):
+    def test_both_languages_have_the_same_pages_and_images(self):
+        for pattern in ("*.md", "*.jpeg"):
+            with self.subTest(pattern=pattern):
+                self.assertTrue(_names("en", pattern))
+                self.assertEqual(_names("en", pattern), _names("it", pattern))
+        for name in _names("en", "*.jpeg"):
+            with self.subTest(image=name):
+                self.assertEqual(
+                    (_docs("en") / name).read_bytes(),
+                    (_docs("it") / name).read_bytes(),
+                )
+
+    def test_navigation_is_the_same_and_has_every_page(self):
+        self.assertEqual(_nav("en"), _nav("it"))
+        targets = sorted(target for _, target in _nav("en") if target)
+        self.assertEqual(targets, _names("en", "*.md"))
+
+    def test_page_pairs_have_the_same_structure(self):
+        for name in _names("en", "*.md"):
+            english = _structure(_read("en", name))
+            italian = _structure(_read("it", name))
+            for part, value in english.items():
+                with self.subTest(page=name, part=part):
+                    self.assertEqual(value, italian[part])
+
+    def test_italian_pages_have_no_untranslated_line(self):
+        for name in _names("en", "*.md"):
+            english = set(_prose(_read("en", name)).splitlines())
+            for line in _prose(_read("it", name)).splitlines():
+                if len(re.findall(r"[A-Za-z]{3,}", line)) > 5:
+                    with self.subTest(page=name, line=line):
+                        self.assertNotIn(line, english)
+
+    def test_english_pages_have_no_italian_text(self):
+        for name in _names("en", "*.md"):
+            with self.subTest(page=name):
+                self.assertEqual(_ITALIAN.findall(_prose(_read("en", name))), [])
+
+    def test_english_sentences_are_short(self):
+        for name in _names("en", "*.md"):
+            for line in _prose(_read("en", name)).splitlines():
+                for cell in line.split("|"):
+                    for sentence in re.split(r"(?<=[.!?:])\s+", cell):
+                        with self.subTest(page=name, sentence=sentence):
+                            words = re.findall(r"[\w'’-]+", sentence)
+                            self.assertLessEqual(len(words), _MAX_WORDS)
+
+
+class ReadmeLanguageTests(unittest.TestCase):
+    def test_readme_has_no_english_sentence(self):
+        text = (_ROOT / "README.md").read_text(encoding="utf-8")
+        for line in _prose(text).splitlines():
+            with self.subTest(line=line):
+                self.assertLess(len(_ENGLISH.findall(line)), 2)
+
+
+class ServiceHelpTests(unittest.TestCase):
+    def _services(self, name):
+        text = (_COMPONENT / name).read_text(encoding="utf-8")
+        return json.loads(text)["services"]
+
+    def test_translations_cover_the_same_services_and_fields(self):
+        # plain text read: the test run has no YAML package
+        text = (_COMPONENT / "services.yaml").read_text(encoding="utf-8")
+        expected = {
+            block.split(":")[0]: re.findall(r"^    (\w+):$", block, re.M)
+            for block in re.split(r"\n\n(?=\w)", text)
+        }
+        for name in ("strings.json", "translations/en.json", "translations/it.json"):
+            with self.subTest(file=name):
+                found = {
+                    service: list(data["fields"])
+                    for service, data in self._services(name).items()
+                }
+                self.assertEqual(found, expected)
+
+    def test_service_help_is_the_english_translation(self):
+        text = (_COMPONENT / "services.yaml").read_text(encoding="utf-8")
+        flat = " ".join(text.split())
+        for service in self._services("translations/en.json").values():
+            for item in (service, *service["fields"].values()):
+                for key in ("name", "description"):
+                    with self.subTest(text=item[key]):
+                        self.assertIn(item[key], flat)
+
+
+if __name__ == "__main__":
+    unittest.main()
