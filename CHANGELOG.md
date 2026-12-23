@@ -14,6 +14,9 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The Agenda card and the calendars now show an event on the same local day and time.
+  A time with an offset changes to the Home Assistant time zone. All-day events keep the written day.
+- The Agenda and homework views now find today in the Home Assistant time zone, not in the browser time zone.
 - The read service now always sends a request to the portal. A cached notice text does not mark a notice as read.
 - The read service now gives a clear error for a failed login or a timeout. The notice state does not change.
 - The card now sends the displayed school year when you open a notice of a configured year.
