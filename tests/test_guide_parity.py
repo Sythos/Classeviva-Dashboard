@@ -123,6 +123,61 @@ class GuideParityTests(unittest.TestCase):
                             self.assertLessEqual(len(words), _MAX_WORDS)
 
 
+# The rules of the year selector: page, English text, Italian text, README text.
+_SELECTOR_RULES = (
+    (
+        "guide/school-year.md",
+        "`anno_scolastico` sets a different year, and the browser has no saved selection",
+        "`anno_scolastico` imposta un anno diverso e il browser non ha una scelta salvata",
+        "`anno_scolastico` imposta un anno diverso e il browser non ha una scelta salvata",
+    ),
+    (
+        "guide/features.md",
+        "`anno_scolastico` sets a different year and the browser has no saved selection",
+        "`anno_scolastico` imposta un anno diverso e il browser non ha una scelta salvata",
+        "`anno_scolastico` imposta un anno diverso e il browser non ha una scelta salvata",
+    ),
+    (
+        "guide/school-year.md",
+        "the card uses **Automatico**, also when you set `anno_scolastico`",
+        "la card usa **Automatico**, anche quando hai impostato `anno_scolastico`",
+        "la card usa **Automatico**, anche quando è impostato `anno_scolastico`",
+    ),
+    (
+        "guide/school-year.md",
+        "The browser keeps the saved value",
+        "Il browser conserva il valore salvato",
+        "Il browser conserva il valore salvato",
+    ),
+    (
+        "guide/school-year.md",
+        "Home Assistant WebSocket connection",
+        "connessione WebSocket di Home Assistant",
+        "connessione WebSocket di Home Assistant",
+    ),
+    (
+        "guide/school-year.md",
+        "the card uses the latest year of the Voti sensors",
+        "la card usa l'ultimo anno dei sensori Voti",
+        "la card usa l'ultimo anno dei sensori Voti",
+    ),
+)
+
+
+def _flat(text):
+    return " ".join(text.split())
+
+
+class SelectorRuleTests(unittest.TestCase):
+    def test_readme_and_guides_have_the_same_selector_rules(self):
+        readme = _flat((_ROOT / "README.md").read_text(encoding="utf-8"))
+        for page, english, italian, in_readme in _SELECTOR_RULES:
+            with self.subTest(page=page, rule=english):
+                self.assertIn(english, _flat(_read("en", page)))
+                self.assertIn(italian, _flat(_read("it", page)))
+                self.assertIn(in_readme, readme)
+
+
 class ReadmeLanguageTests(unittest.TestCase):
     def test_readme_has_no_english_sentence(self):
         text = (_ROOT / "README.md").read_text(encoding="utf-8")
