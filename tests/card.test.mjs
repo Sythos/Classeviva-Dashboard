@@ -1967,3 +1967,29 @@ for (const fuso of [undefined, "", "Not/AZone"]) {
       (card) => controllaData(card, "2026-09-01", 2026));
   });
 }
+
+test("a change of school year closes the expanded rows", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({ vista: "bacheca" });
+  card.hass = hassCon(() => new Promise(() => {}));
+  card._espansi.add("row");
+  const voti = sensoreVoti();
+  voti.attributes.anno = "25/26";
+  card.hass = { states: { [voti.entity_id]: voti }, callWS: () => new Promise(() => {}) };
+  assert.equal(card._espansi.size, 0);
+});
+
+test("a shared notice ID does not stay expanded for another account entry", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({ vista: "bacheca" });
+  const ent = (entry_id) => ({
+    bacheca: { attributes: { entry_id, items: [{ pub_id: 1, titolo: "T", testo: "x".repeat(200), letto: true }] } },
+  });
+  card._espansi.add(card._chiaviRighe("comunicazione", ent("entry_a").bacheca)(1));
+  assert.match(card._vistaBacheca(ent("entry_a")), />Riduci</);
+  assert.match(card._vistaBacheca(ent("entry_b")), />Leggi tutto</);
+});
