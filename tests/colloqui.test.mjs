@@ -184,9 +184,30 @@ test("a partial booked talk with no end time keeps its known fields", () => {
   ]);
   const html = card._vistaColloqui(ent);
   assert.match(html, /Prenotato \(dati parziali\)/);
-  assert.match(html, /<span class="ora">09:00<\/span>/);
+  assert.match(html, /<span class="ora">Inizio 09:00<\/span>/);
   assert.match(html, /Docente Z/);
   assert.match(html, /Aula 1/);
+});
+
+test("a lone time has a label in the row and in the details, and no time is invented", () => {
+  const casi = [
+    ["", "09:10", "Fine 09:10"],
+    ["09:00", "", "Inizio 09:00"],
+    ["09:00", "09:10", "09:00–09:10"],
+    ["", "", ""],
+  ];
+  for (const stato of ["prenotato", "disponibile"]) {
+    for (const [ora_inizio, ora_fine, atteso] of casi) {
+      const { card, ent } = nuovaScheda([
+        { id: "1", data: giorno(1), ora_inizio, ora_fine, docente: "Docente Z", stato },
+      ]);
+      const html = card._vistaColloqui(ent);
+      assert.equal(html.match(/<span class="ora">(.*?)<\/span>/)[1], atteso);
+      if (stato !== "prenotato") continue;
+      const dettaglio = html.match(/<strong>Orario:<\/strong> (.*?)<\/div>/);
+      assert.equal(dettaglio ? dettaglio[1] : "", atteso);
+    }
+  }
 });
 
 test("the card shows the mode of each booked row and no default for an unknown mode", () => {
