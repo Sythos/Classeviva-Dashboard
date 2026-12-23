@@ -5,6 +5,7 @@
 # Tests of the grade snapshot (rows and averages of one read), with made-up data.
 # The real code runs. The stubs come from the tests of the school year.
 # Run: python -m unittest discover -s tests
+import asyncio
 import unittest
 from datetime import timedelta
 from unittest import mock
@@ -297,6 +298,32 @@ class GradeStatusTests(unittest.TestCase):
         entita = account.card()["entita"]
         for chiave in ("media", "voti"):
             self.assertEqual(entita[chiave]["attributes"]["stato_dati"], "conservato")
+
+    def _aggiornamento_fallito_e_lettura(self, account):
+        """A failed full refresh, then a data update from a note or notice read."""
+        c = account.coordinator
+        with mock.patch.object(c, "_aggiorna_con_sessione", side_effect=OSError):
+            asyncio.run(c.async_refresh())
+        # as async_set_updated_data: success again, but no new data
+        c.last_update_success = True
+
+    def test_status_stays_after_a_data_update_without_a_refresh(self):
+        for pagina, atteso in ((_pagina("8"), "conservato"), (None, "errore")):
+            with self.subTest(atteso=atteso):
+                account = self._account(pagina)
+                self._leggi(account, pagina)
+                self._aggiornamento_fallito_e_lettura(account)
+                self.assertEqual(self._stati(account)[0], atteso)
+                entita = account.card()["entita"]
+                for chiave in ("note", "agenda", "compiti", "scrutini"):
+                    self.assertEqual(entita[chiave]["attributes"]["stato_dati"], "errore", chiave)
+
+    def test_successful_refresh_removes_the_retained_status(self):
+        account = self._account(_pagina("8"))
+        self._leggi(account, _pagina("8"))
+        self._aggiornamento_fallito_e_lettura(account)
+        asyncio.run(account.coordinator.async_refresh())
+        self.assertEqual(self._stati(account), ("ok", 1))
 
 
 def _riga(data, voto, **altro):

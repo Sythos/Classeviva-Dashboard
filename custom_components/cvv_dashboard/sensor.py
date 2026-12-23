@@ -152,6 +152,22 @@ def _summaries(grades: list[dict]) -> dict:
     return summaries
 
 
+def _aggiornato(coordinator) -> bool:
+    """False after a failed refresh: the coordinator keeps the old data.
+
+    Reading a note or a notice sets last_update_success again, but not errore_a.
+    """
+    return coordinator.last_update_success and getattr(coordinator, "errore_a", None) is None
+
+
+def _stato_voti(coordinator) -> str | None:
+    """Status of the grade rows, for the sensors and the card."""
+    stato = (coordinator.data or {}).get("voti_stato")
+    if _aggiornato(coordinator):
+        return stato
+    return "conservato" if stato in ("ok", "conservato") else "errore"
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
     coordinator: CvvDashboardCoordinator = hass.data[DOMAIN][entry.entry_id]
     eid = entry.entry_id
@@ -237,7 +253,7 @@ class MediaSensor(_Base):
             "anno": self._data.get("grades_year") or self.coordinator.etichetta_anno or None,
             "per_materia": summaries["medie_materia"],
             "per_periodo": summaries["medie_periodo"],
-            "stato_dati": self._data.get("voti_stato"),
+            "stato_dati": _stato_voti(self.coordinator),
         }
 
 
@@ -293,7 +309,7 @@ class GradesSensor(_Base):
             "fonte": self._data.get("voti_fonte"),
             "insufficienze": sum(1 for v in voti if v.get("negativo")),
             "periodi": self._data.get("periodi", {}),
-            "stato_dati": self._data.get("voti_stato"),
+            "stato_dati": _stato_voti(self.coordinator),
             "items": self._items(),
         }
 
@@ -911,14 +927,11 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
         ]
     agenda_attributes["totale"] = len(agenda_attributes["items"])
     # After a failed refresh the coordinator keeps the old data: it is not current.
-    aggiornato = coordinator.last_update_success
+    aggiornato = _aggiornato(coordinator)
     agenda_stato = data.get("agenda_stato") if aggiornato else "errore"
     agenda_attributes["stato_dati"] = agenda_stato
     if not aggiornato:
         note_attributes["stato_dati"] = "errore"
-        letti = data.get("voti_stato") in ("ok", "conservato")
-        for attributes in (grade_attributes, media_attributes):
-            attributes["stato_dati"] = "conservato" if letti else "errore"
 
     compiti = normalizza_compiti(data.get("compiti"), data.get("agenda"))
     compiti_stato = data.get("compiti_stato") if aggiornato else "errore"
