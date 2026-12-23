@@ -26,7 +26,7 @@ The value `errore` shows that no good data is available.
 
 ## Agenda and Compiti dates
 
-The Agenda dates depend on the school year that the card shows. A school year is completed after 31 August.
+The Agenda dates depend on the school year that the card shows. A school year is complete after 31 August.
 
 | School year | Agenda |
 |---|---|
@@ -72,7 +72,7 @@ The `vista` value `combo` shows all available views. The value `note` opens **An
 | **Carica testi** | Load missing notice text. This does not mark the notices as read. |
 | **Aggiorna** | Request a data refresh. |
 | **Automatico** | Select the school year of today's date. If the year menu does not have it, select the latest year in the menu. |
-| **Mostra nel menu laterale** | Add the CVV Dashboard panel to the Home Assistant sidebar. |
+| **Show in the sidebar** | Add the CVV Dashboard panel to the Home Assistant sidebar. |
 
 The year selector follows these rules:
 
@@ -143,7 +143,7 @@ massimo: 10
 
 ## Grades and messages
 
-Grades use a colour scale from red to green. Bacheca text is formatted for display. Links open in a new browser tab. A short notice shows active links immediately. For a long notice, select **Leggi tutto** to use the links. The card does not run scripts from a notice.
+Grades use a colour scale from red to green. The card formats the Bacheca text. Links open in a new browser tab. A short notice shows active links immediately. For a long notice, select **Leggi tutto** to use the links. The card does not run scripts from a notice.
 
 The Bacheca view has three separate actions for notice text:
 

@@ -21,7 +21,7 @@ Puoi anche usare il [collegamento My Home Assistant](https://my.home-assistant.i
 2. Seleziona **Aggiungi integrazione**.
 3. Cerca **CVV Dashboard**.
 4. Inserisci il nome utente e la password di ClasseViva.
-5. Lascia l'anno su **Ultimo** per usare l'ultimo anno scolastico che ClasseViva elenca per l'account. L'integrazione controlla i voti per capire se quell'anno è iniziato e può usare l'anno precedente se la richiesta dei voti viene rifiutata. **Ultimo** è un'impostazione dell'integrazione, distinta da **Automatico** nel menu della card (che seleziona l'anno della data di oggi, oppure l'ultimo anno del menu). Vedi [Scegli l'anno scolastico](../guide/school-year.md). Potrai cambiarlo dopo.
+5. Lascia l'anno su **Ultimo** per usare l'ultimo anno scolastico che ClasseViva elenca. L'integrazione legge i voti per capire se quell'anno è iniziato. Se ClasseViva rifiuta questa richiesta, l'integrazione può usare l'anno precedente. **Ultimo** è un'impostazione dell'integrazione. È diversa da **Automatico** nel menu della card. **Automatico** seleziona l'anno della data di oggi, oppure l'ultimo anno del menu. Vedi [Scegli l'anno scolastico](../guide/school-year.md). Potrai cambiare l'anno dopo.
 6. Lascia il server su **web.spaggiari.eu**. Per una scuola di San Marino, seleziona **web.spaggiari.sm**. Il server `.sm` non è ancora stato provato con un account reale. Potrai cambiare il server dopo.
 
     Ogni configurazione usa un solo server. Non legge insieme i dati del portale `.eu` e del portale `.sm`. Il server scelto rende disponibili solo i dati di quel portale. La scelta non cambia in base allo studente. I portali non si uniscono.

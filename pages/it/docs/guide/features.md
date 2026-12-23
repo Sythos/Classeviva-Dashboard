@@ -143,7 +143,7 @@ massimo: 10
 
 ## Voti e comunicazioni
 
-I voti usano una scala di colore dal rosso al verde. Il testo della Bacheca è formattato per la visualizzazione. I link si aprono in una nuova scheda del browser. Una comunicazione breve mostra subito i link attivi. In una comunicazione lunga, selezionare **Leggi tutto** per usare i link. La card non esegue script contenuti in una comunicazione.
+I voti usano una scala di colore dal rosso al verde. La card formatta il testo della Bacheca. I link si aprono in una nuova scheda del browser. Una comunicazione breve mostra subito i link attivi. In una comunicazione lunga, selezionare **Leggi tutto** per usare i link. La card non esegue script contenuti in una comunicazione.
 
 La vista Bacheca ha tre azioni distinte per il testo delle comunicazioni:
 
