@@ -9,9 +9,9 @@ import asyncio
 import unittest
 from unittest import mock
 
-from test_year import _MODULI
+from test_year import _MODULI, sensor
 
-web = _MODULI["web"]
+web =_MODULI["web"]
 coordinator_mod = _MODULI["coordinator"]
 
 
@@ -120,6 +120,54 @@ class MatchTests(unittest.TestCase):
         c = _coordinatore([_rest("Gita")], {"gita": ["testo"]})
         self._esegui(c)
         self.assertFalse(c.data["noticeboard"][0]["readStatus"])
+
+
+def _avviso(titolo, **campi):
+    return {**_rest(titolo), "pubDT": "2026-10-01", "pubId": titolo,
+            "cntValidInRange": True, **campi}
+
+
+class TextCountTests(unittest.TestCase):
+    """The sensor counts the notices that the text action can update."""
+
+    def _conta(self, c):
+        entity = sensor.NoticeboardSensor(c, "entry")
+        return entity._card_attributes(2026)["testi_da_caricare"]
+
+    def _coordinatore(self, voci, testi=None):
+        c = _coordinatore(voci, testi or {})
+        c.anno = 2026
+        return c
+
+    def test_current_cached_missing_and_archived_texts(self):
+        for campi, atteso in (
+            ({"text": "nuovo"}, 0),
+            ({"text": "vecchio", "testo_da_cache": True}, 1),
+            ({"text": ""}, 1),
+            ({"text": "", "cntValidInRange": False}, 0),
+            ({"text": "vecchio", "testo_da_cache": True, "cntValidInRange": False}, 0),
+        ):
+            with self.subTest(campi=campi):
+                c = self._coordinatore([_avviso("Gita", **campi)])
+                self.assertEqual(self._conta(c), atteso)
+                asyncio.run(c.async_testi_bacheca())
+                self.assertEqual(c.web.async_fetch_testi_bacheca.await_count, atteso)
+
+    def test_a_repeated_title_and_another_year_do_not_count(self):
+        c = self._coordinatore([
+            _avviso("Gita"), _avviso("Gita", pubId=2),
+            _avviso("Mensa", pubDT="2025-10-01"),
+        ])
+        self.assertEqual(self._conta(c), 0)
+
+    def test_a_confirmed_cached_text_leaves_the_count(self):
+        voce = _avviso("Gita", text="uno\ndue", testo_da_cache=True)
+        c = self._coordinatore([voce], {"gita": ["uno due"]})
+        self.assertEqual(asyncio.run(c.async_testi_bacheca()), {"completate": 0})
+        self.assertEqual(self._conta(c), 0)
+        self.assertEqual(voce["text"], "uno\ndue")
+        self.assertFalse(voce["readStatus"])
+        c.async_set_updated_data.assert_called_once()
 
 
 _MISTE = [

@@ -88,7 +88,7 @@ Il valore `vista` `combo` mostra tutte le viste disponibili. Il valore `note` ap
 | Etichetta | Funzione |
 |---|---|
 | **Solo da leggere** | Mostra le comunicazioni non lette nella Bacheca. |
-| **Carica testi** | Carica i testi mancanti delle comunicazioni. Non le segna come lette. |
+| **Carica testi** | Carica i testi mancanti delle comunicazioni e controlla quelli salvati. Non le segna come lette. |
 | **Aggiorna** | Richiede l'aggiornamento dei dati. |
 | **Automatico** | Seleziona l'anno scolastico della data di oggi. Se il menu dell'anno non lo ha, seleziona l'ultimo anno del menu. |
 | **Mostra nel menu laterale** | Aggiunge il pannello CVV Dashboard al menu laterale di Home Assistant. |
