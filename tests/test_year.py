@@ -1517,6 +1517,23 @@ class HistoricalYearServiceTests(unittest.TestCase):
     def test_empty_cache_downloads_once(self):
         self.assertEqual(self._aggiorna(1000), 1)
 
+    def test_zero_or_two_matches_load_the_year_but_confirm_no_read(self):
+        riga = {"pubId": "100", "evtCode": "CF", "pubDT": "2025-10-01", "readStatus": False}
+        lettura = mock.AsyncMock()
+        classe = type(self.hass.data["cvv_dashboard"]["entry"].api)
+        chiamata = flussi._Chiamata({"entry_id": "entry", "anno": 2025, "pub_id": "100"}, None)
+        for righe in ([], [riga, dict(riga, evtCode="AL")]):
+            with self.subTest(righe=len(righe)):
+                self.hass.data["cvv_dashboard"].pop("_anni", None)
+                self.scarica.reset_mock()
+                self.scarica.return_value = {"noticeboard": righe}
+                with mock.patch.object(classe, "leggi_comunicazione", lettura):
+                    with self.assertRaises(flussi._HAError):
+                        asyncio.run(self.hass.servizi["leggi_comunicazione"](chiamata))
+                self.scarica.assert_awaited_once()
+                lettura.assert_not_awaited()
+                self.assertFalse(any(v["readStatus"] for v in righe))
+
     def test_fresh_and_expired_cache_download_once_for_each_action(self):
         self._aggiorna(1000)
         self.assertEqual(self._aggiorna(1100), 1)
