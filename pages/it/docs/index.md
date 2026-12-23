@@ -2,7 +2,7 @@
 
 CVV Dashboard porta i dati di ClasseViva in Home Assistant. Aggiunge una card Lovelace, un pannello per gli studenti, sensori, calendari e azioni.
 
-L'integrazione legge i dati dell'account che configuri. Home Assistant salva nome utente e password. Il token di accesso resta in memoria e viene rinnovato quando serve.
+L'integrazione legge i dati dell'account che configuri. Home Assistant salva nome utente e password. L'integrazione conserva il token di accesso in memoria. Lo rinnova quando serve.
 
 ## Da dove iniziare
 
@@ -28,7 +28,7 @@ La pagina [Viste e simboli](guide/features.md) elenca ogni vista, simbolo e coma
 - Home Assistant 2026.11.0 o versione successiva, con il Marketplace integrato.
 - Un account ClasseViva valido, genitore o studente.
 
-CVV Dashboard è un progetto indipendente. Non è affiliato né supportato da Gruppo Spaggiari.
+CVV Dashboard è un progetto indipendente. Gruppo Spaggiari non lo supporta e non ha rapporti con il progetto.
 
 ## Assistenza
 

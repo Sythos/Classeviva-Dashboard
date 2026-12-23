@@ -1,6 +1,6 @@
 # Install Home Assistant
 
-Home Assistant runs the CVV Dashboard integration. Install and set up Home Assistant before you install CVV Dashboard.
+Home Assistant runs the CVV Dashboard integration. Install and configure Home Assistant before you install CVV Dashboard.
 
 ## Choose an install type
 
@@ -9,7 +9,7 @@ Home Assistant supports several install types. The steps depend on your hardware
 1. Open the official [Home Assistant installation guide](https://www.home-assistant.io/installation/).
 2. Select the install type for your device.
 3. Follow the full guide for that type.
-4. Open Home Assistant in a browser and complete the first setup.
+4. Open Home Assistant in a browser and complete the first configuration.
 5. Create a backup before you add custom integrations.
 
 ## Check the installation

@@ -72,5 +72,53 @@
     "anno_errore_temporaneo": {
       "message": "Dati dell'anno non disponibili. Riprova tra {riprova_tra} secondi."
     }
+  },
+  "services": {
+    "leggi_comunicazione": {
+      "name": "Leggi comunicazione",
+      "description": "Scarica il testo completo di una comunicazione della bacheca. Attenzione: questa azione segna la comunicazione come letta nel registro ClasseViva.",
+      "fields": {
+        "pub_id": {
+          "name": "ID comunicazione",
+          "description": "Il pub_id della comunicazione. Lo trovi negli attributi del sensore Bacheca."
+        },
+        "entry_id": {
+          "name": "Account",
+          "description": "Obbligatorio con l'anno scolastico, anche con una sola configurazione. Senza anno serve solo se puoi leggere due o più configurazioni."
+        },
+        "anno": {
+          "name": "Anno scolastico",
+          "description": "L'anno di inizio, per esempio 2025. Richiede l'account."
+        }
+      }
+    },
+    "carica_testi_bacheca": {
+      "name": "Carica testi bacheca",
+      "description": "Scarica dal portale web i testi mancanti delle comunicazioni. Questa azione non segna le comunicazioni come lette.",
+      "fields": {
+        "entry_id": {
+          "name": "Account",
+          "description": "Obbligatorio con l'anno scolastico, anche con una sola configurazione. Senza anno è facoltativo. Un valore vuoto seleziona tutte le configurazioni che puoi leggere."
+        },
+        "anno": {
+          "name": "Anno scolastico",
+          "description": "L'anno di inizio, per esempio 2025. Richiede l'account."
+        }
+      }
+    },
+    "aggiorna": {
+      "name": "Aggiorna adesso",
+      "description": "Scarica subito i dati da ClasseViva. Non attende il prossimo aggiornamento automatico.",
+      "fields": {
+        "entry_id": {
+          "name": "Account",
+          "description": "Obbligatorio con l'anno scolastico, anche con una sola configurazione. Senza anno è facoltativo. Un valore vuoto seleziona tutte le configurazioni che puoi leggere."
+        },
+        "anno": {
+          "name": "Anno scolastico",
+          "description": "L'anno di inizio, per esempio 2025. Richiede l'account."
+        }
+      }
+    }
   }
 }

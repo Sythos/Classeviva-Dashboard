@@ -4,7 +4,7 @@ The Marketplace is part of Home Assistant 2026.11.0 or later. It installs CVV Da
 
 ## Before you start
 
-- Home Assistant must be installed and ready.
+- You must have a Home Assistant installation that is ready.
 - Home Assistant must run version 2026.11.0 or later.
 - Use a Home Assistant administrator account.
 

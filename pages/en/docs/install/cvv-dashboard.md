@@ -21,7 +21,7 @@ You can also use the [My Home Assistant link](https://my.home-assistant.io/redir
 2. Select **Add integration**.
 3. Search for **CVV Dashboard**.
 4. Enter the ClasseViva user name and password.
-5. Keep the year set to **Ultimo** to use the latest school year that ClasseViva lists for the account. The integration checks the grades to see if that year has started and can use the previous year if the grade request is rejected. **Ultimo** is an integration setting, separate from **Automatico** in the card menu (which selects the year containing today's date, or the latest year in the menu). See [Choose a school year](../guide/school-year.md). You can change it later.
+5. Keep the year set to **Ultimo** to use the latest school year that ClasseViva lists. The integration reads the grades to find if that year has started. If ClasseViva rejects this request, the integration can use the previous year. **Ultimo** is an integration setting. It is different from **Automatico** in the card menu. **Automatico** selects the year of today's date, or the latest year in the menu. See [Choose a school year](../guide/school-year.md). You can change the year later.
 6. Keep the server set to **web.spaggiari.eu**. For a school in San Marino, select **web.spaggiari.sm**. No test with a real account confirms the `.sm` server. You can change the server later.
 
     Each configuration uses only one server. It does not read the data of the `.eu` portal and the `.sm` portal together. The selected server gives the data of that portal only. The selection does not change with the student. The portals do not merge.
@@ -39,9 +39,9 @@ To add **CVV Dashboard** to the Home Assistant sidebar:
 1. Open **Settings > Devices & services**.
 2. Select **CVV Dashboard**.
 3. Open **Configure**.
-4. Turn on **Mostra nel menu laterale**.
+4. Enable **Show in the sidebar**.
 
-Turn this option on for one instance only. The panel can show all configured students.
+Enable this option for one instance only. The panel can show all configured students.
 
 ## Update the integration
 

@@ -3,6 +3,16 @@
 All important changes to this project are in this file.
 Each section has the version number and the date of the release.
 
+## Unreleased
+
+### Changed
+
+- The help of the services is now in English. Home Assistant shows the Italian text to Italian users.
+- The English guides use simpler sentences. The Italian guides agree with them.
+- The English guides now use the label **Show in the sidebar** of the English options form.
+- The README now has only Italian text.
+- New tests compare the English guides, the Italian guides, and the help of the services.
+
 ## 0.4.23 - 2026-12-23
 
 ### Changed
