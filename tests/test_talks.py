@@ -668,7 +668,7 @@ class FullDayTests(unittest.TestCase):
         scheda = (_BASE / "www" / "cvv-dashboard-card.js").read_text(encoding="utf-8")
         inizio = scheda.index("_vistaColloqui(ent) {")
         vista = scheda[inizio:scheda.index("_vistaAgenda(ent, soloCompiti", inizio)]
-        self.assertIn("[c.ora_inizio, c.ora_fine].filter(Boolean).join(", vista)
+        self.assertIn("`${c.ora_inizio}–${c.ora_fine}`", vista)
         self.assertNotIn("new Date", vista[vista.index("c.ora_inizio"):][:200])
 
 

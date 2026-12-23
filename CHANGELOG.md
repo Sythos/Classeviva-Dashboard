@@ -14,6 +14,8 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The Colloqui view now labels a talk time when the other time is unknown.
+  It shows `Inizio` for a start time and `Fine` for an end time.
 - A valid grade of the current school year now keeps that year after a later error 422 for the grades.
   The grade needs a date in that year and a numeric value or a label.
 - A notice preview now uses the text of the current answer before the saved text.
