@@ -1680,12 +1680,12 @@ class NoticeTextYearTests(unittest.TestCase):
     """Two years have a notice with the same title. Each server has its own text."""
 
     def _carica_testi(self, anno, server_attivi=(NOW, OLD), date=("2025-10-05", "2026-10-05"),
-                      anno_dati=None):
+                      anno_dati=None, titoli=("Avviso", "Avviso")):
         coordinator = _Account().coordinator
         coordinator.anno = coordinator.api.anno = anno
         coordinator.data = {"noticeboard": [
-            {"pubId": numero, "cntTitle": "Avviso", "pubDT": f"{data}T08:00:00", "readStatus": False}
-            for numero, data in enumerate(date, 1)
+            {"pubId": numero, "cntTitle": titolo, "pubDT": f"{data}T08:00:00", "readStatus": False}
+            for numero, (titolo, data) in enumerate(zip(titoli, date), 1)
         ]}
         if anno_dati is not None:
             coordinator.data["anno_dati"] = anno_dati
@@ -1723,18 +1723,17 @@ class NoticeTextYearTests(unittest.TestCase):
         self.assertEqual((completate, testi, richieste), (0, [None, None], []))
 
     def test_no_selected_year_uses_only_the_current_server(self):
-        completate, testi, richieste = self._carica_testi(None)
-        # The title is in two notices, so the match is ambiguous.
-        self.assertEqual(completate, 0)
-        self.assertEqual(testi, [None, None])
+        completate, testi, richieste = self._carica_testi(None, titoli=("Avviso", "Altro"))
+        self.assertEqual(completate, 1)
+        self.assertEqual(testi, [f"text of {NOW}", None])
         self.assertEqual(richieste, [self._richiesta(NOW)])
 
     def test_a_repeated_title_in_the_selected_year_gets_no_text(self):
         completate, testi, richieste = self._carica_testi(
             2025, date=("2025-10-05", "2025-11-05")
         )
-        self.assertEqual((completate, testi), (0, [None, None]))
-        self.assertEqual(richieste, [self._richiesta(OLD)])
+        # No notice can get a text, so there is no portal request.
+        self.assertEqual((completate, testi, richieste), (0, [None, None], []))
 
     def test_automatic_uses_the_shown_current_year(self):
         completate, testi, richieste = self._carica_testi(None, anno_dati=2026)
