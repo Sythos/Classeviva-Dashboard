@@ -619,14 +619,17 @@ test("a noticeboard action does not load its year again after a change of the ye
   assert.deepEqual(richieste.map((m) => m.anno), [2024]);
 });
 
-/** Clicks the button that opens notice "7". Gives the calls that follow the click. */
-async function clicApri({ anno, servizio, box = null }) {
+/**
+ * Clicks the button that opens notice "7". The button has the data of the drawn card.
+ * Gives the calls that follow the click.
+ */
+async function clicApri({ anno, servizio, box = null, config = {}, entry = "entry_a" }) {
   const { contesto, definiti } = nuovoContesto();
   contesto.localStorage.getItem = () => String(anno);
   carica(contesto);
   const card = new (definiti.get("cvv-dashboard-card"))();
   const pulsante = {
-    dataset: { leggi: "7", entry: anno === 2026 ? "entry_a" : `entry_a:${anno}` },
+    dataset: {},
     textContent: "",
     closest: () => box,
     remove: () => box.classList.remove("leggi"),
@@ -637,25 +640,58 @@ async function clicApri({ anno, servizio, box = null }) {
   const servizi = [];
   const hass = hassCon((msg) => {
     richieste.push({ ...msg });
-    return Promise.resolve({ ...RISPOSTA, anno: msg.anno || 2026, anni: [2026, 2025] });
+    const mostrato = msg.anno || 2026;
+    const bacheca = {
+      state: "1",
+      attributes: {
+        entry_id: mostrato === 2026 ? entry : `${entry}:${mostrato}`,
+        anno_inizio: mostrato,
+        items: [{ pub_id: "7", titolo: "T", attiva: true, letto: false, testo: "" }],
+      },
+    };
+    return Promise.resolve({ ...RISPOSTA, anno: mostrato, anni: [2026, 2025], entita: { bacheca } });
   });
+  hass.states["sensor.cvv_dashboard_luigi_voti"] = {
+    ...sensoreVoti(), entity_id: "sensor.cvv_dashboard_luigi_voti",
+  };
   hass.callService = (dominio, nome, dati) => {
     servizi.push({ nome, dati: { ...dati } });
     return servizio ? servizio() : Promise.resolve({ response: { testo: "testo" } });
   };
-  card.setConfig({ vista: "bacheca" });
+  card.setConfig({ vista: "bacheca", ...config });
   card.hass = hass;
   await new Promise((r) => setImmediate(r));
+  const disegnato = card.shadowRoot.innerHTML.match(
+    /data-entry="([^"]*)" data-leggi="([^"]*)" data-anno="([^"]*)"/
+  );
+  assert.ok(disegnato, "the card draws the read button with its year");
+  [, pulsante.dataset.entry, pulsante.dataset.leggi, pulsante.dataset.anno] = disegnato;
   const prima = richieste.length;
   await pulsante.clic();
   await new Promise((r) => setImmediate(r));
   return { servizi, richieste: richieste.slice(prima), pulsante };
 }
 
-test("opening a notice of a configured year sends only the entry", async () => {
+test("opening a notice of a configured year sends the entry and the displayed year", async () => {
   const { servizi, richieste } = await clicApri({ anno: 2026 });
-  assert.deepEqual(servizi, [{ nome: "leggi_comunicazione", dati: { pub_id: "7", entry_id: "entry_a" } }]);
+  assert.deepEqual(servizi, [{
+    nome: "leggi_comunicazione", dati: { pub_id: "7", entry_id: "entry_a", anno: 2026 },
+  }]);
   assert.deepEqual(richieste, []);
+});
+
+test("opening a notice on the card of another entry sends that entry and the year", async () => {
+  const { servizi } = await clicApri({
+    anno: 2026, entry: "entry_b", config: { voti: "sensor.cvv_dashboard_luigi_voti" },
+  });
+  assert.deepEqual(servizi, [{
+    nome: "leggi_comunicazione", dati: { pub_id: "7", entry_id: "entry_b", anno: 2026 },
+  }]);
+});
+
+test("a notice from a sensor without a school year has no year on its button", () => {
+  const html = vistaBacheca({ items: [{ pub_id: "7", titolo: "T", letto: false, testo: "x" }] });
+  assert.doesNotMatch(html, /data-anno/);
 });
 
 test("opening a notice of an on-demand year sends the entry and the year apart", async () => {
