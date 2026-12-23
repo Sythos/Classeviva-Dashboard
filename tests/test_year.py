@@ -1608,7 +1608,7 @@ class NoticeTextYearTests(unittest.TestCase):
 
         coordinator.web._session = types.SimpleNamespace(post=post)
         coordinator.web._con_sessione = sessione
-        completate = asyncio.run(coordinator.async_testi_bacheca())
+        completate = asyncio.run(coordinator.async_testi_bacheca())["completate"]
         comunicazioni = coordinator.data["noticeboard"]
         self.assertEqual([c["readStatus"] for c in comunicazioni], [False, False])
         return completate, [c.get("text") for c in comunicazioni], richieste
