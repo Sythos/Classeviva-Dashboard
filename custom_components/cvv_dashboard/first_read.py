@@ -65,6 +65,8 @@ class PrimaLettura:
         self._ambito = ambito
         self._visti: dict[str, str | None] | None = None
         self._caricato = False
+        # changes that the store does not confirm yet
+        self._da_salvare = False
         self._blocco = asyncio.Lock()
 
     async def async_aggiorna(self, voti: list[dict], oggi: str) -> None:
@@ -81,10 +83,15 @@ class PrimaLettura:
 
         It never replaces a baseline. If the store does not load, it saves
         nothing, because the store can contain a baseline.
+        It also saves again the changes of a failed save.
         """
         async with self._blocco:
-            if await self._carica() and self._visti is None:
-                await self._salva({})
+            if not await self._carica():
+                return
+            if self._visti is None:
+                self._visti = {}
+                self._da_salvare = True
+            await self._salva()
 
     async def _carica(self) -> bool:
         """Load the store one time. Return False when the store read fails.
@@ -102,12 +109,16 @@ class PrimaLettura:
             self._caricato = True
         return True
 
-    async def _salva(self, visti: dict[str, str | None]) -> None:
-        self._visti = visti
+    async def _salva(self) -> None:
+        """Save the pending changes. Keep them pending when the save fails."""
+        if not self._da_salvare:
+            return
         try:
-            await self._archivio.async_save({"v": STORE_VERSION, "visti": visti})
-        except Exception:  # noqa: BLE001 - the date may be lost, the update goes on
+            await self._archivio.async_save({"v": STORE_VERSION, "visti": dict(self._visti)})
+        except Exception:  # noqa: BLE001 - try again at the next read
             _LOGGER.debug("The first-read dates are not saved")
+            return
+        self._da_salvare = False
 
     async def _aggiorna(self, voti: list[dict], oggi: str) -> None:
         if not voti:
@@ -140,4 +151,6 @@ class PrimaLettura:
             v["ricevuto_il"] = visti[chiave]
 
         if baseline or nuovi:
-            await self._salva(visti)
+            self._visti = visti
+            self._da_salvare = True
+        await self._salva()
