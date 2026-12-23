@@ -24,6 +24,7 @@ Each section has the version number and the date of the release.
 - The Agenda card and the calendars now show an event on the same local day and time.
   A time with an offset changes to the Home Assistant time zone. All-day events keep the written day.
 - The Agenda and homework views now find today in the Home Assistant time zone, not in the browser time zone.
+- The Automatic school year now uses the same Home Assistant date as the Agenda view.
 - The sensors `Media` and `Voti` have the new attribute `stato_dati`.
   The value `conservato` shows grades from an earlier read. The value `errore` shows that no grades are available.
 - The Medie view and the Voti view now show a warning for grades from an earlier read.
