@@ -235,10 +235,14 @@ class DownloadViewTests(unittest.TestCase):
         self.hass.coord_b.api.get_download_url.assert_not_called()
 
     def test_login_pause_gives_a_clear_download_error(self):
-        self.hass.coord_a.async_con_accesso = mock.AsyncMock(side_effect=_InPausa("pausa"))
+        self.hass.coord_a.async_con_accesso = mock.AsyncMock(side_effect=_InPausa("dettaglio"))
         with self.assertLogs(_MODULI["download"].__name__, "WARNING"):
             risposta = self._get(self.utenti["lettore_a"], "entry_a")
-        self.assertEqual((risposta.status, risposta.text), (503, "pausa"))
+        # the response has the constant text, not the text of the exception
+        self.assertEqual(
+            (risposta.status, risposta.text),
+            (503, _MODULI["const"].TESTO_LOGIN_IN_PAUSA),
+        )
         self.hass.coord_a.api.get_download_url.assert_not_called()
 
     def test_login_pause_gives_a_clear_service_error(self):

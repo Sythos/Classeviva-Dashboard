@@ -54,7 +54,13 @@ import re
 
 import aiohttp
 
-from .const import ANNO_ULTIMO, API_KEY, USER_AGENT, BASE_HOST
+from .const import (
+    ANNO_ULTIMO,
+    API_KEY,
+    BASE_HOST,
+    TESTO_LOGIN_IN_PAUSA,
+    USER_AGENT,
+)
 from .absences import normalizza as normalizza_assenze
 from .absences import valido as assenze_valide
 from .dates import eventi_rest, in_school_year
@@ -104,7 +110,7 @@ class CvvDashboardLoginInPausa(CvvDashboardAuthError):
     in_pausa = True
 
     def __init__(self) -> None:
-        super().__init__("Accesso in pausa dopo un errore 422. Riprova piu' tardi.")
+        super().__init__(TESTO_LOGIN_IN_PAUSA)
 
 
 class CvvDashboardApiError(Exception):
