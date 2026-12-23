@@ -224,6 +224,82 @@ class AgendaDateTests(unittest.TestCase):
             self.assertEqual([v["inizio"] for v in voci], ["2026-10-06T08:00:00"])
 
 
+class AgendaRevisionTests(unittest.TestCase):
+    """The Agenda revision covers all the Agenda data that the card receives."""
+
+    def setUp(self):
+        self.account = _Account()
+        # 60 events: the sensor shows the 50 newest, so the first 10 are outside.
+        inizio = datetime.datetime(2026, 10, 1, 8)
+        self.eventi = [
+            {
+                "evtDatetimeBegin": (inizio + datetime.timedelta(days=n)).isoformat(),
+                "notes": "x" * 200,
+            }
+            for n in range(60)
+        ]
+
+    def _leggi(self):
+        self.account.risposte[(NOW, "agenda")] = (200, {"agenda": self.eventi})
+        self.account.aggiorna()
+        return sensor.AgendaSensor(self.account.coordinator, "entry").extra_state_attributes
+
+    def _cambia(self, modifica):
+        """Return the sensor attributes before and after a change of the register."""
+        prima = self._leggi()
+        modifica()
+        dopo = self._leggi()
+        return prima, dopo
+
+    def _solo_revisione_agenda(self, prima, dopo):
+        self.assertNotEqual(dopo["agenda_revisione"], prima["agenda_revisione"])
+        senza = [
+            {k: v for k, v in attributi.items() if k != "agenda_revisione"}
+            for attributi in (prima, dopo)
+        ]
+        self.assertEqual(senza[0], senza[1])
+
+    def test_change_outside_the_sensor_items(self):
+        self._solo_revisione_agenda(
+            *self._cambia(lambda: self.eventi[0].update(authorName="Docente"))
+        )
+
+    def test_change_after_the_note_limit(self):
+        self._solo_revisione_agenda(
+            *self._cambia(lambda: self.eventi[-1].update(notes="x" * 199 + "y"))
+        )
+
+    def test_unchanged_data_keeps_the_revision(self):
+        prima, dopo = self._cambia(lambda: None)
+        self.assertEqual(dopo["agenda_revisione"], prima["agenda_revisione"])
+        self.assertRegex(prima["agenda_revisione"], "^[0-9a-f]{64}$")
+
+    def test_new_order_of_events_with_the_same_start(self):
+        for evento, materia in zip(self.eventi, ("Prima", "Seconda")):
+            evento.update(evtDatetimeBegin="2026-10-01T08:00:00", subjectDesc=materia)
+
+        def scambia():
+            self.eventi[0], self.eventi[1] = self.eventi[1], self.eventi[0]
+
+        self._solo_revisione_agenda(*self._cambia(scambia))
+
+    def test_homework_revision_is_independent(self):
+        prima, dopo = self._cambia(lambda: self.eventi[0].update(notes="Verifica"))
+        self.assertEqual(dopo["compiti_revisione"], prima["compiti_revisione"])
+        self.assertNotEqual(dopo["agenda_revisione"], prima["agenda_revisione"])
+
+        async def leggi_compiti(piani, student_id):
+            return {"stato": "ok", "anno": "2026/2027", "compiti": [
+                {"evtId": 5, "expiryDate": "2026-10-07", "homeworkDesc": "Test"}
+            ]}
+
+        prima = dopo
+        self.account.coordinator.web.async_fetch_compiti = leggi_compiti
+        dopo = self._leggi()
+        self.assertNotEqual(dopo["compiti_revisione"], prima["compiti_revisione"])
+        self.assertEqual(dopo["agenda_revisione"], prima["agenda_revisione"])
+
+
 class LessonReadTests(unittest.TestCase):
     """A malformed lesson answer is a failed read, not an empty list."""
 

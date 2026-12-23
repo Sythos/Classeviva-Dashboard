@@ -1542,6 +1542,37 @@ test("a change of the Agenda sensor state redraws the card", () => {
   assert.equal(disegni, 2);
 });
 
+test("a new Agenda revision makes the card request the full Agenda again", async () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({});
+  const id = "sensor.cvv_dashboard_mario_agenda";
+  const voti = sensoreVoti();
+  let richieste = 0;
+  const callWS = () => {
+    richieste += 1;
+    return Promise.resolve(RISPOSTA);
+  };
+  // Home Assistant changes last_updated when an attribute such as agenda_revisione changes.
+  const stato = (agenda_revisione, last_updated) => ({
+    states: {
+      [voti.entity_id]: voti,
+      [id]: { entity_id: id, state: "60", last_updated, attributes: { agenda_revisione } },
+    },
+    callWS,
+  });
+  for (const hass of [
+    stato("a", "2026-10-01T10:00:00Z"),
+    stato("a", "2026-10-01T10:00:00Z"),
+    stato("b", "2026-10-01T11:00:00Z"),
+  ]) {
+    card.hass = hass;
+    await new Promise((r) => setImmediate(r));
+  }
+  assert.equal(richieste, 2);
+});
+
 /** Card of a year on demand, with fake timers. */
 async function cardConTimer(risposte) {
   const { contesto, definiti } = nuovoContesto();

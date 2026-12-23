@@ -647,6 +647,12 @@ class ScrutiniSensor(_Base):
         }
 
 
+def _revisione(data: dict) -> str:
+    """Return a stable hash of data. The attributes do not copy the private text."""
+    text = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 class AgendaSensor(_Base):
     _key = "agenda"
     _label = "Agenda"
@@ -692,16 +698,23 @@ class AgendaSensor(_Base):
             "stato": compiti_stato,
             "items": compiti,
         }
-        revision_json = json.dumps(
-            revision_data,
-            ensure_ascii=False,
-            sort_keys=True,
-            separators=(",", ":"),
+        # The card watches sensor timestamps. These hashes change when its data changes.
+        attributes["compiti_revisione"] = _revisione(revision_data)
+        # The items above are limited and short: hash all the data that the card receives.
+        attributes["agenda_revisione"] = _revisione(
+            self._card_attributes(anno_effettivo(self.coordinator))
         )
-        # The card watches sensor timestamps. This hash changes when its homework data changes.
-        attributes["compiti_revisione"] = hashlib.sha256(
-            revision_json.encode("utf-8")
-        ).hexdigest()
+        return attributes
+
+    def _card_attributes(self, year_start: int | None) -> dict:
+        """Full Agenda of the school year for the card: no item or note limit."""
+        attributes = self._attributes(item_limit=None, note_limit=None)
+        if year_start is not None:
+            attributes["items"] = [
+                item for item in attributes["items"]
+                if _in_school_year(item.get("inizio"), year_start)
+            ]
+        attributes["totale"] = len(attributes["items"])
         return attributes
 
     def _attributes(
@@ -922,13 +935,7 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
     note_attributes["richiami"] = sum(1 for item in note_items if item.get("richiamo"))
     note_attributes["da_leggere"] = sum(1 for item in note_items if not item.get("letta", True))
 
-    agenda_attributes = agenda_sensor._attributes(item_limit=None, note_limit=None)
-    if year_start is not None:
-        agenda_attributes["items"] = [
-            item for item in agenda_attributes["items"]
-            if _in_school_year(item.get("inizio"), year_start)
-        ]
-    agenda_attributes["totale"] = len(agenda_attributes["items"])
+    agenda_attributes = agenda_sensor._card_attributes(year_start)
     compiti, compiti_stato = agenda_sensor._compiti()
     compiti_items = compiti_per_card(compiti)
     if year_start is not None:
