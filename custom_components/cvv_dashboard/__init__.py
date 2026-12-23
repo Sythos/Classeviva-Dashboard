@@ -570,66 +570,83 @@ def _registra_servizi(hass: HomeAssistant) -> None:
                 "Indica entry_id: ci sono più configurazioni CVV Dashboard."
             )
 
-        trovate = [
-            (coordinator, c)
-            for coordinator in istanze.values()
-            for c in (coordinator.data or {}).get("noticeboard", [])
-            if str(c.get("pubId")) == pub_id
-        ]
-        if not trovate:
-            raise HomeAssistantError(f"Comunicazione {pub_id} non trovata in bacheca.")
-        # La lettura scrive sul registro e la bacheca contiene tutti gli anni:
-        # prima della chiamata serve una sola voce, dell'anno richiesto.
+        # con entry_id, o senza ma con una sola istanza, resta un solo coordinatore
+        (coordinator,) = istanze.values()
         anno = call.data.get("anno")
-        if anno is not None:
-            trovate = [
-                (coordinator, c)
-                for coordinator, c in trovate
-                if _in_school_year(c.get("pubDT"), anno)
+
+        def voci_con_id() -> list[dict]:
+            return [
+                c for c in (coordinator.data or {}).get("noticeboard", [])
+                if str(c.get("pubId")) == pub_id
             ]
+
+        def dell_anno(voci: list[dict]) -> list[dict]:
+            if anno is None:
+                return voci
+            return [c for c in voci if _in_school_year(c.get("pubDT"), anno)]
+
+        # Nessun aggiornamento durante la lettura: un elenco scaricato prima della
+        # conferma del portale non puo' rimettere la comunicazione tra le non lette.
+        async with coordinator.blocco_dati:
+            trovate = voci_con_id()
+            if not trovate:
+                raise HomeAssistantError(f"Comunicazione {pub_id} non trovata in bacheca.")
+            # La lettura scrive sul registro e la bacheca contiene tutti gli anni:
+            # prima della chiamata serve una sola voce, dell'anno richiesto.
+            trovate = dell_anno(trovate)
             if not trovate:
                 raise HomeAssistantError(
                     f"Comunicazione {pub_id}: data assente, non valida o fuori "
                     "dall'anno scolastico richiesto."
                 )
-        if len(trovate) > 1:
-            raise HomeAssistantError(
-                f"Comunicazione {pub_id}: più voci con lo stesso ID in bacheca."
-            )
-
-        coordinator, c = trovate[0]
-        try:
-            testo = await coordinator.async_con_accesso(
-                lambda: coordinator.api.leggi_comunicazione(
-                    c.get("evtCode"), c.get("pubId")
+            if len(trovate) > 1:
+                raise HomeAssistantError(
+                    f"Comunicazione {pub_id}: più voci con lo stesso ID in bacheca."
                 )
-            )
-        except Exception as err:  # noqa: BLE001 - login fallito, timeout, rete
-            if getattr(err, "in_pausa", False):
-                raise HomeAssistantError(str(err)) from err
-            raise HomeAssistantError(
-                f"Comunicazione {pub_id} non leggibile da ClasseViva."
-            ) from err
-        if testo is None:
-            raise HomeAssistantError(
-                f"Comunicazione {pub_id} non leggibile da ClasseViva."
-            )
-        # Il testo viene messo nei dati in memoria ma NON si forza un
-        # aggiornamento: rinfrescare qui farebbe sparire la comunicazione
-        # dall'elenco "da leggere" nell'istante in cui la si apre, prima
-        # di poterla leggere. Il portale la segna come letta: lo stesso
-        # stato va in memoria e ai sensori, senza nuova richiesta. La card
-        # tiene visibile la comunicazione aperta finche' non si cambia vista.
-        c["text"] = testo
-        c.pop("testo_da_cache", None)
-        coordinator.api.ricorda_testo(c, testo)
-        c["readStatus"] = True
-        coordinator.async_set_updated_data(coordinator.data)
+            voce = trovate[0]
+
+            async def richiesta() -> str | None:
+                # il limite evita che un portale lento fermi gli aggiornamenti
+                async with asyncio.timeout(30):
+                    return await coordinator.api.leggi_comunicazione(
+                        voce.get("evtCode"), voce.get("pubId")
+                    )
+
+            try:
+                testo = await coordinator.async_con_accesso(richiesta)
+            except Exception as err:  # noqa: BLE001 - login fallito, timeout, rete
+                if getattr(err, "in_pausa", False):
+                    raise HomeAssistantError(str(err)) from err
+                raise HomeAssistantError(
+                    f"Comunicazione {pub_id} non leggibile da ClasseViva."
+                ) from err
+            if testo is None:
+                raise HomeAssistantError(
+                    f"Comunicazione {pub_id} non leggibile da ClasseViva."
+                )
+            # Il testo viene messo nei dati in memoria ma NON si forza un
+            # aggiornamento: rinfrescare qui farebbe sparire la comunicazione
+            # dall'elenco "da leggere" nell'istante in cui la si apre, prima
+            # di poterla leggere. Il portale la segna come letta: lo stesso
+            # stato va in memoria e ai sensori, senza nuova richiesta. La card
+            # tiene visibile la comunicazione aperta finche' non si cambia vista.
+            # La voce si cerca di nuovo nei dati attuali: deve essere una sola.
+            attuali = [
+                c for c in dell_anno(voci_con_id())
+                if c.get("evtCode") == voce.get("evtCode")
+            ]
+            if len(attuali) == 1:
+                voce = attuali[0]
+                voce["text"] = testo
+                voce.pop("testo_da_cache", None)
+                coordinator.api.ricorda_testo(voce, testo)
+                voce["readStatus"] = True
+                coordinator.async_set_updated_data(coordinator.data)
         return {
-            "titolo": c.get("cntTitle"),
-            "data": (c.get("pubDT") or "")[:10],
+            "titolo": voce.get("cntTitle"),
+            "data": (voce.get("pubDT") or "")[:10],
             "testo": testo,
-            "allegati": [a.get("fileName") for a in c.get("attachments", [])],
+            "allegati": [a.get("fileName") for a in voce.get("attachments", [])],
         }
 
     hass.services.async_register(

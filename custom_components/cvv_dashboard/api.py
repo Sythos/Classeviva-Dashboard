@@ -904,6 +904,9 @@ class CvvDashboardApi:
         Invia sempre la richiesta, anche con il testo in cache: un testo vuol dire
         che il portale ha confermato ora la lettura, None che non l'ha fatto.
         La cache serve solo alle anteprime, vedi _aggiungi_testi.
+
+        Il server successivo si prova solo dopo un rifiuto (4xx). Dopo un esito
+        incerto il registro puo' aver gia' ricevuto la lettura: non si ripete.
         """
         if not self.token:
             await self.login()
@@ -923,15 +926,17 @@ class CvvDashboardApi:
                 async with self._session.post(
                     f"https://{host}{path}", headers=self._headers(token)
                 ) as resp:
-                    if resp.status != 200:
+                    if 400 <= resp.status < 500:
                         continue
+                    if resp.status != 200:
+                        return None
                     body = await resp.json(content_type=None)
             except aiohttp.ClientError as err:
                 _LOGGER.debug("Lettura comunicazione %s fallita su %s: %s", pub, host, err)
-                continue
+                return None
             except ValueError:
                 _LOGGER.warning("Comunicazione %s: la risposta non e' JSON", pub)
-                continue
+                return None
 
             # HTTP 200 non garantisce la forma: si controlla ogni livello.
             item = body.get("item") if isinstance(body, dict) else None
@@ -940,6 +945,7 @@ class CvvDashboardApi:
                 return testo
             # nel log niente della risposta: puo' contenere testo privato
             _LOGGER.warning("Comunicazione %s: risposta senza un testo valido", pub)
+            return None
         return None
 
     def ricorda_testo(self, voce: dict, testo: str) -> None:
