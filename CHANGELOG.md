@@ -14,6 +14,8 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- Homework rows with linked IDs now show as one task. The order of the rows does not change the result.
+- A homework ID with a wrong type or format no longer joins two different tasks.
 - The card now shows an average of zero as a valid value. An invalid average stays unavailable.
 - The integration now saves the first-read dates again after a failed save. The first date of each grade does not change.
 - The Agenda card and the calendars now show an event on the same local day and time.
