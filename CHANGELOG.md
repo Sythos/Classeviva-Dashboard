@@ -28,6 +28,7 @@ Each section has the version number and the date of the release.
 - A lesson row with an unreadable field no longer makes the full answer invalid.
 - A lesson list with only invalid rows is now an error. The last good list stays.
 - The unread counter, the notice list, and the automatic text read now use the same read status.
+- A calendar event that ends at the current time is no longer the current event.
 - The integration reads a notice text automatically only if the notice is certainly read.
 - A notice with an absent or unknown read status does not count as unread. You can still open it.
 - The string value `false` no longer counts as read.
