@@ -80,17 +80,23 @@ class CvvDashboardDownloadView(HomeAssistantView):
         api = coordinator.api
         try:
             if kind == "noticeboard":
-                real = await api.get_download_url(
-                    "noticeboard", evt=q.get("evt"), pub=q.get("pub"), num=q.get("num")
+                real = await coordinator.async_con_accesso(
+                    lambda: api.get_download_url(
+                        "noticeboard", evt=q.get("evt"), pub=q.get("pub"), num=q.get("num")
+                    )
                 )
             elif kind == "didactics":
-                real = await api.get_download_url("didactics", content_id=q.get("cid"))
+                real = await coordinator.async_con_accesso(
+                    lambda: api.get_download_url("didactics", content_id=q.get("cid"))
+                )
             elif kind == "scrutinio":
                 return await self._scrutinio(coordinator, entry_id, q.get("ref"))
             else:
                 return web.Response(status=400, text="Tipo allegato non valido")
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Download ClasseViva fallito: %s", err)
+            if getattr(err, "in_pausa", False):
+                return web.Response(status=503, text=str(err))
             return web.Response(status=502, text="Errore ClasseViva")
 
         if not real:

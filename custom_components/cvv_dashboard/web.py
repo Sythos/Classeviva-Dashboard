@@ -644,6 +644,11 @@ def _forma_lettura(corpo, nota_id: str) -> str:
 class CvvDashboardWebApi:
     """Sessione autenticata sul portale web legacy (voti e agenda)."""
 
+    # one login at a time; the counters tell what happened during a wait
+    _blocco_login: asyncio.Lock | None = None
+    _login_riusciti = 0
+    _login_falliti = 0
+
     def __init__(
         self,
         session: aiohttp.ClientSession,
@@ -657,6 +662,9 @@ class CvvDashboardWebApi:
         self._password = password
         self._logged_in = False
         self._prev_host_attivo: str | None = None
+        # the coordinator of the entry sets the pause after a 422
+        self.in_pausa = lambda: False
+        self.su_422 = lambda: None
         # (host, label) -> motivo, per le pagine che falliscono anche con login nuovo
         self._non_disponibili: dict[tuple[str, str], str] = {}
         self._motivo_fallimento: str | None = None
@@ -679,6 +687,8 @@ class CvvDashboardWebApi:
         # Negli errori solo categoria, stato HTTP e tipo di eccezione: testo
         # remoto e indirizzi finirebbero nei log.
         stato = None
+        if self.in_pausa():
+            raise CvvDashboardWebError("Login in pausa dopo un errore 422")
         try:
             # Il portale si aspetta che la sessione esista gia': apri prima il login.
             async with self._session.get(
@@ -699,6 +709,10 @@ class CvvDashboardWebApi:
                 ),
             ) as resp:
                 stato = resp.status
+                if stato == 422:
+                    self.su_422()
+                    raise CvvDashboardWebError(
+                        "Login al portale web rifiutato (stato HTTP 422)")
                 data = await resp.json(content_type=None)
         except aiohttp.ClientError as err:
             raise CvvDashboardWebError(
@@ -717,6 +731,25 @@ class CvvDashboardWebApi:
         self._logged_in = True
         _LOGGER.debug("Login portale web ok (account %s)",
                       auth.get("accountInfo", {}).get("type"))
+
+    async def _login_se_serve(self) -> None:
+        """Log in one time, also when more requests find no session."""
+        if self._logged_in:
+            return
+        falliti = self._login_falliti
+        if self._blocco_login is None:
+            self._blocco_login = asyncio.Lock()
+        async with self._blocco_login:
+            if self._logged_in:
+                return
+            if self._login_falliti != falliti:
+                raise CvvDashboardWebError("Login al portale web non riuscito")
+            try:
+                await self.login()
+            except Exception:
+                self._login_falliti += 1
+                raise
+            self._login_riusciti += 1
 
     async def _abilita_anno_precedente(self, host: str) -> None:
         """Estende la sessione al server storico (giro SSO 'lap')."""
@@ -768,8 +801,8 @@ class CvvDashboardWebApi:
         definitiva = False
         for tentativo in range(1 if segnata else 2):
             try:
-                if not self._logged_in:
-                    await self.login()
+                await self._login_se_serve()
+                sessione = self._login_riusciti
                 if storico:
                     await self._abilita_anno_precedente(host)
             except CvvDashboardWebError as err:
@@ -804,8 +837,10 @@ class CvvDashboardWebApi:
                 break
 
             # Rimbalzati al login: le credenziali di sessione sono scadute.
-            self._logged_in = False
-            self._prev_host_attivo = None
+            # A login of another request during this one gives a new session.
+            if sessione == self._login_riusciti:
+                self._logged_in = False
+                self._prev_host_attivo = None
         if definitiva:
             _LOGGER.warning("Pagina %s del portale web non disponibile su %s: %s. "
                             "Viene ritentata a ogni aggiornamento, senza altri avvisi "

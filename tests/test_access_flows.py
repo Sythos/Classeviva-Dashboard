@@ -29,6 +29,12 @@ class _HAError(Exception):
     pass
 
 
+class _InPausa(Exception):
+    """Stands for CvvDashboardLoginInPausa."""
+
+    in_pausa = True
+
+
 class _Risposta(Exception):
     """Stands for web.Response (and for web.HTTPFound, which is raised)."""
 
@@ -66,6 +72,9 @@ class _Coordinatore:
         self.async_testi_bacheca = mock.AsyncMock(return_value={"completate": 1})
         self.async_request_refresh = mock.AsyncMock()
         self.async_set_updated_data = mock.Mock()
+
+    async def async_con_accesso(self, chiamata):
+        return await chiamata()
 
 
 class _Entita:
@@ -224,6 +233,21 @@ class DownloadViewTests(unittest.TestCase):
         negato = self._get(utente, "entry_b")
         self.assertEqual(negato.status, 403)
         self.hass.coord_b.api.get_download_url.assert_not_called()
+
+    def test_login_pause_gives_a_clear_download_error(self):
+        self.hass.coord_a.async_con_accesso = mock.AsyncMock(side_effect=_InPausa("pausa"))
+        with self.assertLogs(_MODULI["download"].__name__, "WARNING"):
+            risposta = self._get(self.utenti["lettore_a"], "entry_a")
+        self.assertEqual((risposta.status, risposta.text), (503, "pausa"))
+        self.hass.coord_a.api.get_download_url.assert_not_called()
+
+    def test_login_pause_gives_a_clear_service_error(self):
+        _MODULI["__init__"]._registra_servizi(self.hass)
+        self.hass.coord_a.async_con_accesso = mock.AsyncMock(side_effect=_InPausa("pausa"))
+        chiamata = _Chiamata({"pub_id": "7", "entry_id": "entry_a"}, "lettore_a")
+        with self.assertRaisesRegex(_HAError, "^pausa$"):
+            _run(self.hass.servizi["leggi_comunicazione"](chiamata))
+        self.hass.coord_a.api.leggi_comunicazione.assert_not_called()
 
     def test_year_key_uses_the_real_entry(self):
         self.assertEqual(self._get(self.utenti["lettore_b"], "entry_b:2025").status, 302)

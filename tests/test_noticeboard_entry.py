@@ -45,6 +45,9 @@ class FakeCoordinator:
     def async_set_updated_data(self, data):
         self.aggiornamenti += 1
 
+    async def async_con_accesso(self, chiamata):
+        return await chiamata()
+
 
 def _regola_anno():
     """Load the real school-year rule of the dates module."""
