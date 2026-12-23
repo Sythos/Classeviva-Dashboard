@@ -2128,7 +2128,10 @@ class CvvDashboardCard extends HTMLElement {
       const giorno = isNaN(d)
         ? c.data || ""
         : d.toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
-      const ora = [c.ora_inizio, c.ora_fine].filter(Boolean).join("–");
+      // a lone time gets a label: it must not look like the other end or a full range
+      const ora = c.ora_inizio && c.ora_fine
+        ? `${c.ora_inizio}–${c.ora_fine}`
+        : c.ora_inizio ? `Inizio ${c.ora_inizio}` : c.ora_fine ? `Fine ${c.ora_fine}` : "";
       const prenotato = c.stato === "prenotato";
       if (prenotato) {
         // booked talk: the row opens its details; the meeting link is never in the
