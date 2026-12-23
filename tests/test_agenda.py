@@ -5,6 +5,7 @@
 # Tests of the Agenda state with a fake portal. Run: python -m unittest discover -s tests
 import asyncio
 import importlib.util
+import itertools
 import json
 import pathlib
 import sys
@@ -417,6 +418,53 @@ class HomeworkRowTests(unittest.TestCase):
             [dict(RIGA_AGENDA, evtId=3, evtDatetimeBegin="2026-10-07", notes="Portal")],
         )
         self.assertEqual([e["evtId"] for e in eventi], [1, 2, 3])
+
+    def test_a_late_row_links_two_ids_in_every_order(self):
+        righe = (
+            dict(RIGA, evtId=5, homeworkDesc="First"),
+            {"homeworkId": 90, "expiryDate": "2026-10-07", "homeworkDesc": "Second"},
+            dict(RIGA, evtId=5, homeworkId=90, homeworkDesc="Both"),
+        )
+        for ordine in itertools.permutations(righe):
+            with self.subTest(ordine=ordine):
+                eventi = homeworks.normalizza(list(ordine))
+                self.assertEqual([(e["evtId"], e["notes"]) for e in eventi], [(5, "Both")])
+
+    def test_an_agenda_row_links_two_portal_rows(self):
+        portale = [
+            dict(RIGA, evtId=5, homeworkDesc="First"),
+            dict(RIGA, evtId=90, homeworkDesc="Second"),
+        ]
+        agenda = [dict(RIGA_AGENDA, evtId=5, homeworkId=90)]
+        attesi = homeworks.normalizza(portale, agenda)
+        self.assertEqual([(e["evtId"], e["notes"]) for e in attesi], [(5, "First")])
+        self.assertEqual(homeworks.normalizza(portale[::-1], agenda), attesi)
+
+    def test_order_of_separate_rows_does_not_change_the_result(self):
+        righe = (
+            dict(RIGA, evtId=10), dict(RIGA, evtId=9),
+            dict(RIGA, evtId=None, homeworkDesc="B"), dict(RIGA, evtId=None, homeworkDesc="A"),
+        )
+        attesi = homeworks.normalizza(list(righe))
+        self.assertEqual(len(attesi), 4)
+        for ordine in itertools.permutations(righe):
+            self.assertEqual(homeworks.normalizza(list(ordine)), attesi)
+
+    def test_invalid_id_does_not_join_rows(self):
+        non_validi = (
+            True, False, 5.0, -5, {"id": 5}, [5], {}, [], "", "-5", "5 6", "5.0",
+            "null", "True", "00",
+        )
+        for valore in non_validi:
+            with self.subTest(valore=valore):
+                riga = dict(RIGA, evtId=valore, homeworkId=valore)
+                agenda = dict(RIGA_AGENDA, evtId=valore)
+                eventi = homeworks.normalizza([riga, riga], [agenda])
+                self.assertEqual([e["evtId"] for e in eventi], [None] * 3)
+
+    def test_missing_id_keeps_equal_tasks_separate(self):
+        riga = {"expiryDate": "2026-10-07", "homeworkDesc": "Portal"}
+        self.assertEqual(len(homeworks.normalizza([riga, riga])), 2)
 
     def test_empty_or_zero_id_does_not_join_rows(self):
         for valore in (None, "", "  ", 0, "0"):
