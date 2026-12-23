@@ -397,6 +397,8 @@ class CvvDashboardApi:
         self.anno_non_iniziato = False
         # Anno in corso che ha gia' dato dati, anche se il server rifiuta i voti.
         self.anno_con_dati: int | None = None
+        # the coordinator of the entry sets the pause after a 422
+        self.in_pausa = lambda: False
 
     @property
     def credenziali(self) -> tuple[str, str]:
@@ -448,6 +450,9 @@ class CvvDashboardApi:
 
     async def login(self) -> None:
         """Autentica e riempie token, tokenAP, student_id, anno più recente."""
+        # checked here, so that an internal retry obeys the pause too
+        if self.in_pausa():
+            raise CvvDashboardLoginInPausa()
         payload = {
             "uid": self._username,
             "pass": self._password,
