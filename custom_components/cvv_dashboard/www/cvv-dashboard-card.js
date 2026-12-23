@@ -183,16 +183,30 @@ function salvaAnno(chiave, anno) {
   } catch (e) { /* storage non disponibile */ }
 }
 
-// Id dei sensori: sensor.cvv_dashboard_<studente>[_<anno>_<anno>]_<etichetta>.
-const SENSORE_STUDENTE = new RegExp(
+// Id dei sensori: sensor.cvv_dashboard_<studente>[_<anno>_<anno>]_<etichetta>[_<n>].
+// Home Assistant aggiunge _<n> quando un id esiste gia'.
+const ID_SENSORE = new RegExp(
   "^sensor\\.cvv_dashboard_(.+?)(?:_\\d{2,4}_\\d{2,4})?_" +
-  "(?:media|voti|file_docenti|bacheca|note|scrutini|agenda|colloqui|assenze_e_ritardi|lezioni)$"
+  "(media|voti|file_docenti|bacheca|note|scrutini|agenda|colloqui|assenze_e_ritardi|lezioni)(_\\d+)?$"
 );
 
-/** Studente di un sensore CVV Dashboard, o null se l'id non ha la forma nota. */
+/** Studente e tipo di un sensore CVV Dashboard, o null se l'id non ha la forma nota. */
+function leggiId(id) {
+  const m = ID_SENSORE.exec(String(id || "").toLowerCase());
+  // Con il suffisso _<n> lo studente non e' certo: resta null.
+  return m ? { studente: m[3] ? null : m[1], tipo: m[2] } : null;
+}
+
+/** Vero se l'id e' di un sensore CVV Dashboard del tipo indicato. */
+function sensoreDiTipo(id, tipo) {
+  const letto = leggiId(id);
+  return Boolean(letto) && letto.tipo === tipo;
+}
+
+/** Studente di un sensore CVV Dashboard, o null se non e' noto. */
 function studenteDaId(id) {
-  const m = SENSORE_STUDENTE.exec(String(id || "").toLowerCase());
-  return m ? m[1] : null;
+  const letto = leggiId(id);
+  return letto ? letto.studente : null;
 }
 
 /** Vero se il sensore appartiene esattamente all'account indicato (nessun filtro: sempre vero). */
@@ -223,7 +237,7 @@ function anniCard(hass, account, voti) {
     if (!account) return [...anni.entries()].map(([year, etichetta]) => ({ anno: year, etichetta }));
   }
   Object.entries(hass.states).forEach(([id, ent]) => {
-    if (!id.startsWith("sensor.") || !id.includes("cvv_dashboard") || !id.includes("voti")) return;
+    if (!sensoreDiTipo(id, "voti")) return;
     if (!stessoStudente(id, account)) return;
     const anno = annoInizio(ent.attributes && ent.attributes.anno);
     if (anno !== null) anni.set(anno, annoEtichetta(anno));
@@ -979,7 +993,7 @@ class CvvDashboardCard extends HTMLElement {
       entity = config.voti && annoSensore(stati[config.voti]) === anno ? stati[config.voti] : null;
       if (!entity && (!config.voti || filtro)) {
         const id = Object.keys(stati).find((chiave) =>
-          chiave.startsWith("sensor.") && chiave.includes("cvv_dashboard") && chiave.includes("voti") &&
+          sensoreDiTipo(chiave, "voti") &&
           stessoStudente(chiave, filtro) && annoSensore(stati[chiave]) === anno);
         entity = id ? stati[id] : null;
       }
@@ -998,8 +1012,7 @@ class CvvDashboardCard extends HTMLElement {
     if (this._sensoreElenco && stati[this._sensoreElenco]) return stati[this._sensoreElenco];
     const filtro = String(config.account || config.studente || "").toLowerCase();
     const id = Object.keys(stati).find((chiave) =>
-      chiave.startsWith("sensor.") && chiave.includes("cvv_dashboard") && chiave.includes("voti") &&
-      stessoStudente(chiave, filtro));
+      sensoreDiTipo(chiave, "voti") && stessoStudente(chiave, filtro));
     return id ? stati[id] : null;
   }
 
@@ -1060,11 +1073,10 @@ class CvvDashboardCard extends HTMLElement {
     const stati = (this._hass && this._hass.states) || {};
     const filtro = String(cfg.account || cfg.studente || "").toLowerCase();
 
-    const cerca = (dominio, parola, esplicita) => {
+    const cerca = (tipo, esplicita) => {
       if (esplicita) return stati[esplicita];
       for (const id of Object.keys(stati)) {
-        if (!id.startsWith(dominio + ".") || !id.includes("cvv_dashboard")) continue;
-        if (!id.includes(parola)) continue;
+        if (!sensoreDiTipo(id, tipo)) continue;
         if (!stessoStudente(id, filtro)) continue;
         return stati[id];
       }
@@ -1072,14 +1084,14 @@ class CvvDashboardCard extends HTMLElement {
     };
 
     return {
-      media: cerca("sensor", "media", cfg.media),
-      voti: cerca("sensor", "voti", cfg.voti),
-      bacheca: cerca("sensor", "bacheca", cfg.bacheca),
-      agenda: cerca("sensor", "agenda", cfg.agenda),
-      note: cerca("sensor", "note", cfg.note),
-      scrutini: cerca("sensor", "scrutini", cfg.scrutini),
-      colloqui: cerca("sensor", "colloqui", cfg.colloqui),
-      assenze: cerca("sensor", "assenze", cfg.assenze),
+      media: cerca("media", cfg.media),
+      voti: cerca("voti", cfg.voti),
+      bacheca: cerca("bacheca", cfg.bacheca),
+      agenda: cerca("agenda", cfg.agenda),
+      note: cerca("note", cfg.note),
+      scrutini: cerca("scrutini", cfg.scrutini),
+      colloqui: cerca("colloqui", cfg.colloqui),
+      assenze: cerca("assenze_e_ritardi", cfg.assenze),
     };
   }
 
@@ -2504,7 +2516,6 @@ class CvvDashboardCardEditor extends HTMLElement {
 
 // Pagina a schermo intero per il menu laterale (panel_custom): una barra con un
 // pulsante per ogni studente e, sotto, la card dello studente scelto.
-const SENSORE_VOTI = /^sensor\.cvv_dashboard_(.+?)(?:_\d{2,4}_\d{2,4})?_voti$/;
 const CHIAVE_STUDENTE = "cvv-dashboard-card-panel:studente";
 
 class CvvDashboardCardPanel extends HTMLElement {
@@ -2606,8 +2617,8 @@ class CvvDashboardCardPanel extends HTMLElement {
   _elencaStudenti() {
     const trovati = new Set();
     for (const id of Object.keys(this._hass.states)) {
-      const m = SENSORE_VOTI.exec(id);
-      if (m) trovati.add(m[1]);
+      const letto = leggiId(id);
+      if (letto && letto.tipo === "voti" && letto.studente) trovati.add(letto.studente);
     }
     const scelti = this._config.studenti;
     this._nomi = {};

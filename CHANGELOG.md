@@ -19,6 +19,9 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The card now finds each sensor by the exact end of its ID.
+  A student name that contains `voti`, `media`, or `note` does not change the sensor type.
+  If you use a custom sensor ID, set it in the card configuration.
 - The card now updates all these sections after a change outside the limits of the sensors.
 - The Agenda card now updates after a change outside the 50 events of the sensor.
   It also updates after a change at the end of a long note.
