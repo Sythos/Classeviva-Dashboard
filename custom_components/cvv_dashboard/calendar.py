@@ -197,7 +197,8 @@ class CvvDashboardCalendar(CoordinatorEntity, CalendarEntity):
         for ev in self._all_events():
             end = ev.end
             end_dt = end if isinstance(end, datetime) else datetime.combine(end, datetime.min.time(), now.tzinfo)
-            if end_dt >= now:
+            # La fine e' esclusiva, come in async_get_events.
+            if end_dt > now:
                 upcoming.append((ev, ev.start))
         if not upcoming:
             return None
