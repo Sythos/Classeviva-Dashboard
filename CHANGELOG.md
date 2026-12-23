@@ -14,6 +14,9 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- One invalid notice row from the portal no longer stops the load of the other notice texts.
+  The card now shows when the load is partial or fails.
+  The action `carica_testi_bacheca` then also returns `scartate` or `errori`.
 - A valid grade of the current school year now keeps that year after a later error 422 for the grades.
   The grade needs a date in that year and a numeric value or a label.
 - A notice preview now uses the text of the current answer before the saved text.
