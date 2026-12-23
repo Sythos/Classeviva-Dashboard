@@ -19,6 +19,11 @@ Each section has the version number and the date of the release.
 - The Agenda card now updates after a change outside the 50 events of the sensor.
   It also updates after a change at the end of a long note.
 
+### Fixed
+
+- The Colloqui view now shows one row when the two portal sources contain the same booked talk.
+- The two rows merge only with the same talk ID, date, start time, and end time.
+
 ## 0.4.23 - 2026-12-23
 
 ### Changed
