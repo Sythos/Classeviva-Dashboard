@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import time
 
-from .dates import data_agenda
+from .dates import data_agenda, orario_evento
 
 TIPO_COMPITI = "compiti"
 
@@ -80,9 +80,7 @@ def normalizza(
                 "evtId": identificativo,
                 "homeworkId": identificativo,
                 "evtCode": "AGHW",
-                "evtDatetimeBegin": inizio_compito,
-                "evtDatetimeEnd": inizio_compito,
-                "isFullDay": not bool(ora),
+                **orario_evento(voce.get("isFullDay"), inizio_compito, inizio_compito),
                 "subjectDesc": _text(voce.get("subjectDesc")),
                 "notes": _text(voce.get("homeworkDesc")) or _text(voce.get("notes")),
                 "authorName": _author(voce),
@@ -110,11 +108,10 @@ def normalizza(
         if not inizio:
             continue
         evento = dict(voce)
+        fine = data_agenda(voce.get("evtDatetimeEnd")) or inizio
         evento.update(
             {
-                "evtDatetimeBegin": inizio,
-                "evtDatetimeEnd": data_agenda(voce.get("evtDatetimeEnd")) or inizio,
-                "isFullDay": bool(voce.get("isFullDay", True)),
+                **orario_evento(voce.get("isFullDay"), inizio, fine),
                 "evtCode": "AGHW",
                 "homeworkId": identificativo,
                 "tipo": TIPO_COMPITI,
