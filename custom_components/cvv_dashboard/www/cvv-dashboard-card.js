@@ -115,6 +115,11 @@ function bersaglioAzione(chiave) {
     : { entry_id: testo };
 }
 
+/** Key of an opened notice: the entry (student), the school year and the publication. */
+function chiaveAperta(entry, anno, pubId) {
+  return JSON.stringify([String(entry || ""), String(anno ?? ""), String(pubId)]);
+}
+
 // "YYYY-MM-DD" of a text that starts with a real date, else "". Other types give "".
 function giornoValido(valore) {
   const m = typeof valore === "string" && /^(\d{4}-\d{2}-\d{2})(?:$|[T ])/.exec(valore);
@@ -609,6 +614,9 @@ class CvvDashboardCard extends HTMLElement {
     this._impronta = null;
     this._espansi = new Set();
     this._aperteOra = new Set();
+    // changes with the view, the student or the year: a late answer belongs to the old one
+    this._contesto = 0;
+    this._annoContesto = null;
     // per chiave opaca della nota: richiesta in corso o ultimo errore, e testi letti
     this._noteStato = new Map();
     this._noteLette = new Map();
@@ -642,6 +650,7 @@ class CvvDashboardCard extends HTMLElement {
     this._datiEntita = null;
     this._richiesta = null;
     this._nome = "";
+    this._azzeraAperte();
     this._azzeraAggiornamento();
     this._anniServer = [];
     this._anniConfermati = false;
@@ -673,6 +682,13 @@ class CvvDashboardCard extends HTMLElement {
   disconnectedCallback() {
     if (this._aggiornaAvviso) avvisoAggiornamento.ascoltatori.delete(this._aggiornaAvviso);
     this._fermaRiprova();
+    this._aperteOra.clear();
+  }
+
+  /** Forgets the opened notices when the card leaves their context. */
+  _azzeraAperte() {
+    this._aperteOra.clear();
+    this._contesto += 1;
   }
 
   _fermaRiprova() {
@@ -719,6 +735,11 @@ class CvvDashboardCard extends HTMLElement {
     this._hass = hass;
     avvisoAggiornamento.aggiorna(hass);
     const scelto = this._selezionaAnno();
+    const annoContesto = scelto ? scelto.anno : null;
+    if (annoContesto !== this._annoContesto) {
+      this._annoContesto = annoContesto;
+      this._azzeraAperte();
+    }
     if (!scelto) {
       this._azzeraAggiornamento();
       this._annoLink = null;
@@ -1112,6 +1133,7 @@ class CvvDashboardCard extends HTMLElement {
         const dopo = viste.findIndex((v) => v.id === b.dataset.vista);
         this._direzione = dopo > prima ? 1 : -1;
         this._vista = b.dataset.vista;
+        this._azzeraAperte();
         this._disegna(this._datiEntita || this._entita());
       })
     );
@@ -1183,13 +1205,16 @@ class CvvDashboardCard extends HTMLElement {
         b.disabled = true;
         b.textContent = "Attendere…";
         let esito = "Fatto.";
+        const config = this._config;
+        const contesto = this._contesto;
         try {
           await this._hass.callService(
             "cvv_dashboard",
             azione === "testi" ? "carica_testi_bacheca" : "aggiorna",
             bersaglio
           );
-          this._ricaricaAnno(bersaglio);
+          // after a change of student the answer belongs to another card
+          if (config === this._config) this._ricaricaAnno(bersaglio, contesto !== this._contesto);
         } catch (err) {
           esito = "Errore.";
           console.error("cvv-dashboard-card:", err);
@@ -1210,7 +1235,10 @@ class CvvDashboardCard extends HTMLElement {
         // prima della chiamata: il servizio aggiorna i sensori e la card si
         // ridisegna prima che la risposta arrivi; la comunicazione, ormai letta,
         // non deve sparire dal filtro "solo da leggere" prima di poterla leggere
-        this._aperteOra.add(String(b.dataset.leggi));
+        const aperta = chiaveAperta(b.dataset.entry, b.dataset.anno, b.dataset.leggi);
+        this._aperteOra.add(aperta);
+        const config = this._config;
+        const contesto = this._contesto;
         const bersaglio = bersaglioAzione(b.dataset.entry);
         // the same ID can exist in two school years, also on a configured year
         if (b.dataset.anno) bersaglio.anno = Number(b.dataset.anno);
@@ -1224,6 +1252,11 @@ class CvvDashboardCard extends HTMLElement {
             false,
             true
           );
+          if (contesto !== this._contesto) {
+            // the user left this context: only refresh its data, without a loading message
+            if (config === this._config) this._ricaricaAnno(bersaglio, true);
+            return;
+          }
           const testo = esito && esito.response && esito.response.testo;
           const box = b.closest(".com");
           if (box) {
@@ -1253,7 +1286,8 @@ class CvvDashboardCard extends HTMLElement {
           this._ricaricaAnno(bersaglio);
         } catch (err) {
           console.error("cvv-dashboard-card:", err);
-          this._aperteOra.delete(String(b.dataset.leggi));
+          if (contesto !== this._contesto) return;
+          this._aperteOra.delete(aperta);
           b.textContent = "Errore.";
           b.disabled = false;
         }
@@ -1262,13 +1296,15 @@ class CvvDashboardCard extends HTMLElement {
   }
 
   /** Dopo un servizio, richiede di nuovo i dati dell'anno caricato su richiesta. */
-  _ricaricaAnno(bersaglio) {
+  _ricaricaAnno(bersaglio, silenziosa = false) {
     // un anno caricato su richiesta non ha sensori: nessun cambio di stato
     // avvisa la card, quindi i dati si richiedono qui
     if (bersaglio.anno === undefined || this._annoLink !== bersaglio.anno) return;
     this._impronta = null;
     this._richiesta = null;
+    this._ripresa = silenziosa;
     this.hass = this._hass;
+    this._ripresa = false;
   }
 
   /** Finestra con tutti i voti di una materia. */
@@ -1630,9 +1666,11 @@ class CvvDashboardCard extends HTMLElement {
       </div>`;
     };
 
-    // le comunicazioni appena aperte restano nell'elenco finche' non si cambia filtro
+    // le comunicazioni appena aperte restano nell'elenco finche' non si cambia filtro,
+    // vista, studente o anno
     const visibili = this._soloNonLette
-      ? items.filter((c) => c.letto === false || this._aperteOra.has(String(c.pub_id)))
+      ? items.filter((c) => c.letto === false ||
+          this._aperteOra.has(chiaveAperta(entryId, annoRighe, c.pub_id)))
       : items;
     if (!visibili.length)
       return `${barra}<div class="vuoto">Nessuna comunicazione da leggere.</div>`;
