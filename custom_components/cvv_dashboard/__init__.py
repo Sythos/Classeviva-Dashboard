@@ -616,6 +616,8 @@ def _registra_servizi(hass: HomeAssistant) -> None:
         # stato va in memoria e ai sensori, senza nuova richiesta. La card
         # tiene visibile la comunicazione aperta finche' non si cambia vista.
         c["text"] = testo
+        c.pop("testo_da_cache", None)
+        coordinator.api.ricorda_testo(c, testo)
         c["readStatus"] = True
         coordinator.async_set_updated_data(coordinator.data)
         return {
