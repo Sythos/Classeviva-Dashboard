@@ -2491,8 +2491,10 @@ class CvvDashboardCardEditor extends HTMLElement {
       years.push({ anno: current, etichetta: `${annoEtichetta(current)} · configurato, non confermato` });
       years.sort((x, y) => y.anno - x.anno);
     }
+    // Without the menu, and without a fixed year, the card uses the latest year of the sensors.
+    const conMenu = this._config.selettore_anno !== false;
     const options = [
-      `<option value="">Automatico (anno in corso)</option>`,
+      `<option value="">Automatico (${conMenu ? "anno in corso, se disponibile" : "ultimo anno dei sensori Voti"})</option>`,
       ...years.map(({ anno, etichetta }) =>
         `<option value="${anno}" ${anno === current ? "selected" : ""}>${etichetta}</option>`
       ),
@@ -2509,9 +2511,10 @@ class CvvDashboardCardEditor extends HTMLElement {
       </style>
       <label for="anno">Anno scolastico</label>
       <select id="anno" aria-label="Anno scolastico">${options}</select>
-      <p>${this._config.voti
-        ? "L'anno del sensore Voti configurato è sempre disponibile. Gli altri anni richiedono un filtro account o studente."
-        : "Disponibilità basata sugli anni configurati nei sensori Voti CVV Dashboard."}</p>
+      <p>${conMenu
+        ? "L'anno scelto qui è l'anno di partenza. La scelta fatta nel menu della card, anche Automatico, ha la precedenza e resta nel browser."
+        : "Il menu è disattivato: la card usa solo l'anno scelto qui e ignora la scelta salvata nel browser."}</p>
+      <p>Questo elenco mostra l'anno configurato e gli anni dei sensori Voti. La card può caricare anche altri anni del registro, senza un altro sensore: per impostarne uno, scrivi anno_scolastico in YAML.</p>
       <label class="sel"><input type="checkbox" id="sel" ${this._config.selettore_anno !== false ? "checked" : ""}>
         Mostra il menu per cambiare anno nella card</label>`;
     this.shadowRoot.querySelector("#sel").addEventListener("change", (event) => {
@@ -2519,6 +2522,8 @@ class CvvDashboardCardEditor extends HTMLElement {
       if (event.target.checked) delete next.selettore_anno;
       else next.selettore_anno = false;
       this._config = next;
+      // The Automatic label and the help depend on the menu.
+      this._render();
       this.dispatchEvent(new CustomEvent("config-changed", {
         bubbles: true,
         composed: true,

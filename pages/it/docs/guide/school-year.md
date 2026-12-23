@@ -52,6 +52,8 @@ Seleziona un anno disponibile nel menu dell'anno, per esempio `25/26`. La scelta
 
 Quando selezioni un altro anno, la card può caricarne i dati. Usa il login già attivo e mantiene i dati in cache per 30 minuti. Il primo caricamento di un anno passato può richiedere alcuni secondi.
 
+Un anno supportato non richiede un proprio sensore Voti né una seconda voce di integrazione. La card chiede l'anno all'integrazione tramite la connessione WebSocket di Home Assistant. Un sensore Voti dello studente identifica l'account.
+
 Se l'aggiornamento di quell'anno non riesce, la card tiene i dati salvati e mostra un avviso. L'integrazione aspetta cinque minuti prima di riprovare. Un aggiornamento riuscito toglie l'avviso.
 
 Puoi usare uno di questi formati nella configurazione:
@@ -68,8 +70,16 @@ Il menu ha gli anni dei sensori Voti dello studente e gli anni supportati che ar
 |---|---|
 | Il menu ha più di un anno. | La card mostra il menu. |
 | Il menu ha un solo anno e la card usa quell'anno. | La card nasconde il menu. Mostra l'anno dei dati accanto al titolo. |
-| Il menu ha un solo anno, ma hai impostato o salvato un anno diverso. | La card mostra **Automatico**, l'unico anno e l'anno diverso. Usa il menu per lasciare quell'anno. |
+| Il menu ha un solo anno, `anno_scolastico` imposta un anno diverso e il browser non ha una scelta salvata. | La card mostra **Automatico**, l'unico anno e l'anno diverso. Usa il menu per lasciare quell'anno. |
 | `selettore_anno` è `false`. | La card nasconde il menu. |
+
+### Anno salvato non confermato
+
+Un anno salvato può non avere un sensore Voti. La card legge allora l'elenco degli anni da ClasseViva prima di usare quell'anno.
+
+Se l'elenco non ha l'anno salvato, la card usa **Automatico**, anche quando hai impostato `anno_scolastico`. Con un solo anno, la card nasconde poi il menu.
+
+Il browser conserva il valore salvato. La card lo controlla di nuovo quando ricarichi la pagina.
 
 ### ClasseViva non restituisce alcun anno
 
