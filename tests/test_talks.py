@@ -938,11 +938,38 @@ class SourceBoundaryTests(unittest.TestCase):
         for vietato in ("_post", "_put", "_delete", "_patch", "POST", "DELETE"):
             self.assertNotIn(vietato, corpo)
 
-    def test_no_write_command_in_the_card_or_the_websocket(self):
+    # the definitions, not the calls in the dispatch code
+    INIZIO_VISTA = "_vistaColloqui(ent) {"
+    FINE_VISTA = "_vistaAgenda(ent, soloCompiti = false) {"
+    # the ways to send a request from the card; the view only returns HTML
+    SCRITTURE = (
+        "_hass", "callService", "callWS", "callApi", "sendMessage", "fetch(",
+        "XMLHttpRequest", "sendBeacon", "WebSocket", "method:", "<form",
+    )
+
+    def _controlla_vista(self, scheda):
+        self.assertEqual(scheda.count(self.INIZIO_VISTA), 1)
+        self.assertEqual(scheda.count(self.FINE_VISTA), 1)
+        vista = scheda[scheda.index(self.INIZIO_VISTA):scheda.index(self.FINE_VISTA)]
+        self.assertTrue(vista)
+        self.assertIn("data-colloquio=", vista)
+        self.assertIn("data-apri-colloquio=", vista)
+        for vietato in self.SCRITTURE:
+            self.assertNotIn(vietato, vista)
+
+    def test_the_view_check_fails_on_a_write_call_or_a_missing_boundary(self):
         scheda = (_BASE / "www" / "cvv-dashboard-card.js").read_text(encoding="utf-8")
-        vista = scheda[scheda.index("_vistaColloqui(ent)"):scheda.index("_vistaAgenda(")]
-        for vietato in ("method:", "fetch(", "prenota", "annulla", "elimina", "invia", "stampa"):
-            self.assertNotIn(vietato, vista.lower() if vietato.islower() else vista)
+        for scrittura in self.SCRITTURE:
+            with self.subTest(scrittura=scrittura), self.assertRaises(AssertionError):
+                self._controlla_vista(
+                    scheda.replace(self.INIZIO_VISTA, f"{self.INIZIO_VISTA}\n{scrittura}")
+                )
+        for confine in (self.INIZIO_VISTA, self.FINE_VISTA):
+            with self.subTest(confine=confine), self.assertRaises(AssertionError):
+                self._controlla_vista(scheda.replace(confine, ""))
+
+    def test_no_write_command_in_the_card_or_the_websocket(self):
+        self._controlla_vista((_BASE / "www" / "cvv-dashboard-card.js").read_text(encoding="utf-8"))
         init = (_BASE / "__init__.py").read_text(encoding="utf-8")
         ws = init[init.index("async def _ws_link_colloquio"):init.index("async def _coordinatore_anno")]
         self.assertIn('vol.Optional("anno")', init)
