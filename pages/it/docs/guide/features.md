@@ -43,6 +43,15 @@ La card Agenda e i calendari di Home Assistant usano la stessa data e ora locale
 - Un orario senza offset è già un orario locale. Non cambia.
 - Una data e un evento di tutto il giorno mantengono il giorno scritto.
 
+## Voti con una data non valida
+
+Un voto del portale web può avere una data mancante o inesistente. L'integrazione considera allora la pagina incompleta:
+
+- Se ci sono voti precedenti, la vista Voti li conserva.
+- Se non ci sono voti precedenti, la vista mostra i voti con una data valida.
+- In entrambi i casi, la vista mostra un avviso.
+- L'integrazione non salva date di ricezione da questa pagina.
+
 ## Data di ricezione di un voto
 
 L'elenco **Ultimi voti** della vista Voti può mostrare `[Voto ricevuto il: gg/mm/aaaa]` dopo il nome della materia.
