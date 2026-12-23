@@ -528,6 +528,26 @@ test("two equal rows without an ID open one at a time", () => {
   assert.deepEqual(disegna(card, ent).map((r) => r.aperto), [false, true]);
 });
 
+test("one merged booking gives one booked row with its details next to a free slot", async () => {
+  // the shape that the server sends after it merges the two portal sources
+  const { card, ent } = nuovaScheda([
+    prenotato({ id: "101", frame_id: "7", ora_fine: "09:10", aula: "Aula 4", ha_messaggi: true }),
+    { data: giorno(1), ora_inizio: "09:10", ora_fine: "09:20", docente: "Docente A", stato: "disponibile" },
+  ]);
+  conChiamate(card, () => Promise.resolve(
+    { link: "https://example.org/m", messages: [{ testo: "Testo", da: "docente" }] }));
+  const righe = disegna(card, ent);
+  const html = card.shadowRoot.innerHTML;
+  assert.equal(righe.length, 1);
+  assert.equal((html.match(/data-talk="101"/g) || []).length, 1);
+  assert.equal((html.match(/data-apri-colloquio=/g) || []).length, 1);
+  assert.match(html, /Aula 4/);
+  righe[0].clic();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(righe[0].link.figli.length, 2);
+  assert.equal(righe[0].link.figli[0].href, "https://example.org/m");
+});
+
 test("a late link answer changes nothing after a context change", async () => {
   const { card, ent } = nuovaScheda([prenotato()]);
   let rispondi;

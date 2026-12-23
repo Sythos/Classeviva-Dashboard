@@ -239,6 +239,14 @@ def _materia(valore) -> str:
     return ", ".join(nomi)
 
 
+def _orari_slot(voce: dict) -> tuple[str, str]:
+    """Inizio e fine dello slot prenotato. Gli orari del frame non si leggono."""
+    return (
+        _ora(_prima(voce, _CHIAVI_INIZIO_PRENOTATO)),
+        _ora(_prima(voce, _CHIAVI_FINE_PRENOTATO)),
+    )
+
+
 def normalizza(voce, stato: str | None = None) -> dict | None:
     """Porta una voce del registro nello schema dell'integrazione."""
     if not isinstance(voce, dict):
@@ -249,15 +257,24 @@ def normalizza(voce, stato: str | None = None) -> dict | None:
         return None
     modo = _modo(voce)
     prenotato = _flag_prenotato(voce) is True
+    stato = stato or (STATO_PRENOTATO if prenotato else STATO_DISPONIBILE)
+    chiavi_id = _CHIAVI_ID
+    fine = _ora(_prima(voce, _CHIAVI_FINE))
+    if stato == STATO_PRENOTATO:
+        # same rules as `mytalks`: talk ID, never frame ID, and slot times first
+        chiavi_id = _CHIAVI_ID_PRENOTATO
+        slot_inizio, slot_fine = _orari_slot(voce)
+        if slot_inizio or slot_fine:
+            inizio, fine = slot_inizio or ora_data, slot_fine
     return {
-        "id": _testo(_prima(voce, _CHIAVI_ID)),
+        "id": _testo(_prima(voce, chiavi_id)),
         "docente_id": _testo(_prima(voce, _CHIAVI_DOCENTE_ID)),
         "data": iso,
         "ora_inizio": inizio,
-        "ora_fine": _ora(_prima(voce, _CHIAVI_FINE)),
+        "ora_fine": fine,
         "docente": _testo(_prima(voce, _CHIAVI_DOCENTE)),
         "materia": _materia(_prima(voce, _CHIAVI_MATERIA)),
-        "stato": stato or (STATO_PRENOTATO if prenotato else STATO_DISPONIBILE),
+        "stato": stato,
         "modalita": modo,
         "aula": _testo(_prima(voce, _CHIAVI_AULA)),
         "link": _testo(_prima(voce, _CHIAVI_LINK)),
@@ -302,7 +319,7 @@ def _orari(voce: dict) -> list[dict]:
     if not isinstance(liberi, list):
         liberi = [liberi] if liberi else []
     # the ID and the booking flags of the frame are not values of a single slot
-    del_frame = {"id", "frameid", *(c.lower() for c in _CHIAVI_PRENOTATO)}
+    del_frame = {"id", "frameid", "talkid", *(c.lower() for c in _CHIAVI_PRENOTATO)}
     # the times of the frame too; a key that can also give the date stays
     del_frame |= {c.lower() for c in _CHIAVI_INIZIO + _CHIAVI_FINE} - {
         c.lower() for c in _CHIAVI_DATA
@@ -321,6 +338,7 @@ def _orari(voce: dict) -> list[dict]:
             copia["ora_fine"] = ora_fine
             if isinstance(libero, dict):
                 copia["prenotato"] = _flag_prenotato(libero)
+                copia["talkId"] = _prima(libero, ("talkId",))
             risultato.append(copia)
     # an empty list means that the frame has no free slot: no row
     return risultato
@@ -350,9 +368,10 @@ def _appiattisci(voci: list) -> list:
     return piatte
 
 
-def _leggi(voci: list, stato: str | None = None) -> list[dict]:
+def _leggi(voci: list) -> list[tuple[dict, dict]]:
+    """Coppie (voce espansa del registro, riga normalizzata)."""
     candidate = _appiattisci(voci)
-    lette = [v for v in (normalizza(c, stato) for c in candidate) if v]
+    lette = [(c, v) for c, v in ((c, normalizza(c)) for c in candidate) if v]
     if candidate and not lette:
         raise RispostaNonRiconosciuta("voci senza data riconosciuta")
     return lette
@@ -488,6 +507,11 @@ def _completa(base: dict, altra: dict) -> None:
         a, b = base.get(campo), altra.get(campo)
         if a and b and a != b:
             return
+    _riempi(base, altra)
+
+
+def _riempi(base: dict, altra: dict) -> None:
+    """Copia in `base` i campi che le mancano. I campi pieni di `base` restano."""
     for campo in _CAMPI_UNIONE:
         if not base.get(campo) and altra.get(campo):
             base[campo] = altra[campo]
@@ -536,15 +560,52 @@ def descrivi(corpo) -> str:
     return f"righe={len(righe)} campi={elenco}"
 
 
+def _senza_ripetizioni(
+    lette: list[tuple[dict, dict]], corpo_prenotati, righe: list[dict]
+) -> list[dict]:
+    """Righe degli slot, senza quelle che ripetono un colloquio di `mytalks`.
+
+    L'identita' e' sicura solo con lo stesso `talkId`, la stessa data e gli stessi
+    orari dello slot, tutti presenti. `mytalks` ha la priorita': il frame riempie
+    solo i campi vuoti. I messaggi non si leggono mai dal frame.
+    """
+    con_talk_id = {
+        _testo(_prima(v, ("talkId",)))
+        for v in _elenco(corpo_prenotati, _LISTE_PRENOTATI) if isinstance(v, dict)
+    } - {""}
+    registro = {
+        (r["id"], r["data"], r["ora_inizio"], r["ora_fine"]): r
+        for r in righe
+        if r["id"] in con_talk_id and r["data"] and r["ora_inizio"] and r["ora_fine"]
+    }
+    restanti = []
+    for voce, riga in lette:
+        base = None
+        if riga["stato"] == STATO_PRENOTATO:
+            talk_id = _testo(_prima(voce, ("talkId",)))
+            base = registro.get((talk_id, riga["data"], *_orari_slot(voce)))
+        if base is None:
+            restanti.append(riga)
+            continue
+        _riempi(base, {
+            **riga,
+            "frame_id": _testo(_prima(voce, _CHIAVI_FRAME_ID)),
+            "link": link_valido(riga["link"]),
+        })
+    return restanti
+
+
 def unisci(corpo_slot, corpo_prenotati) -> list[dict]:
     """Un solo elenco con gli slot liberi e i colloqui prenotati.
 
-    Gli slot vengono da `teachersframes2` e si leggono per intero. I prenotati
-    vengono da `mytalks` e sono solo uno stato. Solleva `RispostaNonRiconosciuta`
-    se la risposta degli slot ha dati che non si leggono.
+    Gli slot vengono da `teachersframes2`, i prenotati da `mytalks`. Uno slot
+    prenotato che ripete un colloquio di `mytalks` non diventa una seconda riga.
+    Solleva `RispostaNonRiconosciuta` se la risposta degli slot ha dati che non
+    si leggono.
     """
-    voci = _leggi(_elenco(corpo_slot, _LISTE_SLOT))
-    return voci + prenotati(corpo_prenotati, corpo_slot)
+    lette = _leggi(_elenco(corpo_slot, _LISTE_SLOT))
+    righe = prenotati(corpo_prenotati, corpo_slot)
+    return _senza_ripetizioni(lette, corpo_prenotati, righe) + righe
 
 
 def link_prenotato(voci: list[dict], id_colloquio) -> str:
@@ -553,7 +614,8 @@ def link_prenotato(voci: list[dict], id_colloquio) -> str:
     if not chiave:
         return ""
     for v in voci or []:
-        if v.get("stato") == STATO_PRENOTATO and v.get("id") == chiave:
+        # a slot row that was not merged can have the same ID and no details
+        if v.get("stato") == STATO_PRENOTATO and v.get("id") == chiave and v.get("ha_link"):
             return link_valido(v.get("link"))
     return ""
 
@@ -564,8 +626,8 @@ def messaggi_prenotato(voci: list[dict], id_colloquio) -> list[dict]:
     if not chiave:
         return []
     for v in voci or []:
-        if v.get("stato") == STATO_PRENOTATO and v.get("id") == chiave:
-            return [dict(m) for m in v.get("messaggi") or []]
+        if v.get("stato") == STATO_PRENOTATO and v.get("id") == chiave and v.get("messaggi"):
+            return [dict(m) for m in v["messaggi"]]
     return []
 
 

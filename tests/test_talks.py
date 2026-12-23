@@ -832,6 +832,99 @@ class BookingFlagTests(unittest.TestCase):
         self.assertEqual(talks.conta_prenotati(voci), 1)
 
 
+class CrossSourceTests(unittest.TestCase):
+    """Made-up rows only. No real response confirms a booking flag in a frame."""
+
+    DATA = _prenotato(1)["talkDate"]
+    DETTAGLI = {"teacherMsg": "Testo", "live_link": "https://meet.example.org/x"}
+
+    def _frame(self, **extra):
+        return {
+            "frameDate": self.DATA, "frameId": 7, "talkId": 101, "booked": True,
+            "startHour": "09:00", "endHour": "09:10",
+            "frameTimeFrom": "08:55", "frameTimeTo": "09:45", **extra,
+        }
+
+    def _slot_frame(self, *liberi):
+        return {
+            "frameDate": self.DATA, "frameId": 7, "frameTimeFrom": "08:55",
+            "frameTimeTo": "09:45", "framePlace": "Aula 9", "freeSlotTimeRange": list(liberi),
+        }
+
+    def _unisci(self, frame, *righe):
+        return talks.unisci({"frames": [frame]}, {"talks": list(righe)})
+
+    def _controlla_una(self, voci):
+        self.assertEqual(talks.conta_prenotati(voci), 1)
+        riga = [v for v in voci if v["stato"] == "prenotato"]
+        self.assertEqual(len(riga), 1)
+        self.assertTrue(riga[0]["ha_link"])
+        self.assertTrue(riga[0]["ha_messaggi"])
+        self.assertEqual(talks.link_prenotato(voci, 101), "https://meet.example.org/x")
+        self.assertEqual(talks.messaggi_prenotato(voci, 101)[0]["testo"], "Testo")
+        return riga[0]
+
+    def test_frame_and_booking_give_one_row_with_the_booking_details(self):
+        riga = self._controlla_una(self._unisci(
+            self._frame(framePlace="Aula 9"), _prenotato(1, **self.DETTAGLI)))
+        self.assertEqual(
+            (riga["ora_inizio"], riga["ora_fine"], riga["aula"]), ("09:00", "09:10", "Aula 4"))
+        self.assertEqual(riga["frame_id"], "7")
+
+    def test_frame_fills_only_the_missing_fields(self):
+        riga = self._controlla_una(self._unisci(
+            self._frame(framePlace="Aula 9", teacherName="Docente Z", subjects=["Materia X"]),
+            _prenotato(1, place=None, teacherName=None, **self.DETTAGLI)))
+        self.assertEqual(
+            (riga["aula"], riga["docente"], riga["materia"], riga["dati"]),
+            ("Aula 9", "Docente Z", "Materia X", ""))
+
+    def test_booked_free_slot_object_merges_and_free_slots_stay(self):
+        frame = self._slot_frame(
+            {"time": "09:00 - 09:10", "booked": True, "talkId": 101},
+            {"time": "09:10 - 09:20"},
+        )
+        voci = self._unisci(frame, _prenotato(1, **self.DETTAGLI))
+        self._controlla_una(voci)
+        self.assertEqual(
+            [(v["ora_inizio"], v["stato"]) for v in voci],
+            [("09:10", "disponibile"), ("09:00", "prenotato")])
+
+    def test_two_talk_ids_in_one_frame_and_time_stay_separate(self):
+        voci = self._unisci(self._frame(talkId=102), _prenotato(1, frameId=7, **self.DETTAGLI))
+        self.assertEqual(talks.conta_prenotati(voci), 2)
+        self.assertEqual(talks.link_prenotato(voci, 102), "")
+        self.assertEqual(talks.messaggi_prenotato(voci, 102), [])
+
+    def test_an_unconfirmed_identity_keeps_both_rows_and_the_details(self):
+        casi = {
+            "no talk ID": {"talkId": None},
+            "other day": {"frameDate": _prenotato(2)["talkDate"]},
+            "other start": {"startHour": "09:05"},
+            "other end": {"endHour": "09:15"},
+            "frame times only": {
+                "startHour": None, "endHour": None,
+                "frameTimeFrom": "09:00", "frameTimeTo": "09:10",
+            },
+        }
+        for nome, extra in casi.items():
+            with self.subTest(nome):
+                voci = self._unisci(self._frame(**extra), _prenotato(1, frameId=7, **self.DETTAGLI))
+                self.assertEqual(talks.conta_prenotati(voci), 2)
+                self.assertEqual(talks.link_prenotato(voci, 101), "https://meet.example.org/x")
+                self.assertEqual(talks.messaggi_prenotato(voci, 101)[0]["testo"], "Testo")
+
+    def test_booked_frame_row_never_uses_the_frame_id_as_talk_id(self):
+        voci = self._unisci(self._frame(talkId=None))
+        self.assertEqual(voci[0]["id"], "")
+
+    def test_frame_talk_id_does_not_pass_to_a_booked_slot_object(self):
+        frame = self._slot_frame({"time": "09:00 - 09:10", "booked": True})
+        frame["talkId"] = 101
+        voci = self._unisci(frame, _prenotato(1))
+        self.assertEqual(talks.conta_prenotati(voci), 2)
+
+
 class SourceBoundaryTests(unittest.TestCase):
     """Checks on the source text: HA cannot be imported in these tests."""
 
