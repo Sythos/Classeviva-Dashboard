@@ -30,6 +30,8 @@ Each section has the version number and the date of the release.
 - The noticeboard services and the attachment downloads now obey the login pause after a 422 answer.
   The web portal login obeys the same pause.
 - Concurrent requests of one account now make only one login.
+- Setup, options, and reauthentication now show the connection error after a login timeout.
+  The same applies to a timeout of the school-year portfolio.
 
 ## 0.4.23 - 2026-12-23
 
