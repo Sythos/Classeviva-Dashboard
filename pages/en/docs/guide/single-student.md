@@ -2,11 +2,11 @@
 
 For one student, add one CVV Dashboard integration entry and one card.
 
-## Set up the student
+## Configure the student
 
 Follow [Install CVV Dashboard](../install/cvv-dashboard.md). Enter the student's ClasseViva account. Home Assistant creates the sensors and calendars for that account.
 
-To show the full-screen student panel, turn on **Mostra nel menu laterale** in the integration options. Open **CVV Dashboard** in the sidebar.
+To show the full-screen student panel, enable **Show in the sidebar** in the integration options. Open **CVV Dashboard** in the sidebar.
 
 ## Add the card
 
@@ -16,7 +16,7 @@ Use the card in any Lovelace dashboard:
 type: custom:cvv-dashboard-card
 ~~~
 
-The card finds the account when only one student is set up. Set `vista` to show one view, such as `voti` or `agenda`.
+The card finds the account when you configure only one student. Set `vista` to show one view, such as `voti` or `agenda`.
 
 ## Choose a school year
 

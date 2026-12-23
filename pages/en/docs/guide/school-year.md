@@ -103,4 +103,4 @@ If the card cannot use the fixed year, it shows a message. It does not show the 
 
 ## Multiple students
 
-The browser keeps a separate year selection for each student, also in the full-screen student panel. If the saved year is not available for a student, the card uses **Automatico**, also when you set `anno_scolastico`. Add a separate integration entry for an account and year only when you need its sensors and calendars to stay separate.
+The browser keeps a separate year selection for each student, also in the full-screen student panel. If the saved year is not available for a student, the card uses **Automatico**, also when you set `anno_scolastico`. Add a separate entry for an account and year only if you need separate sensors and calendars.

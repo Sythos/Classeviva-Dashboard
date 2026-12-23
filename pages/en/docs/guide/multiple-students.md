@@ -40,7 +40,7 @@ You can set a different `vista` on each card. For example, show `agenda` for one
 
 ## Use the full-screen student panel
 
-Turn on **Mostra nel menu laterale** in one integration entry. The panel shows all configured students. Select a student name to open that student's data. Home Assistant remembers the selected student in the browser.
+Enable **Show in the sidebar** in one integration entry. The panel shows all configured students. Select a student name to open that student's data. Home Assistant remembers the selected student in the browser.
 
 To choose the student order or set display names, add a `studenti` list to a manual `panel_custom` entry:
 

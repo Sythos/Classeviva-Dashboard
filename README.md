@@ -8,9 +8,7 @@
 [![Versione](https://img.shields.io/github/v/release/Sythos/Classeviva-Dashboard?label=versione&style=flat)](https://github.com/Sythos/Classeviva-Dashboard/releases)
 [![Validation](https://github.com/Sythos/Classeviva-Dashboard/actions/workflows/validate.yml/badge.svg?branch=main&event=schedule)](https://github.com/Sythos/Classeviva-Dashboard/actions/workflows/validate.yml)
 
-[![Apri il repository in HACS su My Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Sythos&repository=Classeviva-Dashboard&category=integration)
-
-[User guide in English](https://sythos.github.io/Classeviva-Dashboard/en/) · [Guida utente in italiano](https://sythos.github.io/Classeviva-Dashboard/it/)
+[Guida utente in inglese](https://sythos.github.io/Classeviva-Dashboard/en/) · [Guida utente in italiano](https://sythos.github.io/Classeviva-Dashboard/it/)
 
 Integrazione per **Home Assistant** che porta il registro elettronico **ClasseViva**
 (Gruppo Spaggiari) in una dashboard completa: medie, voti, bacheca, agenda, annotazioni,
@@ -87,8 +85,6 @@ Il dettaglio di ogni versione, in inglese, è nel [changelog](CHANGELOG.md).
 
 ## Requisiti
 
-> **Login requirement:** CVV Dashboard uses the standard ClasseViva user name and password. It works only if your school allows this login method. It does not work if your school requires SPID or CIE.
->
 > **Requisito di accesso:** CVV Dashboard usa l'accesso standard a ClasseViva con nome utente e password. Funziona solo se l'istituto consente questo metodo e non impone l'accesso tramite SPID o CIE.
 
 - Home Assistant 2026.11.0 o successivo.
@@ -180,7 +176,7 @@ istanza crea un dispositivo distinto).
 - La password viene provata sul server scelto prima di essere salvata. L'integrazione rifiuta un account
   di un altro studente e un anno già usato da un'altra istanza.
 
-For full installation and configuration steps, see the [user guide](https://sythos.github.io/Classeviva-Dashboard/).
+Per tutti i passi di installazione e configurazione, leggi la [guida utente](https://sythos.github.io/Classeviva-Dashboard/it/).
 
 ## Configurabilità della card
 
