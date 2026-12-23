@@ -61,10 +61,18 @@ Il valore `vista` `combo` mostra tutte le viste disponibili. Il valore `note` ap
 | **Solo da leggere** | Mostra le comunicazioni non lette nella Bacheca. |
 | **Carica testi** | Carica i testi mancanti delle comunicazioni. Non le segna come lette. |
 | **Aggiorna** | Richiede l'aggiornamento dei dati. |
-| **Automatico** | Segue l'anno scolastico in corso. |
+| **Automatico** | Seleziona l'anno scolastico della data di oggi. Se il menu dell'anno non lo ha, seleziona l'ultimo anno del menu. |
 | **Mostra nel menu laterale** | Aggiunge il pannello CVV Dashboard al menu laterale di Home Assistant. |
 
-Il selettore dell'anno compare quando è disponibile più di un anno. La scelta resta nel browser. Ogni studente ha una scelta separata.
+Il selettore dell'anno segue queste regole:
+
+- Compare quando il menu ha più di un anno.
+- Con un solo anno, compare solo se hai impostato o salvato un anno diverso.
+- Senza alcun anno, non compare.
+- `anno_scolastico` imposta l'anno di partenza e non disattiva il selettore.
+- `selettore_anno: false` nasconde il selettore.
+
+La scelta resta nel browser. Ogni studente ha una scelta separata. Leggi [Anno scolastico](school-year.md#quando-la-card-mostra-il-menu-dellanno) per tutte le condizioni.
 
 ## Avviso di aggiornamento
 
