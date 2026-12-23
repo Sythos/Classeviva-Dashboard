@@ -43,6 +43,25 @@ La card Agenda e i calendari di Home Assistant usano la stessa data e ora locale
 - Un orario senza offset è già un orario locale. Non cambia.
 - Una data e un evento di tutto il giorno mantengono il giorno scritto.
 
+## Data di ricezione di un voto
+
+L'elenco **Ultimi voti** della vista Voti può mostrare `[Voto ricevuto il: gg/mm/aaaa]` dopo il nome della materia.
+
+Questa data è il giorno della prima lettura riuscita di un nuovo voto da parte dell'integrazione. Non è il giorno in cui il docente ha inserito il voto in ClasseViva. ClasseViva non fornisce questa data.
+
+La prima lettura completa del portale web è il riferimento iniziale. È separata per ogni studente e anno scolastico. I voti presenti in questa lettura non ricevono una data. Un voto che compare in una successiva lettura riuscita riceve una data. Se la prima lettura completa non ha voti, il riferimento iniziale è vuoto.
+
+Un voto può non avere una data per questi motivi:
+
+- Il voto fa parte del riferimento iniziale.
+- L'integrazione non può identificare il voto con certezza, per esempio quando due voti hanno lo stesso identificativo.
+- L'integrazione non riesce a leggere le date salvate.
+- La riga proviene dal ripiego REST. Questo ripiego non fornisce una data locale.
+
+Se le date salvate vanno perse, la lettura completa successiva crea un nuovo riferimento iniziale.
+
+L'elenco mostra al massimo 14 voti. Li ordina per data del voto, non per data di ricezione. Un docente può inserire in ritardo un voto meno recente. Questo voto può quindi restare fuori dall'elenco, anche se l'integrazione ha la sua data di ricezione.
+
 ## Esempi
 
 La vista Voti mostra la media generale, i risultati per materia e i voti recenti.

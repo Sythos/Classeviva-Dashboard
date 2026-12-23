@@ -43,6 +43,25 @@ The Agenda card and the Home Assistant calendars use the same local date and tim
 - A time without an offset is already local time. It does not change.
 - A date and an all-day event keep the written day.
 
+## Received date of a grade
+
+The list **Ultimi voti** in the Voti view can show `[Voto ricevuto il: gg/mm/aaaa]` after the subject name.
+
+This date is the day of the first successful read of a new grade by the integration. It is not the day when the teacher entered the grade in ClasseViva. ClasseViva does not give this date.
+
+The first complete read of the web portal is the baseline. It is separate for each student and school year. Grades that are present in this read get no date. A grade that appears in a later successful read gets a date. If the first complete read has no grades, the baseline is empty.
+
+A grade can have no date for these reasons:
+
+- The grade is part of the baseline.
+- The integration cannot identify the grade with certainty, for example when two grades have the same identifier.
+- The integration cannot read its saved dates.
+- The row comes from the REST fallback. This fallback does not give a local date.
+
+If the saved dates are lost, the next complete read makes a new baseline.
+
+The list shows a maximum of 14 grades. It sorts them by grade date, not by received date. A teacher can add an older grade late. This grade can then be outside the list, although the integration has its received date.
+
 ## Examples
 
 The Grades view shows the general average, subject results, and recent marks.
