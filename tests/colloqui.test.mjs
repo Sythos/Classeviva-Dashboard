@@ -385,7 +385,8 @@ test("only the selected booked row is open", () => {
     { stato: "prenotato", id: "1", frame_id: "7", data: giorno(1), ora_inizio: "09:00", docente: "Docente A", ha_link: false },
     { stato: "prenotato", id: "2", frame_id: "7", data: giorno(1), ora_inizio: "09:10", docente: "Docente A", ha_link: false },
   ]);
-  card._espansi.add("colloquio:2");
+  const chiavi = card._chiaviRighe("colloquio", ent.colloqui);
+  card._espansi.add(chiavi("2"));
   const html = card._vistaColloqui(ent);
   assert.equal((html.match(/aria-expanded="true"/g) || []).length, 1);
   assert.match(html, /data-colloquio="2" aria-expanded="true"/);
@@ -413,4 +414,107 @@ test("saved rows carry a stale notice after a failed read, until a valid refresh
     assert.doesNotMatch(nuova, /avviso-colloqui|[Nn]on aggiornat/);
     assert.match(nuova, />Disponibile</);
   }
+});
+
+/** Draws the card and returns the booked-row buttons of the HTML, with their click handlers. */
+function disegna(card, ent) {
+  let bottoni = [];
+  card.shadowRoot.querySelectorAll = (s) => {
+    if (s !== "[data-colloquio]") return [];
+    const trovati = card.shadowRoot.innerHTML.matchAll(
+      /data-chiave="([^"]*)" data-colloquio="([^"]*)" aria-expanded="(true|false)"/g);
+    bottoni = [...trovati].map(([, chiave, colloquio, aperto]) => {
+      const link = { dataset: { talk: colloquio }, appendChild: (n) => (link.figli ||= []).push(n) };
+      const dettagli = { hidden: aperto !== "true", querySelector: () => link };
+      return {
+        aperto: aperto === "true",
+        link,
+        dettagli,
+        dataset: { chiave: chiave.replaceAll("&quot;", '"'), colloquio },
+        parentElement: { querySelector: () => dettagli },
+        setAttribute(n, v) { this.aperto = v === "true"; },
+        addEventListener(tipo, funzione) { this.clic = funzione; },
+      };
+    });
+    return bottoni;
+  };
+  card._disegna(ent);
+  return bottoni;
+}
+
+const prenotato = (extra = {}) =>
+  ({ id: "1", stato: "prenotato", data: giorno(1), ora_inizio: "09:00", docente: "Docente A", ha_link: true, ...extra });
+
+function conChiamate(card, risposta = () => Promise.resolve({ link: "" })) {
+  const chiamate = [];
+  card._hass = { states: {}, callWS: (msg) => { chiamate.push(msg); return risposta(); } };
+  card._entitaCard = "sensor.voti_test";
+  return chiamate;
+}
+
+test("a click opens and closes a booked row, and a redraw keeps the choice", () => {
+  const { card, ent } = nuovaScheda([prenotato()]);
+  const chiamate = conChiamate(card);
+  let [riga] = disegna(card, ent);
+  assert.equal(chiamate.length, 0);
+  riga.clic();
+  assert.equal(riga.aperto, true);
+  assert.equal(chiamate.length, 1);
+  [riga] = disegna(card, ent);
+  assert.equal(riga.aperto, true);
+  riga.clic();
+  assert.equal(riga.aperto, false);
+  [riga] = disegna(card, ent);
+  assert.equal(riga.aperto, false);
+});
+
+test("an open row does not stay open for another student, account entry or year", () => {
+  const cambi = {
+    student: (card) => card.setConfig({ vista: "colloqui", account: "luigi" }),
+    entity: (card, ent) => { ent.colloqui.entity_id = "sensor.cvv_dashboard_luigi_colloqui"; },
+    entry: (card, ent) => { ent.colloqui.attributes.entry_id = "entry_b"; },
+    year: (card) => { card._annoContesto = 2025; },
+  };
+  for (const [nome, cambia] of Object.entries(cambi)) {
+    const { card, ent } = nuovaScheda([prenotato()]);
+    const chiamate = conChiamate(card);
+    disegna(card, ent)[0].clic();
+    cambia(card, ent);
+    card._hass = { states: {}, callWS: (msg) => { chiamate.push(msg); return Promise.resolve({}); } };
+    const [riga] = disegna(card, ent);
+    assert.equal(riga.aperto, false, nome);
+    assert.equal(chiamate.length, 1, nome);
+  }
+});
+
+test("a new order of rows without an ID keeps the open state on the same row", () => {
+  const riga = (docente) => prenotato({ id: "", docente, ha_link: false });
+  const { card, ent } = nuovaScheda([riga("Docente A"), riga("Docente B")]);
+  disegna(card, ent)[0].clic();
+  // a new row comes before the two rows: each position now holds another row
+  ent.colloqui.attributes.items = [riga("Docente B"), riga("Docente A"), prenotato({ id: "", ora_inizio: "08:00" })];
+  const html = (disegna(card, ent), card.shadowRoot.innerHTML);
+  const aperte = [...html.matchAll(/aria-expanded="true">(.*?)<\/button>/gs)];
+  assert.equal(aperte.length, 1);
+  assert.match(aperte[0][1], /Docente A/);
+  assert.match(aperte[0][1], /09:00/);
+});
+
+test("two equal rows without an ID open one at a time", () => {
+  const uguale = prenotato({ id: "", ha_link: false });
+  const { card, ent } = nuovaScheda([uguale, { ...uguale }]);
+  disegna(card, ent)[1].clic();
+  assert.deepEqual(disegna(card, ent).map((r) => r.aperto), [false, true]);
+});
+
+test("a late link answer changes nothing after a context change", async () => {
+  const { card, ent } = nuovaScheda([prenotato()]);
+  let rispondi;
+  conChiamate(card, () => new Promise((r) => { rispondi = r; }));
+  const [riga] = disegna(card, ent);
+  riga.clic();
+  card._azzeraAperte();
+  rispondi({ link: "https://example.org/m", messages: [{ testo: "x", da: "docente" }] });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(riga.link.figli, undefined);
 });
