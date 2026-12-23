@@ -72,6 +72,7 @@ class _Coordinatore:
         self.async_testi_bacheca = mock.AsyncMock(return_value={"completate": 1})
         self.async_request_refresh = mock.AsyncMock()
         self.async_set_updated_data = mock.Mock()
+        self.blocco_dati = asyncio.Lock()
 
     async def async_con_accesso(self, chiamata):
         return await chiamata()

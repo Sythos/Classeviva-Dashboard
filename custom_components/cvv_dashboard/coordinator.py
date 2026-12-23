@@ -194,6 +194,11 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         )
 
     @property
+    def blocco_dati(self) -> asyncio.Lock:
+        """Lock that an update holds. Take it before the login lock."""
+        return self._lock
+
+    @property
     def first_name(self) -> str:
         return self.api.first_name
 
