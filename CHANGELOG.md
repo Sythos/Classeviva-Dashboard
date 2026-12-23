@@ -13,6 +13,11 @@ Each section has the version number and the date of the release.
 - The README now has only Italian text.
 - New tests compare the English guides, the Italian guides, and the help of the services.
 
+### Fixed
+
+- The Colloqui view now shows one row when the two portal sources contain the same booked talk.
+- The two rows merge only with the same talk ID, date, start time, and end time.
+
 ## 0.4.23 - 2026-12-23
 
 ### Changed
