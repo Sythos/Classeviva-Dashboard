@@ -14,6 +14,10 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The sensors `Media` and `Voti` have the new attribute `stato_dati`.
+  The value `conservato` shows grades from an earlier read. The value `errore` shows that no grades are available.
+- The Medie view and the Voti view now show a warning for grades from an earlier read.
+- A failed first read of the grades no longer shows as a year without grades.
 - The read service now always sends a request to the portal. A cached notice text does not mark a notice as read.
 - The read service now gives a clear error for a failed login or a timeout. The notice state does not change.
 - The card now sends the displayed school year when you open a notice of a configured year.
