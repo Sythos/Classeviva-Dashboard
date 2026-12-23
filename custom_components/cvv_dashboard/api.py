@@ -800,14 +800,13 @@ class CvvDashboardApi:
         ATTENZIONE: l'endpoint che restituisce il testo la marca anche come LETTA
         sul registro, esattamente come aprirla nell'app. Va quindi chiamato solo
         su comunicazioni gia' lette, oppure su richiesta esplicita dell'utente.
+
+        Invia sempre la richiesta, anche con il testo in cache: un testo vuol dire
+        che il portale ha confermato ora la lettura, None che non l'ha fatto.
+        La cache serve solo alle anteprime, vedi _aggiungi_testi.
         """
         if not self.token:
             await self.login()
-
-        # il pubId da solo puo' ripetersi: la cache distingue anche evtCode
-        chiave = f"{evt}/{pub}"
-        if chiave in self._testi:
-            return self._testi[chiave]
 
         path = f"/rest/v1/students/{self.student_id}/noticeboard/read/{evt}/{pub}/101"
         # La bacheca e' globale e vive sul server corrente: con un anno fissato nel
@@ -838,7 +837,8 @@ class CvvDashboardApi:
             item = body.get("item") if isinstance(body, dict) else None
             testo = item.get("text") if isinstance(item, dict) else None
             if isinstance(testo, str):
-                self._testi[chiave] = testo
+                # il pubId da solo puo' ripetersi: la cache distingue anche evtCode
+                self._testi[f"{evt}/{pub}"] = testo
                 return testo
             # nel log niente della risposta: puo' contenere testo privato
             _LOGGER.warning("Comunicazione %s: risposta senza un testo valido", pub)
