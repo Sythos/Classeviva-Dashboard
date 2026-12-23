@@ -1059,6 +1059,62 @@ class YearNotStartedTests(unittest.TestCase):
         self.assertEqual(account.card()["anno"], 2026)
 
 
+class RestGradeEvidenceTests(unittest.TestCase):
+    """A valid REST grade of the current year keeps that year after a 422."""
+
+    def _account(self):
+        account = YearNotStartedTests._account(self)
+        # the portal gives no grade page for the current year
+        account.pagine.pop((NOW, "voti"), None)
+        self.assertEqual(account.aggiorna()["anno_dati"], 2025)
+        return account
+
+    def _rifiuto_dopo(self, riga):
+        account = self._account()
+        account.risposte[(NOW, "grades")] = (200, {"grades": [riga]})
+        account.aggiorna()
+        account.risposte[(NOW, "grades")] = (422, {})
+        return account, account.aggiorna()
+
+    def test_a_valid_current_grade_prevents_the_fallback(self):
+        etichetta = {"evtDate": "2026-10-05", "displayValue": "ottimo"}
+        for riga in (
+            _voto_rest("2026-09-01", 8), _voto_rest("2027-08-31", 8), etichetta,
+        ):
+            with self.subTest(riga=riga):
+                account, data = self._rifiuto_dopo(riga)
+                self.assertEqual(data["anno_dati"], 2026)
+                self.assertEqual(data["grades"], [riga])
+                self.assertEqual(data["grades_year"], 2026)
+                self.assertEqual(data["voti_stato"], "conservato")
+                card = account.card()
+                self.assertEqual(card["anno"], 2026)
+                voti = card["entita"]["voti"]["attributes"]["items"]
+                self.assertEqual([v["data"] for v in voti], [riga["evtDate"]])
+                for risorsa in FailedRequestTests.RISORSE:
+                    self.assertNotIn((OLD, risorsa), account.rest)
+
+    def test_a_row_without_a_current_date_and_grade_is_no_proof(self):
+        for riga in (
+            _voto_rest("2025-10-23", 7),
+            _voto_rest("2026-08-31", 7),
+            _voto_rest("2027-09-01", 7),
+            _voto_rest(None, 7),
+            _voto_rest("", 7),
+            _voto_rest("2026-13-01", 7),
+            _voto_rest("2026-10-05", None),
+            _voto_rest("2026-10-05", "abc"),
+            _voto_rest("2026-10-05", True),
+            {"evtDate": "2026-10-05", "displayValue": "  "},
+        ):
+            with self.subTest(riga=riga):
+                account, data = self._rifiuto_dopo(riga)
+                self.assertIsNone(account.coordinator.api.anno_con_dati)
+                self.assertEqual(data["anno_dati"], 2025)
+                self.assertEqual(account.card()["anno"], 2025)
+                self.assertIn((OLD, "grades"), account.rest)
+
+
 class SectionYearTests(unittest.TestCase):
     """A section of the previous year does not stay under the current year."""
 
