@@ -62,6 +62,7 @@ from .const import (
 )
 from .dates import in_school_year
 from .first_read import STORE_VERSION, PrimaLettura, chiave_ambito
+from .freshness import RIUSCITE
 from .lessons import intervallo as intervallo_lezioni
 from .notes import righe_della_nota, stato_nota, trova
 from .talks import intervallo
@@ -431,6 +432,9 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         risponde, quella sezione resterebbe vuota e in dashboard i dati
         sparirebbero, per poi ricomparire solo al giro dopo. Meglio mostrare
         il dato precedente, che e' comunque quello vero.
+
+        Una sezione che tiene il dato precedente ha lo stato "conservato". Vale
+        anche per un elenco vuoto confermato da una lettura riuscita.
         """
         vecchi = self.data or {}
         errori = ("errore", "errore_dati")
@@ -469,8 +473,15 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             portale = chiave in ("note_web", "scrutini")
             if portale and data.get(f"{chiave}_stato") not in errori:
                 continue
-            if (portale or not data.get(chiave)) and vecchi.get(chiave):
-                data[chiave] = vecchi[chiave]
+            stato = f"{chiave}_stato"
+            # un elenco vuoto confermato e' un dato buono: si tiene anche lui
+            vuoto_buono = not data.get(chiave) and vecchi.get(stato) in RIUSCITE
+            if vuoto_buono or ((portale or not data.get(chiave)) and vecchi.get(chiave)):
+                # la card dice ancora perche' i colloqui non sono aggiornati
+                if chiave == "colloqui" and data.get(stato) == "errore_dati":
+                    data["colloqui_causa"] = "errore_dati"
+                data[chiave] = vecchi.get(chiave) or []
+                data[stato] = "conservato"
                 if chiave == "assenze":
                     # l'anno dell'elenco tenuto resta quello della lettura buona
                     data["assenze_anno"] = vecchi.get("assenze_anno")

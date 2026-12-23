@@ -996,7 +996,7 @@ class RetentionTests(unittest.TestCase):
     def test_coordinator_keeps_last_list_after_a_failure(self):
         testo = (_BASE / "coordinator.py").read_text(encoding="utf-8")
         self.assertIn('data.get("colloqui_stato") not in ("errore", "errore_dati")', testo)
-        self.assertIn('data[chiave] = vecchi[chiave]', testo)
+        self.assertIn('data[chiave] = vecchi.get(chiave) or []', testo)
 
 
 if __name__ == "__main__":

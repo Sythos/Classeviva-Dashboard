@@ -85,7 +85,7 @@ class DidacticsTests(unittest.TestCase):
                 account = _Account()
                 self._leggi(account, {"didacticts": [_docente()]})
                 data, totale, attributi = self._leggi(account, body, stato)
-                self.assertEqual((totale, attributi["stato_dati"]), (1, "errore"))
+                self.assertEqual((totale, attributi["stato_dati"]), (1, "conservato"))
                 self.assertEqual(data["didactics_anno"], 2026)
 
 

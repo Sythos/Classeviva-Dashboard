@@ -20,6 +20,10 @@ CVV Dashboard uses Italian labels because these are the labels in the card. The 
 | ⏱ | Assenze e Ritardi | Absences, late arrivals, and early exits of the school year, newest first. Green means justified. Red means it needs justification. **Stato non confermato** means that the register gives no clear state. The view is read-only. |
 | ☎ | Colloqui | Teacher meeting slots for today and the next 27 days. The view is read-only and is for parent accounts. A booked talk shows the **Prenotato** status. Open the row to see the details that the register returns, such as teacher, subject, date, time, place, and mode. A meeting link and messages appear only when the register returns them. If a read fails, the saved rows stay visible with a warning. The view marks them as not up to date. |
 
+If an update fails, a view keeps the data of an earlier read and shows a warning.
+The sensor attribute `stato_dati` (`stato` for Lezioni) then has the value `conservato`.
+The value `errore` shows that no good data is available.
+
 ## Agenda and Compiti dates
 
 The Agenda dates depend on the school year that the card shows. A school year is completed after 31 August.

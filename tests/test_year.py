@@ -243,16 +243,16 @@ class LessonReadTests(unittest.TestCase):
         for body in ({"error": "x"}, {"lessons": "x"}, [1], "x"):
             data = self._leggi(account, body)
             self.assertEqual(data["lezioni"], buone, body)
-            self.assertEqual(data["lezioni_stato"], "errore", body)
+            self.assertEqual(data["lezioni_stato"], "conservato", body)
             attributi = self._sensore(account)
-            self.assertEqual((attributi["anno"], attributi["stato"]), (2026, "errore"))
+            self.assertEqual((attributi["anno"], attributi["stato"]), (2026, "conservato"))
 
     def test_answer_without_usable_dates_keeps_the_last_good_list(self):
         account = _Account()
         buone = self._leggi(account, self.BUONA)["lezioni"]
         data = self._leggi(account, {"lessons": [{"evtDate": "2026-02-31"}, {}]})
         self.assertEqual(data["lezioni"], buone)
-        self.assertEqual(data["lezioni_stato"], "errore")
+        self.assertEqual(data["lezioni_stato"], "conservato")
         self.assertEqual(self._sensore(account)["items"], buone)
 
     def test_mixed_answer_keeps_the_usable_rows(self):
@@ -303,7 +303,7 @@ class SavedAgendaTests(unittest.TestCase):
         del account.pagine[(NOW, "agenda")]
         for _ in range(2):
             dati = account.aggiorna()
-            self.assertEqual(dati["agenda_stato"], "errore")
+            self.assertEqual(dati["agenda_stato"], "conservato")
             for campo in ("agenda", "agenda_anno", "agenda_fonte"):
                 self.assertEqual(dati[campo], prima[campo])
 
@@ -353,12 +353,14 @@ class StaleStatusTests(unittest.TestCase):
         dopo = self._stati(account)
         for chiave in ("agenda", "compiti"):
             self.assertEqual(prima[chiave]["stato_dati"], "ok", chiave)
-            self.assertEqual(dopo[chiave]["stato_dati"], "errore", chiave)
+            self.assertEqual(dopo[chiave]["stato_dati"], "conservato", chiave)
             for campo in ("items", "anno", "fonte"):
                 self.assertEqual(dopo[chiave][campo], prima[chiave][campo], (chiave, campo))
         # only the status changes in the sensor: this change redraws the card
         sensore = self._sensore(account)
-        self.assertEqual((prima_sensore["stato_dati"], sensore["stato_dati"]), ("ok", "errore"))
+        self.assertEqual(
+            (prima_sensore["stato_dati"], sensore["stato_dati"]), ("ok", "conservato")
+        )
         self.assertEqual(sensore["items"], prima_sensore["items"])
 
         account.pagine[(NOW, "agenda")] = [self.EVENTO]
@@ -380,7 +382,7 @@ class StaleStatusTests(unittest.TestCase):
         account.aggiorna()
         account.coordinator.last_update_success = False
         for chiave, attributi in self._stati(account).items():
-            self.assertEqual(attributi["stato_dati"], "errore", chiave)
+            self.assertEqual(attributi["stato_dati"], "conservato", chiave)
             self.assertTrue(attributi["items"], chiave)
 
     def test_invalid_portal_row_keeps_the_agenda_copy_in_the_card(self):
@@ -439,7 +441,7 @@ class StaleStatusTests(unittest.TestCase):
         account.aggiorna()
         del account.pagine[(NOW, "agenda")]
         account.aggiorna()
-        self.assertEqual(self._stati(account)["compiti"]["stato_dati"], "errore")
+        self.assertEqual(self._stati(account)["compiti"]["stato_dati"], "conservato")
 
 
 class SharedFirstReadTests(unittest.TestCase):
@@ -733,7 +735,7 @@ class NoticeboardStateTests(unittest.TestCase):
                 data = account.aggiorna()
                 bacheca = self._bacheca(account)
                 self.assertTrue(data["voti"])
-                self.assertEqual(data["noticeboard_stato"], "errore")
+                self.assertEqual(data["noticeboard_stato"], "conservato")
                 self.assertEqual([c["pubId"] for c in data["noticeboard"]], [1])
                 self.assertEqual(bacheca["state"], 1)
                 self.assertTrue(bacheca["attributes"]["obsoleto"])
@@ -824,7 +826,7 @@ class NoticeboardStateTests(unittest.TestCase):
                     {"pubId": 2, "pubDT": "2026-10-07T08:00:00", "text": testo},
                 ]})
                 data = account.aggiorna()
-                self.assertEqual(data["noticeboard_stato"], "errore")
+                self.assertEqual(data["noticeboard_stato"], "conservato")
                 bacheca = account.card()["entita"]["bacheca"]
                 self.assertEqual([i["pub_id"] for i in bacheca["attributes"]["items"]], [1])
                 # a value already in memory does not reach len() or the slice
@@ -854,11 +856,11 @@ class NoticeboardStateTests(unittest.TestCase):
                 account.risposte[(NOW, "noticeboard")] = risposta
                 data = account.aggiorna()
                 bacheca = self._bacheca(account)
-                self.assertEqual(data["noticeboard_stato"], "errore")
+                self.assertEqual(data["noticeboard_stato"], "conservato")
                 self.assertEqual(len(bacheca["attributes"]["items"]), 1)
                 self.assertEqual(bacheca["state"], 1)
                 self.assertTrue(bacheca["attributes"]["obsoleto"])
-                self.assertEqual(bacheca["attributes"]["stato_dati"], "errore")
+                self.assertEqual(bacheca["attributes"]["stato_dati"], "conservato")
 
     def test_a_later_valid_answer_replaces_the_retained_list(self):
         account = _Account()
@@ -1256,7 +1258,7 @@ class AbsenceStateTests(unittest.TestCase):
         self.assertEqual(dopo["assenze"], prima["assenze"])
         self.assertEqual(dopo["assenze_anno"], 2026)
         attributi = self._attributi(account)
-        self.assertEqual(attributi["stato_dati"], "errore")
+        self.assertEqual(attributi["stato_dati"], "conservato")
         self.assertEqual(len(attributi["items"]), 1)
         # a later valid answer replaces the stale list
         account.risposte[self.CHIAVE] = (200, {"events": []})
@@ -1270,7 +1272,7 @@ class AbsenceStateTests(unittest.TestCase):
         account.risposte[self.CHIAVE] = (200, {"events": [None]})
         dopo = account.aggiorna()
         self.assertEqual(dopo["assenze"], prima["assenze"])
-        self.assertEqual(self._attributi(account)["stato_dati"], "errore")
+        self.assertEqual(self._attributi(account)["stato_dati"], "conservato")
 
     def test_an_unknown_state_is_counted_apart(self):
         account = _Account()
