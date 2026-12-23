@@ -30,9 +30,6 @@ Each section has the version number and the date of the release.
 - The help of the card editor now agrees with the year selection of the card.
 - The README and the guides now give the correct rule for a year menu with one year.
   They also explain an unavailable saved year and a year without its own sensor.
-
-### Fixed
-
 - The Colloqui view now shows one row when the two portal sources contain the same booked talk.
 - The two rows merge only with the same talk ID, date, start time, and end time.
 - The noticeboard services and the attachment downloads now obey the login pause after a 422 answer.
