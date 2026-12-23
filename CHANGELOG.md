@@ -27,6 +27,9 @@ Each section has the version number and the date of the release.
 - The card now updates all these sections after a change outside the limits of the sensors.
 - The Agenda card now updates after a change outside the 50 events of the sensor.
   It also updates after a change at the end of a long note.
+- The help of the card editor now agrees with the year selection of the card.
+- The README and the guides now give the correct rule for a year menu with one year.
+  They also explain an unavailable saved year and a year without its own sensor.
 
 ### Fixed
 

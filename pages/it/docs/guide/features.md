@@ -96,10 +96,12 @@ Il valore `vista` `combo` mostra tutte le viste disponibili. Il valore `note` ap
 Il selettore dell'anno segue queste regole:
 
 - Compare quando il menu ha più di un anno.
-- Con un solo anno, compare solo se hai impostato o salvato un anno diverso.
+- Con un solo anno, compare solo se `anno_scolastico` imposta un anno diverso e il browser non ha una scelta salvata.
 - Senza alcun anno, non compare.
 - `anno_scolastico` imposta l'anno di partenza e non disattiva il selettore.
 - `selettore_anno: false` nasconde il selettore.
+- Un anno salvato non disponibile diventa **Automatico**.
+- Un anno supportato senza un proprio sensore Voti viene caricato quando lo selezioni.
 
 La scelta resta nel browser. Ogni studente ha una scelta separata. Leggi [Anno scolastico](school-year.md#quando-la-card-mostra-il-menu-dellanno) per tutte le condizioni.
 
