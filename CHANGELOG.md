@@ -49,6 +49,7 @@ Each section has the version number and the date of the release.
   The view shows that the data are unavailable or possibly old.
 - The Bacheca card now shows **Carica testi** when a valid notice has only a saved text.
 - The button does not count archived notices or repeated titles. The portal cannot give their text.
+- Colloqui and Bacheca rows with the same ID now open and close independently.
 
 ## 0.4.23 - 2026-12-23
 
