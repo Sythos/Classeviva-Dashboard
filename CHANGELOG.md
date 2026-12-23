@@ -42,6 +42,8 @@ Each section has the version number and the date of the release.
 - A 422 answer now removes the token of each school year of the account.
   A historical year cannot restore an old token.
 - A new login try inside a request now obeys the login pause.
+- A card view no longer shows an empty list for a missing or unavailable sensor.
+  The view shows that the data are unavailable or possibly old.
 - The Bacheca card now shows **Carica testi** when a valid notice has only a saved text.
 - The button does not count archived notices or repeated titles. The portal cannot give their text.
 
