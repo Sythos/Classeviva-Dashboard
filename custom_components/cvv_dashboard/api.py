@@ -60,6 +60,7 @@ from .const import (
     BASE_HOST,
     TESTO_LOGIN_IN_PAUSA,
     USER_AGENT,
+    voto_in_scala,
 )
 from .absences import normalizza as normalizza_assenze
 from .absences import valido as assenze_valide
@@ -211,10 +212,10 @@ _TESTI_AGENDA = (
 )
 
 
-def numero_voto(valore) -> float | None:
-    """Number of a REST grade value, or None if the value is not a safe number.
+def _numero_sicuro(valore) -> float | None:
+    """Number of a REST value, or None if the value is not a safe number.
 
-    A boolean, a non-finite number, and a number out of range are not grades.
+    A boolean, a non-finite number, and a very large number are not safe.
     """
     if isinstance(valore, bool):
         return None
@@ -226,6 +227,15 @@ def numero_voto(valore) -> float | None:
     return numero if abs(numero) <= _LIMITE_VOTO else None
 
 
+def numero_voto(valore) -> float | None:
+    """Number of a REST grade for values and averages, or None.
+
+    A safe number outside the school scale keeps its row, but it has no value.
+    """
+    numero = _numero_sicuro(valore)
+    return None if numero is None else voto_in_scala(numero)
+
+
 def _valori_validi(voce: dict) -> bool:
     """True if the values of a REST grade are safe. Absent or null values are permitted.
 
@@ -233,11 +243,11 @@ def _valori_validi(voce: dict) -> bool:
     """
     mostrato = voce.get("displayValue")
     decimale = voce.get("decimalValue")
-    if not (mostrato is None or isinstance(mostrato, str) or numero_voto(mostrato) is not None):
+    if not (mostrato is None or isinstance(mostrato, str) or _numero_sicuro(mostrato) is not None):
         return False
     if decimale is None or (isinstance(decimale, str) and not decimale.strip()):
         return True
-    return numero_voto(decimale) is not None
+    return _numero_sicuro(decimale) is not None
 
 
 def _voto_valido(voce) -> bool:
@@ -259,8 +269,8 @@ def voto_prova_anno(voce, anno: int) -> bool:
         return False
     mostrato = voce.get("displayValue")
     return (
-        numero_voto(voce.get("decimalValue")) is not None
-        or numero_voto(mostrato) is not None
+        _numero_sicuro(voce.get("decimalValue")) is not None
+        or _numero_sicuro(mostrato) is not None
         or (isinstance(mostrato, str) and bool(mostrato.strip()))
     )
 
@@ -894,6 +904,9 @@ class CvvDashboardApi:
         Invia sempre la richiesta, anche con il testo in cache: un testo vuol dire
         che il portale ha confermato ora la lettura, None che non l'ha fatto.
         La cache serve solo alle anteprime, vedi _aggiungi_testi.
+
+        Il server successivo si prova solo dopo un rifiuto (4xx). Dopo un esito
+        incerto il registro puo' aver gia' ricevuto la lettura: non si ripete.
         """
         if not self.token:
             await self.login()
@@ -913,15 +926,17 @@ class CvvDashboardApi:
                 async with self._session.post(
                     f"https://{host}{path}", headers=self._headers(token)
                 ) as resp:
-                    if resp.status != 200:
+                    if 400 <= resp.status < 500:
                         continue
+                    if resp.status != 200:
+                        return None
                     body = await resp.json(content_type=None)
             except aiohttp.ClientError as err:
                 _LOGGER.debug("Lettura comunicazione %s fallita su %s: %s", pub, host, err)
-                continue
+                return None
             except ValueError:
                 _LOGGER.warning("Comunicazione %s: la risposta non e' JSON", pub)
-                continue
+                return None
 
             # HTTP 200 non garantisce la forma: si controlla ogni livello.
             item = body.get("item") if isinstance(body, dict) else None
@@ -930,6 +945,7 @@ class CvvDashboardApi:
                 return testo
             # nel log niente della risposta: puo' contenere testo privato
             _LOGGER.warning("Comunicazione %s: risposta senza un testo valido", pub)
+            return None
         return None
 
     def ricorda_testo(self, voce: dict, testo: str) -> None:

@@ -59,6 +59,46 @@ class ParserTest(unittest.TestCase):
         self.assertNotIn("data_registrazione", voto)
 
 
+class NumericGradeTest(unittest.TestCase):
+    def test_valid_grades_keep_their_value(self):
+        casi = {
+            "0": 0, "10": 10, "6.5": 6.5, "6,75": 6.75, "7½": 7.5,
+            "6+": 6.25, "6-": 5.75, "10-": 9.75, "0+": 0.25,
+        }
+        for testo, atteso in casi.items():
+            with self.subTest(testo=testo):
+                self.assertEqual(web.voto_a_numero(testo), atteso)
+
+    def test_invalid_numbers_and_letters_have_no_value(self):
+        casi = (
+            "NaN", "nan+", "Infinity", "+Infinity", "-Infinity", "inf", "1e999", "-1e999",
+            "1e308", "-1", "11", "99", "10.001", "-0.25",
+            # a modifier cannot leave the scale or repair a base value outside it
+            "10+", "10½", "0-", "10.25-", "-0.25+", "b", "nv", "",
+        )
+        for testo in casi:
+            with self.subTest(testo=testo):
+                self.assertIsNone(web.voto_a_numero(testo))
+
+    def test_averages_use_only_values_on_the_scale(self):
+        pagina = '<li><a href="#S1">Primo</a></li>' + "".join(
+            _pagina().replace("<p>7</p>", f"<p>{testo}</p>")
+            for testo in ("0", "7½", "NaN", "Infinity", "1e999", "99", "10+", "b")
+        )
+        voti = web.parse_voti(pagina, 2026)["voti"]
+        self.assertEqual(len(voti), 8)
+        medie = web.calcola_medie(voti)
+        self.assertEqual(medie["media"], 3.75)
+        self.assertEqual([m["media"] for m in medie["medie_materia"]], [3.75])
+        self.assertEqual(medie["medie_periodo"], {"Primo": 3.75})
+
+    def test_only_invalid_values_give_no_average(self):
+        voti = web.parse_voti(_pagina().replace("<p>7</p>", "<p>NaN</p>"), 2026)["voti"]
+        self.assertEqual(
+            web.calcola_medie(voti), {"media": None, "medie_materia": [], "medie_periodo": {}}
+        )
+
+
 class DateTest(unittest.TestCase):
     def _leggi(self, data_breve, anno=2026, voto="7"):
         pagina = _pagina().replace("14/12", data_breve).replace("<p>7</p>", f"<p>{voto}</p>")

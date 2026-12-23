@@ -126,6 +126,17 @@ class GradeRowTests(_Base):
                 entita = account.card()["entita"]
                 self.assertEqual((entita["voti"]["state"], entita["media"]["state"]), (1, 7))
 
+    def test_numbers_outside_the_scale_stay_without_a_value(self):
+        fuori = [{**VOTO, "decimalValue": v} for v in (-0.25, 10.25, "99")]
+        zero = {**VOTO, "decimalValue": 0}
+        account, data = self._aggiorna(voti={"grades": [*fuori, zero, VOTO]})
+        self.assertEqual(data["grades"], [*fuori, zero, VOTO])
+        self.assertEqual(data["media"], 3.5)
+        numero, voci = self._voti(account)
+        self.assertEqual(numero, 5)
+        self.assertEqual([v["valore"] for v in voci], [None, None, None, 0, 7])
+        self.assertEqual(account.card()["entita"]["media"]["state"], 3.5)
+
     def test_numeric_text_and_judgment_stay(self):
         testo = {**VOTO, "decimalValue": "6.5", "displayValue": "6½"}
         giudizio = {**VOTO, "decimalValue": None, "displayValue": "Buono"}
