@@ -14,9 +14,12 @@ Each section has the version number and the date of the release.
 - New tests compare the English guides, the Italian guides, and the help of the services.
 - The guides now explain the received date of a grade and its limits.
 - The Agenda sensor has the new attribute `agenda_revisione`. It changes when the Agenda data of the card changes.
+- The Voti, Bacheca, Note, Scrutini, Colloqui, and Assenze sensors have a new revision attribute.
+  The attribute changes when the card data of the sensor changes.
 
 ### Fixed
 
+- The card now updates all these sections after a change outside the limits of the sensors.
 - The Agenda card now updates after a change outside the 50 events of the sensor.
   It also updates after a change at the end of a long note.
 
