@@ -24,7 +24,8 @@ def _author(voce: dict) -> str:
 def _date(value, giornata_intera: bool = True) -> str | None:
     """Return "YYYY-MM-DD" when the full value is a real date, else None.
 
-    A due date or an assignment date is a day: it keeps the written day.
+    A due date or a publication date ("assignmentDate") is a day: it keeps the written day.
+    Each homework row has its publication date in this format.
     """
     data = data_agenda(value, giornata_intera)
     return data[:10] if data else None
@@ -122,6 +123,7 @@ def normalizza(
                 "homeworkId": identificativo,
                 "tipo": TIPO_COMPITI,
                 "authorName": _author(voce),
+                "assignmentDate": _date(voce.get("assignmentDate")),
             }
         )
         eventi.append(evento)
