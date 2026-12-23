@@ -96,6 +96,22 @@ class MatchTests(unittest.TestCase):
             c = _coordinatore([_rest("Gita")], {"gita": righe})
             self.assertEqual(self._esegui(c), 0)
 
+    def test_the_portal_text_replaces_a_cached_text(self):
+        voce = {**_rest("Gita", "vecchio"), "pubId": 1, "pubDT": "2026-10-01",
+                "testo_da_cache": True}
+        c = _coordinatore([voce], {"gita": ["nuovo"]})
+        self.assertEqual(self._esegui(c), 1)
+        self.assertEqual(voce["text"], "nuovo")
+        self.assertFalse(voce["readStatus"])
+        # the next refresh does not bring the old text back
+        self.assertEqual(list(c.api._testi.values()), ["nuovo"])
+
+    def test_the_same_portal_text_keeps_the_cached_format(self):
+        voce = {**_rest("Gita", "uno\ndue"), "testo_da_cache": True}
+        c = _coordinatore([voce], {"gita": ["uno due"]})
+        self.assertEqual(self._esegui(c), 0)
+        self.assertEqual(voce["text"], "uno\ndue")
+
     def test_the_read_state_does_not_change(self):
         c = _coordinatore([_rest("Gita")], {"gita": ["testo"]})
         self._esegui(c)
