@@ -171,6 +171,39 @@ class AgendaRowTests(_Base):
         self.assertEqual(len(data["agenda"]), 1)
 
 
+COMPITO = {"evtDatetimeBegin": "2999-10-06T08:00:00", "evtCode": "AGHW"}
+DATE_ERRATE = (None, "", "abc", "2026-02-30", "2026-10-01 junk", 5, True, {"x": 1}, ["2026-10-01"])
+
+
+class HomeworkDateTests(_Base):
+    def _compiti(self, righe):
+        account, data = self._aggiorna(agenda={"agenda": righe})
+        compiti = sensor.compiti_per_card(
+            sensor.normalizza_compiti(data.get("compiti"), data.get("agenda"))
+        )
+        return account, compiti
+
+    def test_invalid_publication_date_is_absent(self):
+        valida = {**COMPITO, "evtId": 2, "assignmentDate": "2026-10-01T09:00:00"}
+        for valore in DATE_ERRATE:
+            with self.subTest(valore=valore):
+                _, compiti = self._compiti([{**COMPITO, "evtId": 1, "assignmentDate": valore}, valida])
+                self.assertEqual([c["pubblicato"] for c in compiti], [None, "2026-10-01"])
+                self.assertEqual({c["inizio"] for c in compiti}, {COMPITO["evtDatetimeBegin"]})
+
+    def test_missing_publication_date_is_absent(self):
+        _, compiti = self._compiti([COMPITO])
+        self.assertEqual([c["pubblicato"] for c in compiti], [None])
+
+    def test_invalid_end_date_keeps_the_row(self):
+        for chiave in ("evtDatetimeEnd", "evtDateEnd"):
+            for valore in DATE_ERRATE:
+                with self.subTest(chiave=chiave, valore=valore):
+                    _, compiti = self._compiti([{**COMPITO, chiave: valore}])
+                    atteso = valore if valore == "2026-10-01" else COMPITO["evtDatetimeBegin"]
+                    self.assertEqual([c["fine"] for c in compiti], [atteso])
+
+
 NOTA = {"evtDate": "2026-10-07", "evtText": "Testo", "authorName": "Docente"}
 
 
