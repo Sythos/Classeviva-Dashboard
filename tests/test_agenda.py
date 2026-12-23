@@ -242,8 +242,16 @@ class AgendaDateTests(unittest.TestCase):
             # a different due date stays, without the time of another day
             ({"evtDatetimeBegin": inizio, "expiryDate": "2026-10-12"}, "2026-10-12"),
             ({"expiryDate": "2026-10-07T00:00:00+05:00"}, "2026-10-07"),
-            # an all-day row keeps the written day
-            ({"evtDatetimeBegin": inizio, "isFullDay": True}, "2026-10-07T23:30:00+00:00"),
+            # an all-day row keeps the written day, without a time
+            ({"evtDatetimeBegin": inizio, "isFullDay": True}, "2026-10-07"),
+            # a due time with an offset changes together with its day
+            ({"evtDatetimeBegin": inizio, "expiryTime": "23:30:00+00:00"},
+             "2026-10-08T01:30:00+02:00"),
+            ({"expiryDate": "2026-10-07", "expiryTime": "23:30:00+00:00"},
+             "2026-10-08T01:30:00+02:00"),
+            # a due time without an offset is already local time
+            ({"evtDatetimeBegin": inizio, "expiryTime": "12:00"}, "2026-10-08T12:00:00"),
+            ({"expiryDate": "2026-10-07", "expiryTime": "23:30"}, "2026-10-07T23:30:00"),
         ):
             with self.subTest(riga=riga):
                 evento = homeworks.normalizza([dict(riga, homeworkDesc="x")])[0]
