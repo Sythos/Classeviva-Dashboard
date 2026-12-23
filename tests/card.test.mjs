@@ -2167,3 +2167,111 @@ test("a shared notice ID does not stay expanded for another account entry", () =
   assert.match(card._vistaBacheca(ent("entry_a")), />Riduci</);
   assert.match(card._vistaBacheca(ent("entry_b")), />Leggi tutto</);
 });
+
+/** callWS with promises that the test settles in the order it needs. */
+function chiamateControllate() {
+  const chiamate = [];
+  const callWS = (msg) => new Promise((rispondi, fallisci) => chiamate.push({ msg, rispondi, fallisci }));
+  return { chiamate, callWS };
+}
+
+const attendiRisposte = () => new Promise((r) => setImmediate(r));
+const risposta = (nome) => ({ ...RISPOSTA, nome });
+
+/** Card that requests A, then B, then A again: the two A requests have the same fingerprint. */
+function cardConDueRichiesteUguali() {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const { chiamate, callWS } = chiamateControllate();
+  const hass = hassCon(callWS);
+  const altro = { ...sensoreVoti(), entity_id: "sensor.cvv_dashboard_luca_voti" };
+  hass.states[altro.entity_id] = altro;
+  card.setConfig({ account: "mario" });
+  card.hass = hass;
+  card.setConfig({ account: "luca" });
+  card.setConfig({ account: "mario" });
+  assert.equal(chiamate.length, 3);
+  assert.equal(chiamate[0].msg.entity_id, chiamate[2].msg.entity_id);
+  return { card, hass, chiamate };
+}
+
+test("an old success does not replace the data of a newer request", async () => {
+  const { card, chiamate } = cardConDueRichiesteUguali();
+  chiamate[2].rispondi(risposta("Nuovo"));
+  await attendiRisposte();
+  chiamate[0].rispondi(risposta("Vecchio"));
+  await attendiRisposte();
+  assert.equal(card._nome, "Nuovo");
+});
+
+test("an old error does not clear a newer successful result", async () => {
+  const { card, chiamate } = cardConDueRichiesteUguali();
+  chiamate[2].rispondi(risposta("Nuovo"));
+  await attendiRisposte();
+  const pagina = card.shadowRoot.innerHTML;
+  chiamate[0].fallisci(new Error("old"));
+  await attendiRisposte();
+  assert.equal(card._nome, "Nuovo");
+  assert.notEqual(card._datiEntita, null);
+  assert.equal(card.shadowRoot.innerHTML, pagina);
+});
+
+test("an old answer that arrives first does not change the pending request", async () => {
+  for (const chiudi of [(c) => c.rispondi(risposta("Vecchio")), (c) => c.fallisci(new Error("old"))]) {
+    const { card, hass, chiamate } = cardConDueRichiesteUguali();
+    chiudi(chiamate[0]);
+    await attendiRisposte();
+    assert.match(card.shadowRoot.innerHTML, /Caricamento anno/);
+    // the same fingerprint sends no duplicate request
+    card.hass = hass;
+    assert.equal(chiamate.length, 3);
+    chiamate[2].rispondi(risposta("Nuovo"));
+    await attendiRisposte();
+    assert.equal(card._nome, "Nuovo");
+    card.hass = hass;
+    assert.equal(chiamate.length, 3);
+  }
+});
+
+test("a sensor that returns after a short absence is requested again", async () => {
+  for (const config of [{}, { anno_scolastico: "26/27" }]) {
+    const { contesto, definiti } = nuovoContesto();
+    carica(contesto);
+    const card = new (definiti.get("cvv-dashboard-card"))();
+    const { chiamate, callWS } = chiamateControllate();
+    const hass = hassCon(callWS);
+    card.setConfig(config);
+    card.hass = hass;
+    card.hass = { states: {}, callWS };
+    card.hass = hass;
+    assert.equal(chiamate.length, 2);
+    chiamate[1].rispondi(risposta("Nuovo"));
+    await attendiRisposte();
+    chiamate[0].fallisci(new Error("old"));
+    await attendiRisposte();
+    assert.equal(card._nome, "Nuovo");
+    assert.notEqual(card._datiEntita, null);
+  }
+});
+
+test("a year that is not available for a short time is requested again", async () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const { chiamate, callWS } = chiamateControllate();
+  const voti = sensoreVoti();
+  const passato = { ...sensoreVoti(), entity_id: "sensor.cvv_dashboard_mario_voti_2", attributes: { anno: "25/26" } };
+  const completo = { states: { [voti.entity_id]: voti, [passato.entity_id]: passato }, callWS };
+  card.setConfig({ anno_scolastico: "26/27" });
+  card.hass = completo;
+  chiamate[0].rispondi({ ...RISPOSTA, anni: [2025] });
+  await attendiRisposte();
+  const aggiornato = { ...voti, last_updated: "2026-10-02T10:00:00Z" };
+  const nuovo = { states: { ...completo.states, [voti.entity_id]: aggiornato }, callWS };
+  card.hass = nuovo;
+  card.hass = { states: { [passato.entity_id]: passato }, callWS };
+  assert.match(card.shadowRoot.innerHTML, /non configurato/);
+  card.hass = nuovo;
+  assert.equal(chiamate.length, 3);
+});
