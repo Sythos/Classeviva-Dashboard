@@ -542,6 +542,16 @@ class CvvDashboardApi:
             ))
         return piani
 
+    def piani_di(self, anno: int | None) -> list[tuple[str, int | None, bool]]:
+        """Piano dell'anno indicato; senza anno vale il primo di `piani_anno`.
+
+        L'elenco e' vuoto se il portfolio non conferma l'anno.
+        """
+        if anno is None:
+            return self.piani_anno()[:1]
+        host = self.host_anno(anno, self.newest_yy, self.server)
+        return [(host, anno, host != self.server)] if host else []
+
     def piani_dati(self) -> list[tuple[str, int | None, bool]]:
         """Piani per i dati della scheda: l'anno concluso solo se il nuovo non e' partito."""
         piani = self.piani_anno()
