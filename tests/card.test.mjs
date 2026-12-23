@@ -828,6 +828,28 @@ test("a saved choice wins over the fixed year", () => {
   assert.equal(annoDelMenu(card).valore, "2026");
 });
 
+test("one year in use needs no year menu", () => {
+  const card = cardAnni({});
+  card._anniServer = [];
+  assert.equal(card._htmlSelettore(), "");
+});
+
+test("one year with a different fixed year keeps the year menu", () => {
+  const card = cardAnni({ anno_scolastico: "20/21" });
+  card._anniServer = [];
+  const { html, valore } = annoDelMenu(card);
+  assert.equal(valore, "2020");
+  assert.deepEqual([...html.matchAll(/<option value="(\w+)"/g)].map((x) => x[1]), ["auto", "2026", "2020"]);
+});
+
+test("without any school year there is no year menu", () => {
+  const card = cardAnni({});
+  card._anniServer = [];
+  delete card._hass.states["sensor.cvv_dashboard_mario_voti"].attributes.anno;
+  assert.equal(card._selezionaAnno(), null);
+  assert.equal(card._htmlSelettore(), "");
+});
+
 function cardAvvio(config, salvato, callWS) {
   const { contesto, definiti } = nuovoContesto();
   contesto.localStorage.getItem = () => salvato;

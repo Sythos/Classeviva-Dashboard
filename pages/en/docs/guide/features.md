@@ -67,10 +67,18 @@ The `vista` value `combo` shows all available views. The value `note` opens **An
 | **Solo da leggere** | Show unread notices in Bacheca. |
 | **Carica testi** | Load missing notice text. This does not mark the notices as read. |
 | **Aggiorna** | Request a data refresh. |
-| **Automatico** | Follow the current school year. |
+| **Automatico** | Select the school year of today's date. If the year menu does not have it, select the latest year in the menu. |
 | **Mostra nel menu laterale** | Add the CVV Dashboard panel to the Home Assistant sidebar. |
 
-The year selector appears when more than one year is available. The selection stays in the browser. Each student has a separate selection.
+The year selector follows these rules:
+
+- It appears when the menu has more than one year.
+- With one year, it appears only if you set or saved a different year.
+- With no year, it does not appear.
+- `anno_scolastico` sets the start year and does not disable the selector.
+- `selettore_anno: false` hides the selector.
+
+The selection stays in the browser. Each student has a separate selection. Read [School year](school-year.md#when-the-card-shows-the-year-menu) for all conditions.
 
 ## Update alert
 

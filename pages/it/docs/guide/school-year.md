@@ -36,7 +36,7 @@ La configurazione e le opzioni rifiutano tutti gli altri anni. Una voce già esi
 
 ## Seleziona un altro anno
 
-Il menu dell'anno compare quando la card può usare più di un anno. Seleziona un anno disponibile, per esempio `25/26`. La scelta resta nel browser.
+Seleziona un anno disponibile nel menu dell'anno, per esempio `25/26`. La scelta resta nel browser.
 
 <figure markdown>
   ![Il menu dell'anno scolastico con l'opzione automatica e gli anni disponibili.](../assets/images/selettore_anno.jpeg)
@@ -53,9 +53,33 @@ Puoi usare uno di questi formati nella configurazione:
 - `2025/2026`
 - `25` per un anno scolastico che inizia nel 2025
 
+## Quando la card mostra il menu dell'anno
+
+Il menu ha gli anni dei sensori Voti dello studente e gli anni supportati che arrivano da ClasseViva. **Automatico** mostra l'anno che seleziona, per esempio `Automatico (26/27)`.
+
+| Condizione | Menu dell'anno |
+|---|---|
+| Il menu ha più di un anno. | La card mostra il menu. |
+| Il menu ha un solo anno e la card usa quell'anno. | La card nasconde il menu. Mostra l'anno dei dati accanto al titolo. |
+| Il menu ha un solo anno, ma hai impostato o salvato un anno diverso. | La card mostra **Automatico**, l'unico anno e l'anno diverso. Usa il menu per lasciare quell'anno. |
+| `selettore_anno` è `false`. | La card nasconde il menu. |
+
+### ClasseViva non restituisce alcun anno
+
+Se ClasseViva non restituisce alcun anno, il menu ha solo gli anni dei sensori Voti. La card non aggiunge altri anni. A questi anni si applicano le regole della tabella.
+
+Se anche i sensori Voti non hanno un anno scolastico, la card non mostra il menu dell'anno:
+
+- Senza `anno_scolastico`, la card mostra i dati dei sensori senza un anno scolastico.
+- Con `anno_scolastico`, la card mostra un messaggio. Il messaggio dice che la selezione dell'anno richiede un sensore Voti con l'anno scolastico.
+
+Se imposti un anno che non ha un sensore Voti, ClasseViva non può confermarlo. La card mostra un messaggio e nessun dato per quell'anno.
+
 ## Imposta un anno fisso su una card
 
-Imposta `anno_scolastico` sull'anno che la card deve usare. Imposta `selettore_anno` su `false` per nascondere il menu dell'anno:
+Imposta `anno_scolastico` sull'anno che la card deve usare all'avvio. Questa opzione non disattiva il menu dell'anno. Una scelta nel menu, anche **Automatico**, ha la precedenza su questa opzione. Il browser conserva la scelta.
+
+Imposta `selettore_anno` su `false` per nascondere il menu dell'anno. La card usa allora solo `anno_scolastico` e ignora una scelta salvata:
 
 ~~~yaml
 type: custom:cvv-dashboard-card
@@ -66,6 +90,10 @@ selettore_anno: false
 
 Lascia il selettore attivo se vuoi cambiare anno dalla card.
 
+Se `selettore_anno` è `false` e non imposti `anno_scolastico`, la card usa l'ultimo anno dei sensori Voti. Questo anno può essere diverso dall'anno della data di oggi.
+
+Se la card non può usare l'anno fisso, mostra un messaggio. Non mostra i dati di un anno diverso.
+
 ## Più studenti
 
-Il browser conserva una scelta dell'anno separata per ogni studente, anche nel pannello a tutto schermo. Se l'anno salvato non è disponibile per uno studente, la card usa **Automatico**. Aggiungi una voce di integrazione separata per un account e un anno solo se vuoi sensori e calendari distinti.
+Il browser conserva una scelta dell'anno separata per ogni studente, anche nel pannello a tutto schermo. Se l'anno salvato non è disponibile per uno studente, la card usa **Automatico**, anche quando hai impostato `anno_scolastico`. Aggiungi una voce di integrazione separata per un account e un anno solo se vuoi sensori e calendari distinti.
