@@ -1133,6 +1133,76 @@ function statiStudenti(ordine) {
   return stati;
 }
 
+const TIPI_CARD = {
+  media: "media", voti: "voti", bacheca: "bacheca", agenda: "agenda", note: "note",
+  scrutini: "scrutini", colloqui: "colloqui", assenze: "assenze_e_ritardi",
+};
+
+/** Sensors of one student. The sensor whose type does not agree with the name is first, or last. */
+function statiNomeAmbiguo(studente, sbagliatoPrima) {
+  const sbagliato = { votini: "media", median: "voti", note: "media" }[studente];
+  const tipi = Object.values(TIPI_CARD).filter((t) => t !== sbagliato);
+  if (sbagliatoPrima) tipi.unshift(sbagliato);
+  else tipi.push(sbagliato);
+  return Object.fromEntries(tipi.map((tipo) => {
+    const id = `sensor.cvv_dashboard_${studente}_${tipo}`;
+    return [id, { entity_id: id, state: "7", last_updated: "2026-10-01T10:00:00Z", attributes: { anno: "26/27" } }];
+  }));
+}
+
+for (const studente of ["votini", "median", "note"]) {
+  for (const sbagliatoPrima of [true, false]) {
+    const ordine = sbagliatoPrima ? "first" : "last";
+    test(`the name ${studente} does not change the sensor type (wrong type ${ordine})`, async () => {
+      const { contesto, definiti } = nuovoContesto();
+      carica(contesto);
+      const stati = statiNomeAmbiguo(studente, sbagliatoPrima);
+      const voti = `sensor.cvv_dashboard_${studente}_voti`;
+      for (const config of [{}, { account: studente }]) {
+        const richieste = [];
+        const card = new (definiti.get("cvv-dashboard-card"))();
+        card.setConfig(config);
+        card.hass = {
+          states: stati,
+          callWS: (msg) => { richieste.push(msg); return Promise.resolve(RISPOSTA); },
+        };
+        await new Promise((r) => setImmediate(r));
+        assert.equal(richieste[0].entity_id, voti);
+        assert.equal(card._sensoreVoti().entity_id, voti);
+        const trovate = card._entita();
+        for (const [chiave, tipo] of Object.entries(TIPI_CARD)) {
+          assert.equal(trovate[chiave].entity_id, `sensor.cvv_dashboard_${studente}_${tipo}`);
+        }
+      }
+    });
+  }
+}
+
+test("a sensor of a different type does not add a school year", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const stati = statiNomeAmbiguo("votini", true);
+  stati["sensor.cvv_dashboard_votini_media"].attributes.anno = "24/25";
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({ account: "votini" });
+  card._hass = { states: stati };
+  assert.deepEqual([...card._elencoAnni().map((x) => x.anno)], [2026]);
+});
+
+test("explicit sensor IDs and IDs with a number suffix still work", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const stati = {};
+  for (const id of ["sensor.registro_voti_di_casa", "sensor.cvv_dashboard_mario_media_2"]) {
+    stati[id] = { entity_id: id, state: "7", attributes: {} };
+  }
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({ voti: "sensor.registro_voti_di_casa" });
+  card._hass = { states: stati };
+  assert.equal(card._entita().voti.entity_id, "sensor.registro_voti_di_casa");
+  assert.equal(card._entita().media.entity_id, "sensor.cvv_dashboard_mario_media_2");
+});
+
 for (const ordine of [["giovanna", "anna"], ["anna", "giovanna"]]) {
   test(`an account matches only its own sensors (order ${ordine.join(", ")})`, () => {
     const { contesto, definiti } = nuovoContesto();
