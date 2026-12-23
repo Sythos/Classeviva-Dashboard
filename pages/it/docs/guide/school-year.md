@@ -25,6 +25,11 @@ Se il menu dell'anno non ha quest'anno, la card seleziona l'ultimo anno del menu
 
 Se l'anno corrente ha già fornito dati, la card resta sull'anno corrente. Un successivo rifiuto della richiesta dei voti non cambia questo.
 
+Un voto del servizio dati di ClasseViva vale come dato dell'anno corrente solo se ha:
+
+- una data dal 1° settembre al 31 agosto di quell'anno;
+- un valore numerico o un'etichetta di testo.
+
 All'inizio di un anno scolastico, **Automatico** e **Ultimo** possono mostrare anni diversi. **Automatico** può aprire il nuovo anno prima che ClasseViva lo avvii. L'integrazione non sostituisce un anno selezionato con un anno diverso. Seleziona l'anno precedente nel menu per vederne i dati.
 
 ## Anni supportati

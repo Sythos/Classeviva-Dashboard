@@ -16,9 +16,13 @@ Each section has the version number and the date of the release.
 
 - The Colloqui view now labels a talk time when the other time is unknown.
   It shows `Inizio` for a start time and `Fine` for an end time.
+- A valid grade of the current school year now keeps that year after a later error 422 for the grades.
+  The grade needs a date in that year and a numeric value or a label.
 - A notice preview now uses the text of the current answer before the saved text.
   The integration uses a saved text only for a notice with the same code, ID, date, and title.
 - The command that loads the notice texts can now replace a saved text with the portal text.
+- The command that loads the notice texts now uses the school year that the card shows.
+  In the Automatic mode, it can now use the server of the previous year.
 - Homework rows with linked IDs now show as one task. The order of the rows does not change the result.
 - A homework ID with a wrong type or format no longer joins two different tasks.
 - The card now shows an average of zero as a valid value. An invalid average stays unavailable.
