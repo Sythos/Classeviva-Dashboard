@@ -575,10 +575,47 @@ class ServiceTests(unittest.TestCase):
         self.hass.coord_b.async_testi_bacheca.assert_not_called()
         self.hass.coord_b_anno.async_testi_bacheca.assert_not_called()
 
-    def test_year_without_entry_id_is_an_error(self):
-        with self.assertRaises(_HAError):
-            self._chiama("aggiorna", {"anno": 2025}, "admin")
+    def _verifica_anno_senza_entry_id(self):
+        modulo = _MODULI["__init__"]
+        with mock.patch.object(modulo, "anno_effettivo", return_value=2026):
+            for nome in ("leggi_comunicazione", "carica_testi_bacheca", "aggiorna"):
+                dati = {"pub_id": "7"} if nome == "leggi_comunicazione" else {}
+                # the current year of the entry needs entry_id too
+                for anno in (2025, 2026):
+                    with self.subTest(servizio=nome, anno=anno):
+                        with self.assertRaisesRegex(_HAError, "entry_id insieme all'anno"):
+                            self._chiama(nome, {**dati, "anno": anno}, "admin")
+        self.hass.coord_a.api.leggi_comunicazione.assert_not_called()
+        self.hass.coord_a.async_testi_bacheca.assert_not_called()
         self.hass.coord_a.async_request_refresh.assert_not_called()
+
+    def test_year_without_entry_id_is_an_error(self):
+        self._verifica_anno_senza_entry_id()
+
+    def test_year_without_entry_id_is_an_error_with_one_entry(self):
+        del self.hass.data[_DOMINIO]["entry_b"]
+        self._verifica_anno_senza_entry_id()
+
+    def test_one_entry_needs_no_entry_id_without_year(self):
+        del self.hass.data[_DOMINIO]["entry_b"]
+        self.assertEqual(
+            self._chiama("leggi_comunicazione", {"pub_id": "7"}, "admin")["testo"], "testo A"
+        )
+        self.assertEqual(self._chiama("carica_testi_bacheca", {}, "admin"), {"completate": 1})
+        self._chiama("aggiorna", {}, "admin")
+        self.hass.coord_a.async_request_refresh.assert_awaited_once()
+
+    def test_account_help_states_the_year_rule(self):
+        # plain text read: the test run has no YAML package
+        testo = (_DIR / "services.yaml").read_text(encoding="utf-8")
+        campi = testo.split("    entry_id:\n")[1:]
+        self.assertEqual(len(campi), 3)
+        for campo in campi:
+            account = " ".join(campo.split("    anno:\n")[0].split())
+            self.assertIn(
+                "Obbligatorio con l'anno scolastico, anche con una sola configurazione.", account
+            )
+            self.assertIn("required: false", account)
 
     def test_loading_texts_does_not_mark_a_notice_as_read(self):
         self._chiama("carica_testi_bacheca", {"entry_id": "entry_a"}, "admin")
