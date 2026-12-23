@@ -12,6 +12,7 @@ import unittest
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 _DIR = pathlib.Path(__file__).resolve().parent.parent / "custom_components" / "cvv_dashboard"
 UTC = timezone.utc
@@ -131,6 +132,53 @@ def _corrente(adesso, *eventi):
     entita._all_events = lambda: list(eventi)
     with mock.patch.object(calendario.dt_util, "now", return_value=adesso):
         return entita.event
+
+
+def _carica_date():
+    spec = importlib.util.spec_from_file_location("cvv_cal_pkg.dates_reale", _DIR / "dates.py")
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+class LocalDateRuleTest(unittest.TestCase):
+    """The calendar day is the day of the text that the card reads."""
+
+    def setUp(self):
+        fuso = ZoneInfo("Europe/Rome")
+
+        def as_local(valore):
+            # the rule of Home Assistant: a value without offset is local time
+            return valore.astimezone(fuso) if valore.tzinfo else valore.replace(tzinfo=fuso)
+
+        dt = types.SimpleNamespace(as_local=as_local)
+        for sostituzione in (
+            mock.patch.object(calendario, "dt_util", dt),
+            mock.patch.dict(sys.modules, {"homeassistant.util": types.SimpleNamespace(dt=dt)}),
+        ):
+            sostituzione.start()
+            self.addCleanup(sostituzione.stop)
+
+    def _eventi(self, *valori, **campi):
+        righe = [dict(campi, evtDatetimeBegin=v, evtDatetimeEnd=v) for v in valori]
+        righe = _carica_date().eventi_rest(righe)
+        return [(r["evtDatetimeBegin"], calendario._to_event(r).start) for r in righe]
+
+    def test_timed_events_have_the_same_day_and_time(self):
+        for testo, inizio in self._eventi(
+            "2026-10-07T23:30:00Z", "2026-10-08T00:30:00+05:00",
+            "2026-08-31T22:30:00Z", "2026-10-07T23:30:00",
+        ):
+            with self.subTest(testo=testo):
+                self.assertEqual(inizio.isoformat()[:16], testo[:16])
+
+    def test_all_day_and_date_only_events_keep_the_written_day(self):
+        for campi, valore in (
+            ({"isFullDay": True}, "2026-09-01T00:00:00+05:00"),
+            ({}, "2026-09-01"),
+        ):
+            with self.subTest(valore=valore):
+                self.assertEqual(self._eventi(valore, **campi), [("2026-09-01", date(2026, 9, 1))])
 
 
 class CurrentEventTest(unittest.TestCase):
