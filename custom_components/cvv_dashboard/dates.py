@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Sythos <sythos@gmail.com>
 # Author: Sythos <sythos@gmail.com>
 
-"""The date contract of the Agenda events and the school-year window."""
+"""The date rules of the Agenda events and of the school year."""
 from __future__ import annotations
 
 import logging
@@ -18,7 +18,7 @@ _RE_AGENDA = re.compile(
 )
 
 
-def in_anno_scolastico(value, year_start: int) -> bool:
+def in_school_year(value, year_start: int) -> bool:
     """True when an ISO date belongs to September 1 through August 31."""
     if not value:
         return False
