@@ -597,9 +597,14 @@ def _registra_servizi(hass: HomeAssistant) -> None:
             )
 
         coordinator, c = trovate[0]
-        testo = await coordinator.api.leggi_comunicazione(
-            c.get("evtCode"), c.get("pubId")
-        )
+        try:
+            testo = await coordinator.api.leggi_comunicazione(
+                c.get("evtCode"), c.get("pubId")
+            )
+        except Exception as err:  # noqa: BLE001 - login fallito, timeout, rete
+            raise HomeAssistantError(
+                f"Comunicazione {pub_id} non leggibile da ClasseViva."
+            ) from err
         if testo is None:
             raise HomeAssistantError(
                 f"Comunicazione {pub_id} non leggibile da ClasseViva."

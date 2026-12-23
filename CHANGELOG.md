@@ -17,6 +17,8 @@ Each section has the version number and the date of the release.
 - The card now forgets an opened notice when you change the view, the student, or the school year.
   A read notice does not stay in the unread-only list after you return.
 - A late answer for an opened notice does not change a different view.
+- The read service now always sends a request to the portal. A cached notice text does not mark a notice as read.
+- The read service now gives a clear error for a failed login or a timeout. The notice state does not change.
 - The card now sends the displayed school year when you open a notice of a configured year.
   Two school years with the same publication ID no longer cause an error.
 - The averages of the REST grades now use only the grades of the selected school year.
