@@ -12,6 +12,7 @@ Each section has the version number and the date of the release.
 - The English guides now use the label **Show in the sidebar** of the English options form.
 - The README now has only Italian text.
 - New tests compare the English guides, the Italian guides, and the help of the services.
+- The guides now explain the received date of a grade and its limits.
 - The Agenda sensor has the new attribute `agenda_revisione`. It changes when the Agenda data of the card changes.
 
 ### Fixed
