@@ -74,7 +74,7 @@ import html as htmllib
 import json
 import logging
 import re
-from datetime import datetime
+from datetime import date, datetime
 from html import unescape
 from urllib.parse import urlsplit
 
@@ -216,25 +216,37 @@ def voto_a_numero(voto: str) -> float | None:
     return voto_in_scala(round(base + delta, 2))
 
 
-def _data_completa(data: str, anno_inizio: int | None) -> str:
+def _data_completa(data: str, anno_inizio: int | None) -> str | None:
     """Da "23/10" a "2025-10-23": l'anno si deduce dall'anno scolastico.
 
     Settembre-dicembre stanno nell'anno di inizio, gennaio-agosto in quello dopo.
+    None means that the date does not exist in the calendar. With a school year,
+    a date that is missing or not readable also gives None. Without a school
+    year, such a text does not change.
     """
-    if not anno_inizio or not data or "/" not in data:
-        return data
     try:
         giorno, mese = (int(x) for x in data.split("/")[:2])
     except ValueError:
-        return data
-    anno = anno_inizio if mese >= 9 else anno_inizio + 1
-    return f"{anno:04d}-{mese:02d}-{giorno:02d}"
+        return None if anno_inizio else data
+    if anno_inizio:
+        anno = anno_inizio if mese >= 9 else anno_inizio + 1
+    else:
+        anno = 2000  # a leap year: 29/02 can be correct
+    try:
+        completa = date(anno, mese, giorno)
+    except (ValueError, OverflowError):
+        return None
+    return completa.isoformat() if anno_inizio else data
 
 
 def parse_voti(pagina: str, anno_inizio: int | None = None) -> dict:
-    """Estrae voti e periodi dall'HTML di genitori_voti.php."""
+    """Estrae voti e periodi dall'HTML di genitori_voti.php.
+
+    A grade with an invalid date is not in "voti". "date_non_valide" counts them.
+    """
     periodi = {k: _testo(v) for k, v in _RE_SESSIONI.findall(pagina)}
     voti: list[dict] = []
+    date_non_valide = 0
 
     for riga in _RE_RIGA.finditer(pagina):
         sessione, corpo = riga.group("sess"), riga.group("body")
@@ -255,12 +267,16 @@ def parse_voti(pagina: str, anno_inizio: int | None = None) -> dict:
             md = _RE_DATA.search(contenuto)
             data_breve = _testo(md.group("d")) if md else ""
             classi = mv.group("cls")
+            data_completa = _data_completa(data_breve, anno_inizio)
+            if data_completa is None:
+                date_non_valide += 1
+                continue
 
             voti.append({
                 "sessione": sessione,
                 "periodo": periodi.get(sessione, sessione),
                 "materia": materia,
-                "data": _data_completa(data_breve, anno_inizio),
+                "data": data_completa,
                 "data_breve": data_breve,
                 "voto": valore,
                 "valore": voto_a_numero(valore),
@@ -273,7 +289,7 @@ def parse_voti(pagina: str, anno_inizio: int | None = None) -> dict:
             })
 
     voti.sort(key=lambda v: (v["data"] or "", v["materia"]), reverse=True)
-    return {"periodi": periodi, "voti": voti}
+    return {"periodi": periodi, "voti": voti, "date_non_valide": date_non_valide}
 
 
 def pagina_voti_vuota(pagina: str) -> bool:
@@ -889,7 +905,9 @@ class CvvDashboardWebApi:
         che restituisce almeno un voto.
 
         "stato" e' "ok" se ci sono voti o se ogni pagina letta e' un elenco vuoto
-        valido; altrimenti e' "errore".
+        valido; altrimenti e' "errore". It is "parziale" when a page has a grade
+        with an invalid date. Then "voti" has only the valid rows of that page,
+        and no other plan is read.
 
         "anni_vuoti" elenca gli anni con un elenco vuoto confermato, anche quando
         i voti arrivano da un altro piano.
@@ -908,7 +926,10 @@ class CvvDashboardWebApi:
                 continue
 
             dati = parse_voti(pagina, anno)
-            if not dati["voti"]:
+            scartati = dati.pop("date_non_valide")
+            if scartati:
+                _LOGGER.warning("Grades: %s rows have an invalid date", scartati)
+            elif not dati["voti"]:
                 _LOGGER.debug("Nessun voto su %s (anno %s)", host, anno)
                 vuota = pagina_voti_vuota(pagina)
                 letture_valide.append(vuota)
@@ -920,7 +941,7 @@ class CvvDashboardWebApi:
             risultato.update(calcola_medie(dati["voti"]))
             risultato["anno"] = f"{anno}/{anno + 1}" if anno else None
             risultato["fonte"] = host
-            risultato["stato"] = "ok"
+            risultato["stato"] = "parziale" if scartati else "ok"
             return risultato
 
         valido = bool(letture_valide) and all(letture_valide)

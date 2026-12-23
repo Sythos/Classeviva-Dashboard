@@ -6,6 +6,7 @@
 # The real code runs. The stubs come from the tests of the school year.
 # Run: python -m unittest discover -s tests
 import asyncio
+import copy
 import unittest
 from datetime import timedelta
 from unittest import mock
@@ -345,6 +346,96 @@ class GradeStatusTests(unittest.TestCase):
         self._aggiornamento_fallito_e_lettura(account)
         asyncio.run(account.coordinator.async_refresh())
         self.assertEqual(self._stati(account), ("ok", 1))
+
+
+def _cella(voto, data, evento):
+    return (
+        f'<td class="registro cella_voto" componente="1" evento_codice="X" evento_id="{evento}">'
+        f'<span class="voto_data cella_data">{data}</span>'
+        f'<div class="cella_div" title="Prova"><p>{voto}</p></div></td>'
+    )
+
+
+def _righe(*celle):
+    return SCHEDE + (
+        '<tr class="riga_materia_componente" sessione="S1" materia_id="1">'
+        '<div class="materia_desc">Materia</div>' + "".join(celle) + "</tr>"
+    )
+
+
+VALIDO = _cella("8", "23/10", 1)
+ERRATO = _cella("6", "31/02", 2)
+CORRETTO = _cella("6", "27/02", 2)
+
+
+class InvalidDateTests(unittest.TestCase):
+    """A grade with an invalid date makes the web read partial."""
+
+    OGGI = "2026-12-11"
+
+    def setUp(self):
+        _Store.contenuti = {}
+        patch = mock.patch.object(_MODULI["coordinator"], "Store", _Store)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def _account(self, pagina):
+        account = _Account()
+        account.pagine[(NOW, "voti")] = pagina
+        account.risposte[(NOW, "grades")] = (200, {"grades": []})
+        return account
+
+    def _leggi(self, account, pagina):
+        account.pagine[(NOW, "voti")] = pagina
+        data = account.aggiorna()
+        voti = sensor.GradesSensor(account.coordinator, "entry")
+        righe = sorted((v["voto"], v.get("ricevuto_il")) for v in data.get("voti") or [])
+        return voti.extra_state_attributes["stato_dati"], righe
+
+    def test_partial_read_keeps_the_good_snapshot_and_the_store(self):
+        for pagina in (_righe(VALIDO, ERRATO), _righe(ERRATO)):
+            with self.subTest(pagina=pagina):
+                _Store.contenuti = {}
+                account = self._account(_righe(VALIDO))
+                prima = account.aggiorna()
+                salvati = copy.deepcopy(_Store.contenuti)
+                for _ in range(2):
+                    self.assertEqual(self._leggi(account, pagina),
+                                     ("conservato", [("8", None)]))
+                    for campo in CAMPI:
+                        self.assertEqual(account.coordinator.data.get(campo), prima.get(campo))
+                self.assertEqual(_Store.contenuti, salvati)
+
+    def test_later_valid_read_dates_the_corrected_grade(self):
+        account = self._account(_righe(VALIDO))
+        account.aggiorna()
+        self._leggi(account, _righe(VALIDO, ERRATO))
+        self.assertEqual(self._leggi(account, _righe(VALIDO, CORRETTO)),
+                         ("ok", [("6", self.OGGI), ("8", None)]))
+
+    def test_without_a_snapshot_the_valid_rows_are_shown_and_not_saved(self):
+        account = self._account(_righe(VALIDO, ERRATO))
+        for _ in range(2):
+            self.assertEqual(self._leggi(account, _righe(VALIDO, ERRATO)),
+                             ("errore", [("8", None)]))
+        self.assertEqual(_Store.contenuti, {})
+        # the first complete read is the baseline
+        self.assertEqual(self._leggi(account, _righe(VALIDO, CORRETTO)),
+                         ("ok", [("6", None), ("8", None)]))
+
+    def test_partial_read_does_not_use_the_previous_year(self):
+        account = self._account(_righe(ERRATO))
+        account.pagine[(OLD, "voti")] = _pagina("7")
+        self.assertEqual(self._leggi(account, _righe(ERRATO)), ("errore", []))
+        self.assertEqual(_Store.contenuti, {})
+
+    def test_fresh_rest_rows_replace_a_rest_snapshot(self):
+        account = self._account(None)
+        account.risposte[(NOW, "grades")] = (200, {"grades": [RIGA_REST]})
+        account.aggiorna()
+        account.risposte[(NOW, "grades")] = (200, {"grades": [RIGA_REST, RIGA_REST]})
+        self.assertEqual(self._leggi(account, _righe(VALIDO, ERRATO)), ("ok", []))
+        self.assertEqual(account.card()["entita"]["voti"]["state"], 2)
 
 
 def _riga(data, voto, **altro):

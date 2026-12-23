@@ -532,6 +532,11 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         voti del portale, una risposta REST valida sostituisce i dati precedenti.
         Un elenco vuoto ma valido del portale non fa tenere niente.
 
+        A partial read ("parziale") has a grade with an invalid date. It does
+        not replace a good previous read that has rows. Without such a read, the
+        valid rows are shown with the state "errore". A fresh REST read replaces
+        a previous read that has only REST rows.
+
         Scrive anche "voti_stato", lo stato dei voti mostrati: "ok" (lettura
         attuale), "conservato" (lettura fallita, resta quella di una lettura
         riuscita) o "errore" (lettura fallita, nessun dato valido). Un elenco
@@ -543,12 +548,26 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         righe_rest = righe_rest_anno(data.get("grades"), anno_dei_dati(self.anno, data))
         letti = data.get("voti_web_stato") == "ok" or bool(righe_rest)
         data["voti_stato"] = "ok" if letti else "errore"
+        parziale = data.get("voti_web_stato") == "parziale"
+        if parziale and data.get("voti"):
+            data["voti_stato"] = "errore"
         if not vecchi or data.get("voti_web_stato") == "ok":
             return
         # i voti di un altro anno scolastico non si portano in quello nuovo
         if vecchi.get("anno_dati") not in (None, data.get("anno_dati")):
             return
+        if parziale:
+            righe = vecchi.get("voti") or righe_rest_anno(
+                vecchi.get("grades"), anno_dei_dati(self.anno, vecchi)
+            )
+            if not righe or vecchi.get("voti_stato") not in ("ok", "conservato"):
+                return
         if not vecchi.get("voti") and data.get("grades_stato") == "ok":
+            if parziale:
+                # the fresh REST rows stay: remove the partial web rows
+                data.update(voti=[], medie_materia=[], medie_periodo={},
+                            periodi={}, voti_fonte="rest")
+                data["voti_stato"] = "ok" if righe_rest else "errore"
             return
         for campo in self._CAMPI_VOTI:
             if campo in vecchi:
@@ -869,11 +888,14 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
 
         A confirmed empty web page saves an empty baseline for its school year.
         The REST grades have no safe identity: they get no date.
+        A partial web read saves nothing for its grades and gives no date.
         """
         for anno_vuoto in data.pop("voti_anni_vuoti", []):
             prima = self._prima_lettura(anno_vuoto)
             if prima is not None:
                 await prima.async_baseline_vuota()
+        if data.get("voti_web_stato") == "parziale":
+            return
         if data.get("voti_fonte") == "rest" or not data.get("voti"):
             return
         try:

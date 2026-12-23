@@ -33,6 +33,9 @@ Each section has the version number and the date of the release.
 - The Colloqui view now shows one row when the two portal sources contain the same booked talk.
 - The two rows merge only with the same talk ID, date, start time, and end time.
 - The noticeboard services and the attachment downloads now obey the login pause after a 422 answer.
+- A web grade with a date that does not exist, for example 31/02, now causes a warning.
+  The integration keeps the previous grades. Without previous grades, it shows the valid grades.
+  It saves no received date from such a page.
 - The web portal login now needs a 2xx HTTP status and the boolean value `true`.
 - Account data that is not valid does not cause an error after the web portal login.
   The web portal login obeys the same pause.
