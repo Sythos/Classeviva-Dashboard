@@ -5,6 +5,8 @@
 """Normalize read-only homework data from ClasseViva."""
 from __future__ import annotations
 
+import json
+import re
 from datetime import time
 
 from .dates import data_agenda, flag_giornata, orario_evento
@@ -12,19 +14,29 @@ from .dates import data_agenda, flag_giornata, orario_evento
 TIPO_COMPITI = "compiti"
 # The ID fields of a homework row, in priority order. Both sources use this order.
 CAMPI_ID = ("evtId", "homeworkId")
+# A text ID is one word with a digit other than zero. "0" and "null" are not IDs.
+_ID_TESTO = re.compile(r"(?=[^1-9]*[1-9])[A-Za-z0-9][A-Za-z0-9_-]*")
+
+
+def _id_text(value) -> str | None:
+    """Return a valid ID as text, else None. A valid ID is an integer or a text."""
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        return None
+    testo = str(value).strip()
+    return testo if _ID_TESTO.fullmatch(testo) else None
 
 
 def _identity(voce: dict) -> tuple[object, set[str]]:
     """Return the canonical ID of a row and all its IDs as text.
 
-    The canonical ID is the first usable field of CAMPI_ID. Two rows are the same
-    task when they share one ID, in any field. An empty ID or zero is not an ID.
+    The canonical ID is the first valid field of CAMPI_ID. Two rows are the same
+    task when they share one ID, in any field.
     """
-    valori = [
-        voce[campo] for campo in CAMPI_ID
-        if str(voce.get(campo) or "").strip() not in ("", "0")
+    validi = [
+        (voce[campo], testo) for campo in CAMPI_ID
+        if (testo := _id_text(voce.get(campo))) is not None
     ]
-    return (valori[0] if valori else None), {str(v).strip() for v in valori}
+    return (validi[0][0] if validi else None), {testo for _, testo in validi}
 
 
 def _text(value) -> str:
@@ -66,24 +78,55 @@ def _time(value) -> str | None:
         return None
 
 
+def _riga(fonte: int, voce: dict, evento: dict) -> tuple[tuple, set[str], dict]:
+    """Prepare one row for _unisci. Source 0 is the portal and has priority.
+
+    In one source, the row with more IDs wins. The content decides the other cases.
+    """
+    identificativo, chiavi = _identity(voce)
+    evento.update({"evtId": identificativo, "homeworkId": identificativo})
+    ident = str(identificativo).strip() if chiavi else ""
+    contenuto = json.dumps(evento, sort_keys=True, default=repr)
+    return (fonte, -len(chiavi), len(ident), ident, contenuto), chiavi, evento
+
+
+def _unisci(righe: list[tuple[tuple, set[str], dict]]) -> list[dict]:
+    """Return one event for each group of rows that have linked IDs.
+
+    A row is (preference, IDs, event). The lowest preference wins in its group.
+    A row can link two groups. A row without an ID stays alone.
+    """
+    gruppi: list[tuple[set[str], list]] = []
+    for riga in righe:
+        chiavi, membri, altri = set(riga[1]), [riga], []
+        for gruppo in gruppi:
+            if gruppo[0].isdisjoint(riga[1]):
+                altri.append(gruppo)
+            else:
+                chiavi |= gruppo[0]
+                membri += gruppo[1]
+        gruppi = [*altri, (chiavi, membri)]
+
+    scelte = [min(membri, key=lambda riga: riga[0]) for _, membri in gruppi]
+    # The start time gives the order. The preference orders rows with the same start.
+    scelte.sort(key=lambda riga: (riga[2].get("evtDatetimeBegin") or "", riga[0]))
+    return [riga[2] for riga in scelte]
+
+
 def normalizza(
     compiti: list[dict] | None,
     agenda: list[dict] | None = None,
 ) -> list[dict]:
-    """Return homework events and keep agenda homework that has no match."""
-    eventi: list[dict] = []
-    identificativi: set[str] = set()
+    """Return homework events and keep agenda homework that has no match.
+
+    The order of the input rows does not change the result.
+    """
+    righe: list[tuple[tuple, set[str], dict]] = []
 
     for voce in compiti or []:
-        # An invalid row must not reserve its id: the Agenda copy can be valid.
+        # An invalid row must not link IDs: the Agenda copy can be valid.
         scadenza = scadenza_valida(voce)
         if not scadenza:
-            continue
-        identificativo, chiavi = _identity(voce)
-        doppione = not identificativi.isdisjoint(chiavi)
-        # A duplicate can add an ID that a later row of the same task uses.
-        identificativi.update(chiavi)
-        if doppione:
             continue
 
         intera = flag_giornata(voce.get("isFullDay")) is True
@@ -110,20 +153,17 @@ def normalizza(
                 scadenza = inizio[:10]
                 ora = _time(inizio.split("T", 1)[1])
         inizio_compito = f"{scadenza}T{ora}" if ora else scadenza
-        eventi.append(
-            {
-                "evtId": identificativo,
-                "homeworkId": identificativo,
-                "evtCode": "AGHW",
-                **orario_evento(voce.get("isFullDay"), inizio_compito, inizio_compito),
-                "subjectDesc": _text(voce.get("subjectDesc")),
-                "notes": _text(voce.get("homeworkDesc")) or _text(voce.get("notes")),
-                "authorName": _author(voce),
-                "tipo": TIPO_COMPITI,
-                "assignmentDate": _date(voce.get("assignmentDate")),
-                "homeworkDone": voce.get("homeworkDone"),
-            }
-        )
+        evento = {
+            "evtCode": "AGHW",
+            **orario_evento(voce.get("isFullDay"), inizio_compito, inizio_compito),
+            "subjectDesc": _text(voce.get("subjectDesc")),
+            "notes": _text(voce.get("homeworkDesc")) or _text(voce.get("notes")),
+            "authorName": _author(voce),
+            "tipo": TIPO_COMPITI,
+            "assignmentDate": _date(voce.get("assignmentDate")),
+            "homeworkDone": voce.get("homeworkDone"),
+        }
+        righe.append(_riga(0, voce, evento))
 
     for voce in agenda or []:
         if not isinstance(voce, dict):
@@ -136,31 +176,20 @@ def normalizza(
         inizio = data_agenda(voce.get("evtDatetimeBegin") or voce.get("evtDate"), intera)
         if not inizio:
             continue
-        identificativo, chiavi = _identity(voce)
-        doppione = not identificativi.isdisjoint(chiavi)
-        identificativi.update(chiavi)
-        if doppione:
-            continue
-
         evento = dict(voce)
         fine = data_agenda(voce.get("evtDatetimeEnd"), intera or "T" not in inizio) or inizio
         evento.update(
             {
                 **orario_evento(voce.get("isFullDay"), inizio, fine),
                 "evtCode": "AGHW",
-                "evtId": identificativo,
-                "homeworkId": identificativo,
                 "tipo": TIPO_COMPITI,
                 "authorName": _author(voce),
                 "assignmentDate": _date(voce.get("assignmentDate")),
             }
         )
-        eventi.append(evento)
+        righe.append(_riga(1, voce, evento))
 
-    return sorted(
-        eventi,
-        key=lambda item: item.get("evtDatetimeBegin") or "",
-    )
+    return _unisci(righe)
 
 
 def per_card(eventi: list[dict]) -> list[dict]:
