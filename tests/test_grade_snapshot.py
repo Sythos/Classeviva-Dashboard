@@ -330,8 +330,14 @@ class GradeStatusTests(unittest.TestCase):
                 self._aggiornamento_fallito_e_lettura(account)
                 self.assertEqual(self._stati(account)[0], atteso)
                 entita = account.card()["entita"]
-                for chiave in ("note", "agenda", "compiti", "scrutini"):
-                    self.assertEqual(entita[chiave]["attributes"]["stato_dati"], "errore", chiave)
+                # the account has no good read of the notes, the homework and the reports
+                attesi = {
+                    "note": "errore", "agenda": "conservato",
+                    "compiti": "errore", "scrutini": "errore",
+                }
+                self.assertEqual(
+                    {c: entita[c]["attributes"]["stato_dati"] for c in attesi}, attesi
+                )
 
     def test_successful_refresh_removes_the_retained_status(self):
         account = self._account(_pagina("8"))

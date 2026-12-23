@@ -71,7 +71,7 @@ class EmptyPageTests(unittest.TestCase):
                         self.assertEqual(data[sezione], prima[sezione])
                         campo = "note_anno" if sezione == "note_web" else "scrutini_anno"
                         self.assertEqual(data[campo], "2026/2027")
-                        self.assertEqual(self._stato(account, entita), "errore")
+                        self.assertEqual(self._stato(account, entita), "conservato")
 
     def test_a_failed_first_read_is_not_an_empty_list(self):
         for sezione, (pagina, entita, _, _vuota, _ignote) in SEZIONI.items():
@@ -86,7 +86,7 @@ class EmptyPageTests(unittest.TestCase):
                 account = self._account(pagina, piena)
                 account.aggiorna()
                 account.coordinator.last_update_success = False
-                self.assertEqual(self._stato(account, entita), "errore")
+                self.assertEqual(self._stato(account, entita), "conservato")
 
     def test_an_empty_current_year_needs_the_previous_year_too(self):
         # the current year has no data: both years are read
