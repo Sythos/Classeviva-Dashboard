@@ -42,7 +42,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .absences import ordina as ordina_assenze
-from .api import numero_voto, parse_anno, stato_lettura
+from .api import numero_voto, parse_anno, righe_rest_anno, stato_lettura
 from .const import DOMAIN
 from .coordinator import CvvDashboardCoordinator, anno_effettivo
 from .dates import in_school_year as _in_school_year
@@ -124,8 +124,7 @@ def _grade_rows(coordinator) -> tuple[list[dict], list[dict]]:
     year_start = anno_effettivo(coordinator)
     if year_start is not None:
         web = [v for v in web if _in_school_year(v.get("data"), year_start)]
-        rest = [g for g in rest if _in_school_year(g.get("evtDate"), year_start)]
-    return web, rest
+    return web, righe_rest_anno(rest, year_start)
 
 
 def _grades(coordinator) -> list[dict]:

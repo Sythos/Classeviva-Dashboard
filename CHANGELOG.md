@@ -17,6 +17,8 @@ Each section has the version number and the date of the release.
 - One invalid notice row from the portal no longer stops the load of the other notice texts.
   The card now shows when the load is partial or fails.
   The action `carica_testi_bacheca` then also returns `scartate` or `errori`.
+- The Colloqui view now labels a talk time when the other time is unknown.
+  It shows `Inizio` for a start time and `Fine` for an end time.
 - A valid grade of the current school year now keeps that year after a later error 422 for the grades.
   The grade needs a date in that year and a numeric value or a label.
 - A notice preview now uses the text of the current answer before the saved text.
@@ -36,6 +38,8 @@ Each section has the version number and the date of the release.
   The value `conservato` shows grades from an earlier read. The value `errore` shows that no grades are available.
 - The Medie view and the Voti view now show a warning for grades from an earlier read.
 - A failed first read of the grades no longer shows as a year without grades.
+- Grades of a different school year no longer make a failed web read look successful.
+  The status now uses only the REST grades of the selected school year.
 - A failed update stays visible after you read a note or a notice.
   The sensors `Media` and `Voti` and the card keep the status until the next successful update.
 - The card now forgets an opened notice when you change the view, the student, or the school year.
