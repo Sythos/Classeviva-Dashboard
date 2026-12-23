@@ -266,6 +266,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         self._azzera_422()
 
         await self._aggiungi_voti_web(data)
+        anni_vuoti = data.get("voti_anni_vuoti", [])
         await self._segna_prima_lettura(data)
         await self._aggiungi_agenda_web(data)
         await self._aggiungi_compiti(data)
@@ -276,7 +277,12 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         # NB: i testi delle comunicazioni non lette NON si scaricano qui.
         # Vedi async_testi_bacheca: si prendono solo su richiesta esplicita.
         data["anno_dati"] = self._anno_dati(data) or (self.data or {}).get("anno_dati")
+        righe_web = bool(data.get("voti"))
         self._togli_altri_anni(data)
+        # Righe del portale di un altro anno e anno della scheda non letto:
+        # per la scheda la lettura dei voti e' fallita.
+        if righe_web and not data.get("voti") and data["anno_dati"] not in anni_vuoti:
+            data["voti_web_stato"] = "errore"
         self._conserva_voti(data)
         self._conserva_precedenti(data)
         # il sensore Voti senza voti deve dire comunque l'anno: la card lo usa per il menu
@@ -367,8 +373,15 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         Vale la lettura precedente del portale anche se il REST ha risposto. Senza
         voti del portale, una risposta REST valida sostituisce i dati precedenti.
         Un elenco vuoto ma valido del portale non fa tenere niente.
+
+        Scrive anche "voti_stato", lo stato dei voti mostrati: "ok" (lettura
+        attuale), "conservato" (lettura fallita, resta quella di una lettura
+        riuscita) o "errore" (lettura fallita, nessun dato valido). Un elenco
+        REST vuoto senza il portale non prova che non ci siano voti.
         """
         vecchi = self.data or {}
+        letti = data.get("voti_web_stato") == "ok" or bool(data.get("grades"))
+        data["voti_stato"] = "ok" if letti else "errore"
         if not vecchi or data.get("voti_web_stato") == "ok":
             return
         # i voti di un altro anno scolastico non si portano in quello nuovo
@@ -381,6 +394,8 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 data[campo] = vecchi[campo]
             else:
                 data.pop(campo, None)
+        riuscita = vecchi.get("voti_stato") in ("ok", "conservato")
+        data["voti_stato"] = "conservato" if riuscita else "errore"
         _LOGGER.debug("Voti non aggiornati: tengo la lettura precedente")
 
     # sezioni che possono restare vuote se una delle due fonti non risponde
