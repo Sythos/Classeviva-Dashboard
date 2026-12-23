@@ -462,6 +462,7 @@ test("the noticeboard actions carry the entry and the year of the displayed noti
     bacheca: {
       attributes: {
         entry_id: chiave,
+        testi_da_caricare: 1,
         items: [{ pub_id: "1", titolo: "T", attiva: true, letto: false, testo: "" }],
       },
     },
@@ -487,6 +488,17 @@ function vistaBacheca(attributes, state = "0") {
   card.setConfig({});
   return card._vistaBacheca({ bacheca: { state, attributes: { entry_id: "entry_a", ...attributes } } });
 }
+
+test("the text action follows the count of the integration, also with a shown text", () => {
+  const items = [{ pub_id: "1", titolo: "T", attiva: true, letto: false, testo: "salvato" }];
+  assert.match(vistaBacheca({ items, testi_da_caricare: 1 }), /Carica 1 testi/);
+  assert.doesNotMatch(vistaBacheca({ items, testi_da_caricare: 0 }), /data-azione="testi"/);
+});
+
+test("an empty text that the integration cannot load gives no text action", () => {
+  const items = [{ pub_id: "1", titolo: "T", attiva: true, letto: false, testo: "" }];
+  assert.doesNotMatch(vistaBacheca({ items, testi_da_caricare: 0 }), /data-azione="testi"/);
+});
 
 test("a valid empty noticeboard answer shows the empty state", () => {
   const html = vistaBacheca({ items: [], stato_dati: "ok" });
