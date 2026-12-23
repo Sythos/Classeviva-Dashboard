@@ -16,6 +16,10 @@ Each section has the version number and the date of the release.
 
 - An invalid homework publication date no longer stops the drawing of the card. The card hides only that date.
 - An invalid end date in a REST Agenda row no longer removes the row.
+- The Agenda, the homework list, and the calendars now use one rule for all-day events.
+  A text flag such as `"false"` no longer makes an event all-day.
+  A missing flag keeps the time of the event.
+  An all-day event no longer shows the time `00:00` in the card.
 - The read service now always sends a request to the portal. A cached notice text does not mark a notice as read.
 - The read service now gives a clear error for a failed login or a timeout. The notice state does not change.
 - The card now sends the displayed school year when you open a notice of a configured year.
