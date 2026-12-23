@@ -935,8 +935,8 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
 
     compiti = normalizza_compiti(data.get("compiti"), data.get("agenda"))
     compiti_stato = data.get("compiti_stato") if aggiornato else "errore"
-    # A failed Agenda read also affects the homework rows that come from the Agenda.
-    if agenda_stato == "errore" and len(compiti) > len(normalizza_compiti(data.get("compiti"))):
+    # A failed Agenda read also affects the rows that the Agenda adds or joins.
+    if agenda_stato == "errore" and compiti != normalizza_compiti(data.get("compiti")):
         compiti_stato = "errore"
     compiti_items = compiti_per_card(compiti)
     if year_start is not None:
