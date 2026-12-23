@@ -20,6 +20,10 @@ CVV Dashboard usa etichette in italiano, come nella card. I simboli restano acca
 | ⏱ | Assenze e Ritardi | Assenze, ritardi e uscite dell'anno, dalla più recente. Verde indica giustificata, rosso indica da giustificare. **Stato non confermato** indica che il registro non dà uno stato chiaro. La vista è in sola lettura. |
 | ☎ | Colloqui | Slot di ricevimento dei docenti per oggi e i 27 giorni dopo. La vista è in sola lettura e per gli account genitore. Un colloquio prenotato mostra lo stato **Prenotato**. Apri la riga per vedere i dettagli che il registro restituisce, come docente, materia, data, orario, luogo e modalità. Un link di riunione e i messaggi compaiono solo se il registro li restituisce. Se la lettura non riesce, le righe salvate restano visibili con un avviso e sono segnate come non aggiornate. |
 
+Se un aggiornamento non riesce, la vista tiene i dati di una lettura precedente e mostra un avviso.
+L'attributo `stato_dati` del sensore (`stato` per Lezioni) ha allora il valore `conservato`.
+Il valore `errore` indica che non ci sono dati validi.
+
 ## Date di Agenda e Compiti
 
 Le date dell'Agenda dipendono dall'anno scolastico che la card mostra. Un anno scolastico è concluso dopo il 31 agosto.
