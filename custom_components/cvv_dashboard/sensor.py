@@ -34,7 +34,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from datetime import date, timedelta
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from homeassistant.components.sensor import SensorEntity
@@ -44,7 +44,8 @@ from homeassistant.util import dt as dt_util
 from .absences import ordina as ordina_assenze
 from .api import numero_voto, parse_anno, stato_lettura
 from .const import DOMAIN
-from .coordinator import CvvDashboardCoordinator
+from .coordinator import CvvDashboardCoordinator, anno_effettivo
+from .dates import in_school_year as _in_school_year
 from .download import DOWNLOAD_URL
 from .homeworks import normalizza as normalizza_compiti, per_card as compiti_per_card
 from .lessons import ordina as ordina_lezioni
@@ -95,17 +96,6 @@ SCRUTINI_LIMIT = 20
 TALKS_LIMIT = 40
 ABSENCES_LIMIT = 60
 LESSONS_LIMIT = 60
-
-
-def _in_school_year(value, year_start: int) -> bool:
-    """True when an ISO date belongs to September 1 through August 31."""
-    if not value:
-        return False
-    try:
-        event_date = date.fromisoformat(str(value)[:10])
-    except ValueError:
-        return False
-    return date(year_start, 9, 1) <= event_date < date(year_start + 1, 9, 1)
 
 
 def _rest_grade(row: dict) -> dict:
@@ -844,29 +834,6 @@ class LessonsSensor(_Base):
             "stato": self._data.get("lezioni_stato"),
             "items": voci[:LESSONS_LIMIT],
         }
-
-
-def anno_effettivo(coordinator: CvvDashboardCoordinator) -> int | None:
-    """Anno di inizio dei dati del coordinatore: quello scelto, o quello letto dai dati."""
-    if coordinator.anno is not None:
-        return coordinator.anno
-    data = coordinator.data or {}
-    for source in (
-        data.get("anno_dati"),
-        data.get("grades_year"),
-        data.get("compiti_anno"),
-        data.get("agenda_anno"),
-        data.get("note_anno"),
-        data.get("scrutini_anno"),
-    ):
-        if source:
-            try:
-                year_start = parse_anno(source)
-            except ValueError:
-                continue
-            if year_start is not None:
-                return year_start
-    return None
 
 
 def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:

@@ -48,6 +48,7 @@ from .api import (
     CvvDashboardAuthError,
     CvvDashboardLoginRifiutato,
     parse_anno,
+    voto_prova_anno,
 )
 from .const import (
     ATTESA_DOPO_ERRORE,
@@ -57,6 +58,7 @@ from .const import (
     TOLLERANZA_422,
     UPDATE_MINUTES,
 )
+from .dates import in_school_year
 from .first_read import STORE_VERSION, PrimaLettura, chiave_ambito
 from .lessons import intervallo as intervallo_lezioni
 from .notes import righe_della_nota, stato_nota, trova
@@ -75,6 +77,29 @@ def _rimuovi_timer_422(hass: HomeAssistant, retry_scope: str) -> None:
         timer.pop(retry_scope, None)
         if not timer:
             hass.data.pop(chiave, None)
+
+
+def anno_effettivo(coordinator: CvvDashboardCoordinator) -> int | None:
+    """Anno di inizio dei dati del coordinatore: quello scelto, o quello letto dai dati."""
+    if coordinator.anno is not None:
+        return coordinator.anno
+    data = coordinator.data or {}
+    for source in (
+        data.get("anno_dati"),
+        data.get("grades_year"),
+        data.get("compiti_anno"),
+        data.get("agenda_anno"),
+        data.get("note_anno"),
+        data.get("scrutini_anno"),
+    ):
+        if source:
+            try:
+                year_start = parse_anno(source)
+            except ValueError:
+                continue
+            if year_start is not None:
+                return year_start
+    return None
 
 
 class CvvDashboardCoordinator(DataUpdateCoordinator):
@@ -320,6 +345,9 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         }
         # l'agenda REST viene chiesta solo al server dell'anno in corso
         if data.get("agenda") and data.get("agenda_fonte") == "rest":
+            anni.add(corrente)
+        # dei voti REST contano solo quelli con data e voto dell'anno in corso
+        if any(voto_prova_anno(v, corrente) for v in data.get("grades") or []):
             anni.add(corrente)
         if corrente in anni:
             # si registra anche quando l'anno e' gia' partito: un rifiuto
@@ -628,14 +656,15 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         # stessa sessione del portale e stessi dati di un aggiornamento in corso
         async with self._lock:
             comunicazioni = (self.data or {}).get("noticeboard") or []
-            anno = self.api.anno
+            # lo stesso anno delle righe mostrate dalla card, anche in Automatico
+            anno = anno_effettivo(self)
             if anno is not None:
                 # L'elenco REST contiene tutti gli anni e l'aggancio e' solo il titolo:
                 # il testo di un anno non deve finire su una comunicazione di un altro.
                 # Anche il conteggio dei titoli usa solo le comunicazioni dell'anno.
                 comunicazioni = [
                     c for c in comunicazioni
-                    if f"{anno}-09-01" <= (c.get("pubDT") or "")[:10] < f"{anno + 1}-09-01"
+                    if in_school_year(c.get("pubDT"), anno)
                 ]
             # Anche un testo preso dalla cache puo' essere vecchio. Il portale elenca
             # solo le comunicazioni in corso di validita'.
@@ -649,7 +678,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             try:
                 async with asyncio.timeout(30):
                     testi = await self.web.async_fetch_testi_bacheca(
-                        self.api.piani_anno()[:1]
+                        self.api.piani_di(anno)
                     )
             except Exception as err:  # noqa: BLE001
                 _LOGGER.warning("Testi bacheca dal portale non disponibili: %s", err)
