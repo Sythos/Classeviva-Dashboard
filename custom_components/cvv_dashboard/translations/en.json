@@ -72,5 +72,53 @@
     "anno_errore_temporaneo": {
       "message": "The data of the school year is not available. Try again in {riprova_tra} seconds."
     }
+  },
+  "services": {
+    "leggi_comunicazione": {
+      "name": "Read a notice",
+      "description": "Get the full text of a noticeboard notice. Warning: this action marks the notice as read on the ClasseViva register.",
+      "fields": {
+        "pub_id": {
+          "name": "Notice ID",
+          "description": "The pub_id of the notice. Find it in the attributes of the Bacheca sensor."
+        },
+        "entry_id": {
+          "name": "Account",
+          "description": "Required with a school year, also with only one configuration. Without a school year, it is necessary only if you can read two or more configurations."
+        },
+        "anno": {
+          "name": "School year",
+          "description": "The start year, for example 2025. It requires the account."
+        }
+      }
+    },
+    "carica_testi_bacheca": {
+      "name": "Load notice texts",
+      "description": "Get the missing notice texts from the web portal. This action does not mark the notices as read.",
+      "fields": {
+        "entry_id": {
+          "name": "Account",
+          "description": "Required with a school year, also with only one configuration. Without a school year, it is optional. An empty value selects all configurations that you can read."
+        },
+        "anno": {
+          "name": "School year",
+          "description": "The start year, for example 2025. It requires the account."
+        }
+      }
+    },
+    "aggiorna": {
+      "name": "Update now",
+      "description": "Get the data from ClasseViva now. Do not wait for the next automatic update.",
+      "fields": {
+        "entry_id": {
+          "name": "Account",
+          "description": "Required with a school year, also with only one configuration. Without a school year, it is optional. An empty value selects all configurations that you can read."
+        },
+        "anno": {
+          "name": "School year",
+          "description": "The start year, for example 2025. It requires the account."
+        }
+      }
+    }
   }
 }
