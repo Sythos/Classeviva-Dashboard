@@ -6,6 +6,7 @@
 # The real code runs. The stubs come from the tests of the school year.
 # Run: python -m unittest discover -s tests
 import unittest
+from datetime import timedelta
 from unittest import mock
 
 from test_year import _MODULI, NOW, OLD, _Account, _pagina_voti, sensor
@@ -26,6 +27,7 @@ class _Store:
 
     contenuti: dict = {}
     errore_lettura = False
+    errore_scrittura = False
 
     def __init__(self, hass, version, key):
         self.key = key
@@ -36,6 +38,8 @@ class _Store:
         return self.contenuti.get(self.key)
 
     async def async_save(self, data):
+        if self.errore_scrittura:
+            raise OSError("full")
         self.contenuti[self.key] = data
 
 
@@ -108,6 +112,16 @@ class EmptyBaselineTests(unittest.TestCase):
             self.assertEqual(self._date(riavviato), [None])
         self.assertEqual(_Store.contenuti, prima)
         self.assertEqual(self._date(riavviato), ["2026-09-30"])
+
+    def test_failed_save_is_tried_again_at_the_next_update(self):
+        account = self._account(SCHEDE)
+        account.aggiorna()
+        with mock.patch.object(_Store, "errore_scrittura", True):
+            self.assertEqual(self._date(account), [self.OGGI])
+        dopo = _MODULI["coordinator"].dt_util.now() + timedelta(days=1)
+        with mock.patch.object(_MODULI["coordinator"].dt_util, "now", return_value=dopo):
+            self.assertEqual(self._date(account), [self.OGGI])
+            self.assertEqual(self._date(self._account(None)), [self.OGGI])
 
     def test_first_read_with_grades_is_a_baseline(self):
         self.assertEqual(self._date(self._account(None)), [None])
