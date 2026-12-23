@@ -113,12 +113,32 @@ class NoticeboardReadTests(unittest.TestCase):
         self.assertIsNone(_esegui(c.leggi_comunicazione("CF", 7)))
         self.assertEqual([h for h, _ in sessione.chiamate], [BASE_HOST])
 
-    def test_cache_path_makes_no_request(self):
-        sessione = _Sessione({})
-        c = _client(sessione, 2025)
+    def test_explicit_read_sends_the_request_with_a_cached_text(self):
+        sessione = _Sessione({BASE_HOST: _Risposta(200, {"item": {"text": "nuovo"}})})
+        c = _client(sessione, None)
         c._testi["CF/7"] = "in cache"
-        self.assertEqual(_esegui(c.leggi_comunicazione("CF", 7)), "in cache")
-        self.assertEqual(sessione.chiamate, [])
+        self.assertEqual(_esegui(c.leggi_comunicazione("CF", 7)), "nuovo")
+        self.assertEqual(len(sessione.chiamate), 1)
+        self.assertEqual(c._testi, {"CF/7": "nuovo"})
+
+    def test_cached_text_does_not_hide_a_failed_read(self):
+        sessione = _Sessione({BASE_HOST: _Risposta(500, None)})
+        c = _client(sessione, None)
+        c._testi["CF/7"] = "in cache"
+        self.assertIsNone(_esegui(c.leggi_comunicazione("CF", 7)))
+        self.assertEqual(c._testi, {"CF/7": "in cache"})
+
+    def test_preview_uses_the_cache_without_a_request(self):
+        for stato in (True, False, None):
+            with self.subTest(stato=stato):
+                sessione = _Sessione({})
+                c = _client(sessione, None)
+                c._testi["CF/7"] = "in cache"
+                voce = {"pubId": 7, "evtCode": "CF", "readStatus": stato}
+                _esegui(c._aggiungi_testi([voce]))
+                self.assertEqual(voce["text"], "in cache")
+                self.assertIs(voce["readStatus"], stato)
+                self.assertEqual(sessione.chiamate, [])
 
     def test_year_plan_keeps_only_the_historical_server(self):
         c = _client(_Sessione({}), 2025)
