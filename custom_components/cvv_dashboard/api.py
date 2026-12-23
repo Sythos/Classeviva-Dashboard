@@ -98,6 +98,15 @@ class CvvDashboardLoginRifiutato(CvvDashboardAuthError):
     """
 
 
+class CvvDashboardLoginInPausa(CvvDashboardAuthError):
+    """No login now: the pause after a 422 is active. The text is safe to show."""
+
+    in_pausa = True
+
+    def __init__(self) -> None:
+        super().__init__("Accesso in pausa dopo un errore 422. Riprova piu' tardi.")
+
+
 class CvvDashboardApiError(Exception):
     """Errore generico di comunicazione."""
 
@@ -773,8 +782,11 @@ class CvvDashboardApi:
         """
         host, anno, storico = self.piani_anno()[0]
         token = self._token_per(host)
-        if storico or not anno or not token:
+        if storico or not anno:
             return "ok", []
+        if not token:
+            # no token (login pause): this is not a valid empty list
+            return "errore", []
         periodo = f"{formato_richiesta(inizio)}/{formato_richiesta(fine)}"
         status, body = await self._get(
             host, f"/rest/v1/students/{self.student_id}/lessons/{periodo}", token
