@@ -214,7 +214,7 @@ def _riga(data, voto, **altro):
 
 
 class RestYearTotalsTests(unittest.TestCase):
-    """The card calculates every REST total from the rows of the school year."""
+    """The sensors and the card use only the REST rows of the school year."""
 
     def _account(self, *righe):
         account = _Account()
@@ -231,6 +231,22 @@ class RestYearTotalsTests(unittest.TestCase):
             entita["voti"]["attributes"]["insufficienze"],
         )
 
+    def _sensori(self, account):
+        """The same totals, read from the normal Home Assistant sensors."""
+        media = sensor.MediaSensor(account.coordinator, "entry")
+        voti = sensor.GradesSensor(account.coordinator, "entry")
+        return (
+            voti.native_value,
+            media.native_value,
+            media.extra_state_attributes["per_materia"],
+            media.extra_state_attributes["per_periodo"],
+            voti.extra_state_attributes["insufficienze"],
+        )
+
+    def _date_voti(self, account):
+        voti = sensor.GradesSensor(account.coordinator, "entry")
+        return [v["data"] for v in voti.extra_state_attributes["items"]]
+
     def _attesi(self, righe, media, insufficienze):
         materie = [{"materia": "Materia", "media": media, "voti": righe,
                     "insufficienze": insufficienze}]
@@ -243,16 +259,21 @@ class RestYearTotalsTests(unittest.TestCase):
         self.assertEqual(self._totali(entita), self._attesi(1, 8, 0))
         self.assertEqual([v["data"] for v in entita["voti"]["attributes"]["items"]],
                          ["2026-09-20"])
+        self.assertEqual(self._sensori(account), self._attesi(1, 8, 0))
+        self.assertEqual(self._date_voti(account), ["2026-09-20"])
         # the stored REST snapshot does not change
         self.assertEqual(account.coordinator.data["grades"], righe)
 
     def test_all_rows_outside_the_year(self):
         account = self._account(_riga("2026-08-20", 4), _riga("2026-06-01", 7))
         self.assertEqual(self._totali(account.card()["entita"]), (0, None, [], {}, 0))
+        self.assertEqual(self._sensori(account), (0, None, [], {}, 0))
+        self.assertEqual(self._date_voti(account), [])
 
     def test_row_without_a_date_does_not_remove_the_other_rows(self):
         account = self._account(_riga("2026-09-20", 5), _riga(None, 9), _riga("abc", 9))
         self.assertEqual(self._totali(account.card()["entita"]), self._attesi(1, 5, 1))
+        self.assertEqual(self._sensori(account), self._attesi(1, 5, 1))
 
     def test_web_data_replaces_the_rest_rows(self):
         account = _Account()
@@ -279,6 +300,35 @@ class RestYearTotalsTests(unittest.TestCase):
         card = account.card()
         self.assertIsNone(card["anno"])
         self.assertEqual(self._totali(card["entita"]), self._attesi(2, 6, 1))
+        self.assertEqual(self._sensori(account), self._attesi(2, 6, 1))
+
+    def test_year_change_changes_the_sensor_rows(self):
+        righe = [_riga("2026-09-20", 8), _riga("2025-10-05", 4)]
+        account = self._account(*righe)
+        account.risposte[(OLD, "grades")] = (200, {"grades": righe})
+        # no web grades for the previous year: the REST rows stay the source
+        del account.pagine[(OLD, "voti")]
+        self.assertEqual(self._sensori(account), self._attesi(1, 8, 0))
+        account.coordinator.anno = account.coordinator.api.anno = 2025
+        account.aggiorna()
+        self.assertEqual(self._sensori(account), self._attesi(1, 4, 1))
+        self.assertEqual(self._date_voti(account), ["2025-10-05"])
+
+    def test_web_rows_of_another_year_are_not_in_the_sensors(self):
+        account = self._account(RIGA_REST)
+        account.pagine[(NOW, "voti")] = _pagina("8")
+        account.aggiorna()
+        nuova = account.coordinator.data["voti"][0]
+        account.coordinator.data["voti"] = [nuova, {**nuova, "data": "2026-08-20", "valore": 4}]
+        self.assertEqual(self._sensori(account), self._attesi(1, 8, 0))
+        # no web row in the year: the REST rows do not come back
+        account.coordinator.data["voti"] = [{**nuova, "data": "2026-08-20"}]
+        self.assertEqual(self._sensori(account), (0, None, [], {}, 0))
+
+    def test_rows_limit_applies_after_the_year_filter(self):
+        vecchie = [_riga("2026-08-20", 4)] * sensor.VOTI_LIMIT
+        account = self._account(*vecchie, _riga("2026-09-20", 8))
+        self.assertEqual(self._date_voti(account), ["2026-09-20"])
 
     def test_rows_without_subject_period_or_number(self):
         account = self._account(
