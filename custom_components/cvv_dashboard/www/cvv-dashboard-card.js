@@ -1434,6 +1434,19 @@ class CvvDashboardCard extends HTMLElement {
       : def;
   }
 
+  /**
+   * Stato di una sezione. "conservato": la lettura e' fallita e i dati sono di una
+   * lettura precedente. "errore": la lettura e' fallita e non ci sono dati buoni.
+   */
+  _statoSezione(entita) {
+    const stato = this._attr(entita, "stato_dati", "ok");
+    const errore = stato === "errore";
+    const avviso = errore || stato === "conservato"
+      ? `<div class="avviso">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
+      : "";
+    return { errore, avviso };
+  }
+
   // ----------------------------------------------------------------- medie
 
   /** Cerchio pieno: la circonferenza fa da righello, l'arco si ferma alla media. */
@@ -1635,17 +1648,14 @@ class CvvDashboardCard extends HTMLElement {
     const datoAnno = Number.isInteger(annoRighe) ? ` data-anno="${annoRighe}"` : "";
     const aggiorna = `<button class="chip" data-azione="aggiorna" data-entry="${this._esc(entryId)}" title="Rileggi subito i dati da ClasseViva">↻ Aggiorna</button>`;
     // a failed read or a missing sensor never counts as a confirmed empty list
-    const errore = this._attr(ent.bacheca, "stato_dati", "ok") === "errore";
+    const { errore, avviso } = this._statoSezione(ent.bacheca);
     if (!items.length) {
       const nonDisponibile = errore || !ent.bacheca || ent.bacheca.state === "unavailable";
       // without the entry the action would update every account
       const barraVuota = entryId ? `<div class="barra-azioni">${aggiorna}</div>` : "";
       const messaggio = nonDisponibile ? "Comunicazioni non disponibili." : "Nessuna comunicazione.";
-      return `${barraVuota}<div class="vuoto">${messaggio}</div>`;
+      return `${nonDisponibile ? "" : avviso}${barraVuota}<div class="vuoto">${messaggio}</div>`;
     }
-    const avviso = errore
-      ? `<div class="avviso">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
-      : "";
     const totale = this._attr(ent.bacheca, "totale", items.length);
     // letto null: stato sconosciuto, non conta come da leggere ma si puo' aprire
     const daLeggere = items.filter((c) => c.letto === false).length;
@@ -1810,14 +1820,11 @@ class CvvDashboardCard extends HTMLElement {
   _vistaNote(ent) {
     const tutte = this._elencoNote(ent);
     // a failed read never counts as a confirmed empty list
-    const errore = this._attr(ent.note, "stato_dati", "ok") === "errore";
+    const { errore, avviso: nonAggiornate } = this._statoSezione(ent.note);
     if (!tutte.length)
       return errore
         ? `<div class="vuoto">Annotazioni non disponibili.</div>`
-        : `<div class="vuoto">Nessuna nota né annotazione.</div>`;
-    const nonAggiornate = errore
-      ? `<div class="avviso">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
-      : "";
+        : `${nonAggiornate}<div class="vuoto">Nessuna nota né annotazione.</div>`;
 
     if (!this._sottoNota) this._sottoNota = SOTTO_NOTE[0].id;
     const conta = (id) => tutte.filter((n) => n.categoria === id).length;
@@ -1883,14 +1890,11 @@ class CvvDashboardCard extends HTMLElement {
   _vistaScrutini(ent) {
     const items = this._attr(ent.scrutini, "items", []) || [];
     // a failed read never counts as a confirmed empty list
-    const errore = this._attr(ent.scrutini, "stato_dati", "ok") === "errore";
+    const { errore, avviso } = this._statoSezione(ent.scrutini);
     if (!items.length)
       return errore
         ? `<div class="vuoto">Scrutini non disponibili.</div>`
-        : `<div class="vuoto">Nessun documento di scrutinio pubblicato.</div>`;
-    const avviso = errore
-      ? `<div class="avviso">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
-      : "";
+        : `${avviso}<div class="vuoto">Nessun documento di scrutinio pubblicato.</div>`;
 
     return avviso + items
       .map(
@@ -1926,15 +1930,12 @@ class CvvDashboardCard extends HTMLElement {
       return oraB - oraA || minutiB - minutiA;
     });
     // a failed read never counts as a confirmed empty list
-    const errore = this._attr(ent.assenze, "stato_dati", "ok") === "errore";
+    const { errore, avviso } = this._statoSezione(ent.assenze);
     if (!items.length)
       return errore
         ? `<div class="vuoto">Assenze non disponibili.</div>`
-        : `<div class="vuoto">Nessuna assenza, ritardo o uscita per questo anno scolastico.</div>`;
+        : `${avviso}<div class="vuoto">Nessuna assenza, ritardo o uscita per questo anno scolastico.</div>`;
     const tipi = { assenza: "Assenza", ritardo: "Ritardo", uscita: "Uscita" };
-    const avviso = errore
-      ? `<div class="avviso">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
-      : "";
     return avviso + items
       .map((a, i) => {
         const d = new Date((a.data || "") + "T00:00:00");
@@ -2111,7 +2112,13 @@ class CvvDashboardCard extends HTMLElement {
         `${a.data || ""} ${a.ora_inizio || ""}`.localeCompare(`${b.data || ""} ${b.ora_inizio || ""}`)
       );
     // saved rows stay visible after a failed read, but they are not current
-    const vecchi = stato === "errore" || stato === "errore_dati";
+    const vecchi = stato === "errore" || stato === "errore_dati" || stato === "conservato";
+    const causa = stato === "errore_dati" || this._attr(ent.colloqui, "causa", "") === "errore_dati"
+      ? "Errore dati: la risposta dei colloqui non è riconosciuta."
+      : "Aggiornamento non riuscito.";
+    const avviso = vecchi
+      ? `<div class="avviso-colloqui" role="status">${causa} Questi dati possono non essere aggiornati.</div>`
+      : "";
     if (!items.length) {
       if (!ent.colloqui || stato === "errore")
         return `<div class="vuoto">Colloqui non disponibili.</div>`;
@@ -2119,7 +2126,8 @@ class CvvDashboardCard extends HTMLElement {
         return `<div class="vuoto">Errore dati: la risposta dei colloqui non è riconosciuta.</div>`;
       if (stato === "non_disponibile")
         return `<div class="vuoto">Funzione non disponibile per questo account.</div>`;
-      return `<div class="vuoto">Nessun colloquio disponibile nei prossimi 28 giorni.</div>`;
+      const vuoto = `<div class="vuoto">Nessun colloquio disponibile nei prossimi 28 giorni.</div>`;
+      return `${avviso}${vuoto}`;
     }
 
     const chiaveRiga = this._chiaviRighe("colloquio", ent.colloqui);
@@ -2167,12 +2175,6 @@ class CvvDashboardCard extends HTMLElement {
       return `<div class="colloquio" style="--ritardo:${Math.min(i * 0.04, 0.4)}s">
         <button class="riga-colloquio" data-apri-colloquio="${this._esc(this._linkColloqui(c.link, this._paginaServer(ent.colloqui)))}">${corpo}</button></div>`;
     };
-    const causa = stato === "errore_dati"
-      ? "Errore dati: la risposta dei colloqui non è riconosciuta."
-      : "Aggiornamento non riuscito.";
-    const avviso = vecchi
-      ? `<div class="avviso-colloqui" role="status">${causa} Questi dati possono non essere aggiornati.</div>`
-      : "";
     return avviso + items.map(riga).join("");
   }
 
@@ -2183,7 +2185,11 @@ class CvvDashboardCard extends HTMLElement {
     const compitiCard = this._attr(ent.compiti, "items", null);
     // a failed read or an unavailable sensor never counts as current data
     const fonte = soloCompiti && Array.isArray(compitiCard) ? ent.compiti : ent.agenda;
-    const errore = this._attr(fonte, "stato_dati") === "errore" || !!(fonte && fonte.state === "unavailable");
+    const stato = this._attr(fonte, "stato_dati");
+    const errore = stato === "errore" || !!(fonte && fonte.state === "unavailable");
+    const avviso = errore || stato === "conservato"
+      ? `<div class="avviso-dati" role="status">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
+      : "";
     // Agenda: only today and later days, in ascending order. The date is read
     // at each render, so it is always the current date in the Home Assistant time
     // zone. A school year that is already over keeps all its days.
@@ -2204,7 +2210,7 @@ class CvvDashboardCard extends HTMLElement {
         : soloCompiti
           ? "Nessun compito con scadenza da oggi in poi."
           : "Nessun evento in agenda.";
-      return `<div class="vuoto">${testo}</div>`;
+      return `${errore ? "" : avviso}<div class="vuoto">${testo}</div>`;
     }
 
     const perGiorno = {};
@@ -2219,10 +2225,6 @@ class CvvDashboardCard extends HTMLElement {
     );
 
     const giorni = Object.keys(perGiorno).sort();
-
-    const avviso = errore
-      ? `<div class="avviso-dati" role="status">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
-      : "";
 
     return avviso + giorni
       .map((g, i) => {

@@ -47,6 +47,7 @@ from .const import DOMAIN
 from .coordinator import CvvDashboardCoordinator, anno_effettivo
 from .dates import in_school_year as _in_school_year
 from .download import DOWNLOAD_URL
+from .freshness import aggiornato, stato_sezione
 from .homeworks import normalizza as normalizza_compiti, per_card as compiti_per_card
 from .lessons import ordina as ordina_lezioni
 from .notes import chiave_nota
@@ -141,18 +142,10 @@ def _summaries(grades: list[dict]) -> dict:
     return summaries
 
 
-def _aggiornato(coordinator) -> bool:
-    """False after a failed refresh: the coordinator keeps the old data.
-
-    Reading a note or a notice sets last_update_success again, but not errore_a.
-    """
-    return coordinator.last_update_success and getattr(coordinator, "errore_a", None) is None
-
-
 def _stato_voti(coordinator) -> str | None:
     """Status of the grade rows, for the sensors and the card."""
     stato = (coordinator.data or {}).get("voti_stato")
-    if _aggiornato(coordinator):
+    if aggiornato(coordinator):
         return stato
     return "conservato" if stato in ("ok", "conservato") else "errore"
 
@@ -342,8 +335,10 @@ class DidacticsSensor(_Base):
                         entry["link"] = c.get("link")
                     files.append(entry)
             teachers.append({"docente": (t.get("teacherName") or "").strip(), "file": files})
-        # "errore": l'ultima lettura e' fallita o non valida
-        return {"stato_dati": self._data.get("didactics_stato"), "items": teachers}
+        stato = stato_sezione(
+            self.coordinator, self._data.get("didactics_stato"), self._data.get("didactics")
+        )
+        return {"stato_dati": stato, "items": teachers}
 
 
 class NoticeboardSensor(_Base):
@@ -388,13 +383,17 @@ class NoticeboardSensor(_Base):
             ][:item_limit]
             priorita = non_lette + lette_recenti
 
+        stato = stato_sezione(
+            self.coordinator,
+            self._data.get("noticeboard_stato"),
+            self._data.get("noticeboard"),
+        )
         attributi = {
             "entry_id": self._entry_id,
             # la card risolve i link relativi dei testi su questo server
             "server": self.coordinator.api.server,
-            # "errore": la lista e' l'ultima buona, non aggiornata
-            "stato_dati": self._data.get("noticeboard_stato"),
-            "obsoleto": self._data.get("noticeboard_stato") == "errore",
+            "stato_dati": stato,
+            "obsoleto": stato in ("conservato", "errore"),
             "totale": len(tutte_le_com),
             "attive": sum(1 for c in tutte_le_com if c.get("cntValidInRange")),
             "mostrate": 0,
@@ -570,13 +569,20 @@ class NotesSensor(_Base):
     ) -> dict:
         note = self._note(limit=limit, text_limit=text_limit)
         web_stato = self._data.get("note_web_stato")
-        if web_stato in ("errore", "errore_dati"):
-            # "errore": le righe sono l'ultima lettura buona, oppure non ce ne sono
+        web_righe = self._data.get("note_web")
+        rest_stato = self._data.get("notes_stato")
+        if not web_righe and self._note_rest() and rest_stato == "conservato":
+            # le righe mostrate sono quelle REST di una lettura precedente
+            stato = "conservato"
+        elif web_stato in ("errore", "errore_dati"):
             stato = "errore"
-        elif web_stato == "vuoto" or self._data.get("note_web"):
+        elif web_stato == "conservato":
+            stato = "conservato"
+        elif web_stato == "vuoto" or web_righe:
             stato = "ok"
         else:
-            stato = self._data.get("notes_stato")
+            stato = rest_stato
+        stato = stato_sezione(self.coordinator, stato, web_righe or self._note_rest())
         return {
             "anno": self._data.get("note_anno"),
             "fonte": self._data.get("note_fonte"),
@@ -628,12 +634,14 @@ class ScrutiniSensor(_Base):
                     ),
                 }
             )
+        stato = self._data.get("scrutini_stato")
+        if stato in ("errore", "errore_dati"):
+            stato = "errore"
+        elif stato != "conservato":
+            stato = "ok"
         return {
             "anno": self._data.get("scrutini_anno"),
-            "stato_dati": (
-                "errore"
-                if self._data.get("scrutini_stato") in ("errore", "errore_dati") else "ok"
-            ),
+            "stato_dati": stato_sezione(self.coordinator, stato, self._data.get("scrutini")),
             "ultimo": items[0]["descrizione"] if items else None,
             "items": items,
         }
@@ -651,6 +659,26 @@ class AgendaSensor(_Base):
             if (e.get("tipo") or "").lower() not in TIPI_RUMOROSI
         ]
 
+    def _stato(self) -> str | None:
+        return stato_sezione(
+            self.coordinator, self._data.get("agenda_stato"), self._agenda()
+        )
+
+    def _compiti(self) -> tuple[list[dict], str | None]:
+        """Homework rows with their state, for the card and the revision."""
+        portale = self._data.get("compiti")
+        compiti = normalizza_compiti(portale, self._data.get("agenda"))
+        stato = stato_sezione(self.coordinator, self._data.get("compiti_stato"), portale)
+        # A failed Agenda read also affects the rows that the Agenda adds or joins.
+        agenda_stato = self._stato()
+        if (
+            agenda_stato in ("errore", "conservato")
+            and (stato == "ok" or agenda_stato == "conservato")
+            and compiti != normalizza_compiti(portale)
+        ):
+            stato = agenda_stato
+        return compiti, stato
+
     @property
     def native_value(self):
         return len(self._agenda())
@@ -658,10 +686,11 @@ class AgendaSensor(_Base):
     @property
     def extra_state_attributes(self):
         attributes = self._attributes()
+        compiti, compiti_stato = self._compiti()
         revision_data = {
             "anno": self._data.get("compiti_anno") or self._data.get("agenda_anno"),
-            "stato": self._data.get("compiti_stato"),
-            "items": normalizza_compiti(self._data.get("compiti"), self._data.get("agenda")),
+            "stato": compiti_stato,
+            "items": compiti,
         }
         revision_json = json.dumps(
             revision_data,
@@ -706,8 +735,8 @@ class AgendaSensor(_Base):
         return {
             "anno": self._data.get("agenda_anno"),
             "fonte": self._data.get("agenda_fonte"),
-            # "errore": the last read failed. The change of this value redraws the card.
-            "stato_dati": self._data.get("agenda_stato"),
+            # The change of this value redraws the card.
+            "stato_dati": self._stato(),
             "totale": len(agenda),
             "items": items,
         }
@@ -763,8 +792,12 @@ class TalksSensor(_Base):
         if not completo:
             # note e link restano fuori dagli attributi, che vanno nel Recorder
             voci = [{k: v for k, v in x.items() if k not in ("note", "link")} for x in voci]
+        letto = self._data.get("colloqui_stato")
+        causa = self._data.get("colloqui_causa") or letto
+        stato = stato_sezione(self.coordinator, letto, self._data.get("colloqui"))
         return {
-            "stato_dati": self._data.get("colloqui_stato"),
+            "stato_dati": stato,
+            **({"causa": causa} if stato == "conservato" and causa == "errore_dati" else {}),
             # la card apre la pagina ufficiale su questo server
             "server": self.coordinator.api.server,
             "prenotati": prenotati,
@@ -800,7 +833,9 @@ class AbsencesSensor(_Base):
         voci = self._voci(year_start)
         return {
             "anno": self._data.get("assenze_anno"),
-            "stato_dati": self._data.get("assenze_stato"),
+            "stato_dati": stato_sezione(
+                self.coordinator, self._data.get("assenze_stato"), self._data.get("assenze")
+            ),
             "totale": len(voci),
             "da_giustificare": sum(1 for v in voci if v.get("giustificata") is False),
             "non_confermate": sum(1 for v in voci if v.get("giustificata") is None),
@@ -830,7 +865,9 @@ class LessonsSensor(_Base):
         return {
             "totale": len(voci),
             "anno": self._data.get("lezioni_anno"),
-            "stato": self._data.get("lezioni_stato"),
+            "stato": stato_sezione(
+                self.coordinator, self._data.get("lezioni_stato"), self._data.get("lezioni")
+            ),
             "items": voci[:LESSONS_LIMIT],
         }
 
@@ -892,18 +929,7 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
             if _in_school_year(item.get("inizio"), year_start)
         ]
     agenda_attributes["totale"] = len(agenda_attributes["items"])
-    # After a failed refresh the coordinator keeps the old data: it is not current.
-    aggiornato = _aggiornato(coordinator)
-    agenda_stato = data.get("agenda_stato") if aggiornato else "errore"
-    agenda_attributes["stato_dati"] = agenda_stato
-    if not aggiornato:
-        note_attributes["stato_dati"] = "errore"
-
-    compiti = normalizza_compiti(data.get("compiti"), data.get("agenda"))
-    compiti_stato = data.get("compiti_stato") if aggiornato else "errore"
-    # A failed Agenda read also affects the rows that the Agenda adds or joins.
-    if agenda_stato == "errore" and compiti != normalizza_compiti(data.get("compiti")):
-        compiti_stato = "errore"
+    compiti, compiti_stato = agenda_sensor._compiti()
     compiti_items = compiti_per_card(compiti)
     if year_start is not None:
         compiti_items = [
@@ -919,8 +945,6 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
     }
 
     scrutini_attributes = scrutini_sensor._attributes(limit=None)
-    if not aggiornato:
-        scrutini_attributes["stato_dati"] = "errore"
     if year_start is not None:
         items = []
         for item in scrutini_attributes["items"]:
