@@ -1573,6 +1573,42 @@ test("a new Agenda revision makes the card request the full Agenda again", async
   assert.equal(richieste, 2);
 });
 
+for (const sezione of ["voti", "bacheca", "note", "scrutini", "colloqui", "assenze"]) {
+  const attributo = `${sezione}_revisione`;
+  test(`a new ${attributo} value makes the card request the full data again`, async () => {
+    const { contesto, definiti } = nuovoContesto();
+    carica(contesto);
+    const card = new (definiti.get("cvv-dashboard-card"))();
+    card.setConfig({});
+    const voti = sensoreVoti();
+    const id = sezione === "voti" ? voti.entity_id : `sensor.cvv_dashboard_mario_${sezione}`;
+    let richieste = 0;
+    const callWS = () => {
+      richieste += 1;
+      return Promise.resolve(RISPOSTA);
+    };
+    const stato = (revisione, last_updated) => ({
+      states: {
+        [voti.entity_id]: voti,
+        [id]: {
+          ...voti, entity_id: id, last_updated,
+          attributes: { ...voti.attributes, [attributo]: revisione },
+        },
+      },
+      callWS,
+    });
+    for (const hass of [
+      stato("a", "2026-10-01T10:00:00Z"),
+      stato("a", "2026-10-01T10:00:00Z"),
+      stato("b", "2026-10-01T11:00:00Z"),
+    ]) {
+      card.hass = hass;
+      await new Promise((r) => setImmediate(r));
+    }
+    assert.equal(richieste, 2);
+  });
+}
+
 /** Card of a year on demand, with fake timers. */
 async function cardConTimer(risposte) {
   const { contesto, definiti } = nuovoContesto();
