@@ -406,8 +406,8 @@ test("only the selected booked row is open", () => {
     { stato: "prenotato", id: "1", frame_id: "7", data: giorno(1), ora_inizio: "09:00", docente: "Docente A", ha_link: false },
     { stato: "prenotato", id: "2", frame_id: "7", data: giorno(1), ora_inizio: "09:10", docente: "Docente A", ha_link: false },
   ]);
-  const chiavi = card._chiaviRighe("colloquio", ent.colloqui);
-  card._espansi.add(chiavi("2"));
+  conChiamate(card);
+  disegna(card, ent)[1].clic();
   const html = card._vistaColloqui(ent);
   assert.equal((html.match(/aria-expanded="true"/g) || []).length, 1);
   assert.match(html, /data-colloquio="2" aria-expanded="true"/);
@@ -524,6 +524,44 @@ test("a new order of rows without an ID keeps the open state on the same row", (
 test("two equal rows without an ID open one at a time", () => {
   const uguale = prenotato({ id: "", ha_link: false });
   const { card, ent } = nuovaScheda([uguale, { ...uguale }]);
+  disegna(card, ent)[1].clic();
+  assert.deepEqual(disegna(card, ent).map((r) => r.aperto), [false, true]);
+});
+
+// two rows that the server keeps separate: same talk ID, other times
+const conflitto = () => [
+  prenotato({ ora_inizio: "09:00", ora_fine: "09:10" }),
+  prenotato({ ora_inizio: "09:30", ora_fine: "09:40" }),
+];
+
+test("two rows with the same talk ID open and close independently", () => {
+  const { card, ent } = nuovaScheda(conflitto());
+  const chiamate = conChiamate(card);
+  let righe = disegna(card, ent);
+  assert.equal(righe.length, 2);
+  righe[0].clic();
+  righe[1].clic();
+  assert.deepEqual(righe.map((r) => r.aperto), [true, true]);
+  righe[1].clic();
+  assert.deepEqual(disegna(card, ent).map((r) => r.aperto), [true, false]);
+  assert.ok(chiamate.length > 0);
+  assert.deepEqual([...new Set(chiamate.map((m) => m.talk_id))], ["1"]);
+});
+
+test("a new order of rows with the same talk ID keeps the open row", () => {
+  const { card, ent } = nuovaScheda(conflitto());
+  conChiamate(card);
+  disegna(card, ent)[1].clic();
+  ent.colloqui.attributes.items = conflitto().reverse();
+  const html = (disegna(card, ent), card.shadowRoot.innerHTML);
+  const aperte = [...html.matchAll(/aria-expanded="true">(.*?)<\/button>/gs)];
+  assert.equal(aperte.length, 1);
+  assert.match(aperte[0][1], /09:30–09:40/);
+});
+
+test("two equal rows with the same talk ID open one at a time", () => {
+  const { card, ent } = nuovaScheda([prenotato(), prenotato()]);
+  conChiamate(card);
   disegna(card, ent)[1].clic();
   assert.deepEqual(disegna(card, ent).map((r) => r.aperto), [false, true]);
 });

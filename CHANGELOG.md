@@ -56,6 +56,7 @@ Each section has the version number and the date of the release.
 - A numeric grade now counts only from 0 to 10, for web grades and REST grades.
   The averages do not use a value that is not finite or not in this range.
   The grade stays in the list with its text. For example, `10+` and `0-` do not count.
+- Colloqui and Bacheca rows with the same ID now open and close independently.
 
 ## 0.4.23 - 2026-12-23
 
