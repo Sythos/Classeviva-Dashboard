@@ -150,9 +150,125 @@ class RuntimePauseTests(_Base):
         self.assertEqual(self.login, 2)
 
 
+class _Rest:
+    """Fake REST session. It counts the logins."""
+
+    def __init__(self):
+        self.login = 0
+        self.su_get = lambda: None
+
+    def post(self, url, **kwargs):
+        self.login += 1
+        return _Risposta(200, {"token": "new", "ident": "G1"})
+
+    def get(self, url, **kwargs):
+        self.su_get()
+        return _Risposta(401 if "talks" in url else 404)
+
+
+class YearPauseTests(_Base):
+    def setUp(self):
+        super().setUp()
+        self.rest = _Rest()
+        self.base = self._coordinator()
+        self.base.api._session = self.rest
+        # the real login of the API, not the stub of _coordinator
+        del self.base.api.login
+        self.base.api.token = self.base.api.token_ap = "old"
+        self.base.api.student_id = "1"
+
+    def _anno(self, anno):
+        c = coordinator.CvvDashboardCoordinator(
+            self.hass, "user", "password", anno, condiviso=self.base,
+            retry_scope="entry-a",
+        )
+        c.api._session = self.rest
+        return c
+
+    def _scarica(self):
+        return asyncio.run(self.base.async_con_accesso(
+            lambda: self.base.api.get_download_url("didactics", content_id="1")
+        ))
+
+    def test_a_web_422_of_a_past_year_does_not_restore_the_token(self):
+        anno, altro = self._anno(2025), self._anno(2024)
+        self.base.web._session = _Portale(422)
+
+        async def scarica_dati():
+            with self.assertRaises(web.CvvDashboardWebError):
+                await anno.web.login()
+            return {}
+
+        anno._scarica_dati = scarica_dati
+        asyncio.run(anno._aggiorna_con_sessione())
+        for c in (self.base, anno, altro):
+            self.assertEqual((c.api.token, c.api.token_ap), (None, None))
+        with self.assertRaises(api.CvvDashboardLoginInPausa):
+            self._scarica()
+        for c in (self.base, anno, altro):
+            with self.assertRaises(api.CvvDashboardLoginInPausa):
+                asyncio.run(c.api.login())
+        self.assertEqual(self.rest.login, 0)
+        self.ora += PAUSA
+        self._scarica()
+        self.assertEqual((self.rest.login, self.base.api.token), (1, "new"))
+
+    def test_the_retry_of_the_talks_obeys_the_pause(self):
+        self.rest.su_get = self.base.web.su_422
+        oggi = coordinator.dt_util.now().date()
+        with self.assertRaises(api.CvvDashboardLoginInPausa):
+            asyncio.run(self.base.api.async_fetch_colloqui(oggi, oggi))
+        self.assertEqual(self.rest.login, 0)
+
+    def test_the_retry_of_an_update_keeps_the_pause(self):
+        async def scarica():
+            self.base.web.su_422()
+            raise api.CvvDashboardTokenScaduto("expired")
+
+        self.base.api.piani_anno = lambda: [("host", 2026, False)]
+        self.base.api._scarica = scarica
+        # not ConfigEntryAuthFailed: the password is not the problem
+        with self.assertRaises(coordinator.UpdateFailed):
+            asyncio.run(self.base._scarica_dati())
+        self.assertTrue(self.base._login_in_pausa(con_tolleranza=False))
+        self.assertEqual(self.rest.login, 0)
+
+    def test_an_error_after_a_new_422_keeps_the_pause(self):
+        async def fetch():
+            self.base.web.su_422()
+            raise api.CvvDashboardApiError("500")
+
+        self.base.api.async_fetch = fetch
+        with self.assertRaises(coordinator.UpdateFailed):
+            asyncio.run(self.base._scarica_dati())
+        self.assertTrue(self.base._login_in_pausa(con_tolleranza=False))
+
+    def test_only_an_update_logs_in_after_the_tolerance(self):
+        self.base.web.su_422()
+        self.ora += ORE
+        self.base.web.su_422()
+        with self.assertRaises(api.CvvDashboardLoginInPausa):
+            asyncio.run(self.base.api.login())
+        self.base.api.async_fetch = self.base.api.login
+        asyncio.run(self.base._scarica_rest())
+        self.assertEqual(self.rest.login, 1)
+
+    def test_a_second_account_can_log_in(self):
+        altro = self._coordinator("entry-b")
+        altro.api.token = "other"
+        self.base.web.su_422()
+        self.assertEqual(altro.api.token, "other")
+        self.assertFalse(altro.api.in_pausa())
+
+
 class _Risposta:
-    def __init__(self, status):
+    def __init__(self, status, corpo=None):
         self.status = status
+        self.corpo = corpo
+        self.headers = {}
+
+    async def json(self, **kwargs):
+        return self.corpo
 
     async def __aenter__(self):
         return self

@@ -30,6 +30,7 @@ import copy
 import logging
 import math
 import time
+import weakref
 from contextlib import contextmanager
 from datetime import timedelta
 
@@ -98,6 +99,10 @@ class _Accesso:
         # a caller that waits for the lock gets the failure of the login before it
         self.falliti = 0
         self.errore: Exception | None = None
+        # the REST clients of the account, also those of the year coordinators
+        self.client: weakref.WeakSet[CvvDashboardApi] = weakref.WeakSet()
+        # number of the 422 answers, to see a new one during a request
+        self.rifiuti = 0
 
 
 class CvvDashboardCoordinator(DataUpdateCoordinator):
@@ -154,6 +159,13 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             self.web = condiviso.web
             self._lock = condiviso._lock
             self._accesso = condiviso._accesso
+        self._accesso.client.add(self.api)
+        # only an update can log in after the hours of tolerance
+        self._in_aggiornamento = False
+        self._rifiuti_visti = 0
+        self.api.in_pausa = lambda: self._login_in_pausa(
+            con_tolleranza=self._in_aggiornamento
+        )
 
     @property
     def first_name(self) -> str:
@@ -222,7 +234,10 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         """
         return self.hass.data.setdefault(f"{DOMAIN}_primo_422", {})
 
-    def _azzera_422(self) -> None:
+    def _azzera_422(self, rifiuti_visti: int | None = None) -> None:
+        """End the pause. Keep it if a new 422 arrived during the request."""
+        if rifiuti_visti is not None and rifiuti_visti != self._accesso.rifiuti:
+            return
         _rimuovi_timer_422(self.hass, self._retry_scope)
 
     def _rifiuto_persistente(self) -> bool:
@@ -259,10 +274,12 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
 
     def _avvia_pausa_422(self) -> None:
         """Dopo un login con risposta 422 toglie il token e avvia la pausa."""
-        self.api.token = None
-        # anche l'istanza principale: con il token scaduto salterebbe la pausa
-        if self._condiviso is not None:
-            self._condiviso.api.token = None
+        # every client of the account: an old token would skip the pause,
+        # and a year coordinator could copy it back
+        for client in self._accesso.client:
+            client.token = None
+            client.token_ap = None
+        self._accesso.rifiuti += 1
         ultimi = self.hass.data.setdefault(f"{DOMAIN}_ultimo_422", {})
         adesso = time.monotonic()
         ultimi[self._retry_scope] = adesso
@@ -302,6 +319,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                         raise CvvDashboardLoginInPausa()
                     if self._accesso.falliti != falliti:
                         raise self._accesso.errore
+                    rifiuti = self._accesso.rifiuti
                     try:
                         with self._registra_accesso():
                             async with asyncio.timeout(30):
@@ -310,9 +328,9 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                         raise
                     except Exception:
                         # a result other than 422 ends the run of the 422 answers
-                        self._azzera_422()
+                        self._azzera_422(rifiuti)
                         raise
-                    self._azzera_422()
+                    self._azzera_422(rifiuti)
         # a year update that holds the lock keeps its own token
         if self._condiviso is not None and not (
             self.api.token and self._accesso.lock.locked()
@@ -327,9 +345,14 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 self.api.copia_sessione_da(self._condiviso.api)
             if not self.api.token and self._login_in_pausa():
                 raise UpdateFailed("Login in pausa dopo un 422: riprovo piu' tardi.")
-            with self._registra_accesso():
-                async with asyncio.timeout(30):
-                    data = await self.api.async_fetch()
+            self._rifiuti_visti = self._accesso.rifiuti
+            self._in_aggiornamento = True
+            try:
+                with self._registra_accesso():
+                    async with asyncio.timeout(30):
+                        data = await self.api.async_fetch()
+            finally:
+                self._in_aggiornamento = False
             # the callers that wait for the lock find the new token
             if self._condiviso is not None and self.api.token:
                 self._condiviso.api.copia_sessione_da(self.api)
@@ -344,9 +367,12 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             if self._rifiuto_persistente():
                 raise ConfigEntryAuthFailed(str(err)) from err
             raise UpdateFailed(f"{err} Riprovo piu' tardi.") from err
+        except CvvDashboardLoginInPausa as err:
+            # an internal retry met the pause: keep it, and do not ask for the password
+            raise UpdateFailed(str(err)) from err
         except CvvDashboardAuthError as err:
             # Un risultato diverso da 422 interrompe la sequenza dei rifiuti 422.
-            self._azzera_422()
+            self._azzera_422(self._rifiuti_visti)
             # Solo credenziali rifiutate: qui la riautenticazione ci sta, perche'
             # senza intervento dell'utente non si va avanti. Il token scaduto
             # NON passa di qui: lo gestisce api.py rifacendo il login da solo.
@@ -355,15 +381,15 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         except CvvDashboardApiError as err:
             # L'errore di un anno al volo non tocca il conteggio della voce.
             if self._condiviso is None:
-                self._azzera_422()
+                self._azzera_422(self._rifiuti_visti)
             raise UpdateFailed(str(err)) from err
         except Exception as err:  # noqa: BLE001
             # anche il timeout: il conteggio dei 422 riparte
             if self._condiviso is None:
-                self._azzera_422()
+                self._azzera_422(self._rifiuti_visti)
             raise UpdateFailed(f"Errore imprevisto ClasseViva: {err}") from err
 
-        self._azzera_422()
+        self._azzera_422(self._rifiuti_visti)
 
         await self._aggiungi_voti_web(data)
         anni_vuoti = data.get("voti_anni_vuoti", [])
