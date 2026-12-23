@@ -638,6 +638,43 @@ test("a noticeboard action on an on-demand year loads the data of that year agai
   }
 });
 
+test("loading notice texts does not report a false full success", async () => {
+  for (const [response, etichetta, messaggio] of [
+    [{ completate: 1 }, "Fatto.", null],
+    [{ completate: 1, scartate: 2 }, "Parziale.", "Caricamento dei testi parziale"],
+    [{ completate: 0, errori: 1 }, "Errore.", "Caricamento dei testi non riuscito"],
+  ]) {
+    let scheda;
+    const { pulsante } = await clicBacheca({
+      anno: 2026, azione: "testi",
+      servizio: (card) => {
+        scheda = card;
+        return Promise.resolve({ response });
+      },
+    });
+    assert.equal(pulsante.textContent, etichetta);
+    if (!messaggio) assert.equal(scheda._esitoTesti, null);
+    else {
+      assert.equal(scheda._esitoTesti.entry, "entry_a");
+      assert.ok(scheda._esitoTesti.messaggio.startsWith(messaggio));
+    }
+  }
+});
+
+test("the noticeboard shows the status of a partial load of the texts", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({ vista: "bacheca" });
+  const ent = { bacheca: { state: "1", attributes: {
+    entry_id: "entry_a", items: [{ pub_id: "7", titolo: "T", testo: "", attiva: true }],
+  } } };
+  card._esitoTesti = { entry: "entry_a", messaggio: "Caricamento dei testi parziale." };
+  assert.match(card._vistaBacheca(ent), /role="status">Caricamento dei testi parziale\./);
+  card._esitoTesti = { entry: "entry_b", messaggio: "Caricamento dei testi parziale." };
+  assert.doesNotMatch(card._vistaBacheca(ent), /parziale/);
+});
+
 test("a noticeboard action on a configured year sends no extra data request", async () => {
   const { servizi, richieste } = await clicBacheca({ anno: 2026 });
   assert.deepEqual(servizi, [{ nome: "aggiorna", dati: { entry_id: "entry_a" } }]);

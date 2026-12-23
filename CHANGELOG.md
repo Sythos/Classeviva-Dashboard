@@ -13,12 +13,15 @@ Each section has the version number and the date of the release.
 - The guides now state that `massimo` changes the display scale in the Medie view and in the Voti view.
 - All sensors and card views now use the state `conservato` for data from an earlier read.
   The state `errore` now shows that no good data is available. Check your automations that read these states.
+- The guides now describe the data load and the read confirmation of `leggi_comunicazione` as separate steps.
 
 ### Fixed
 
 - The Bacheca, Assenze, and Colloqui views now mark old data after a failed update.
 - A read of a note or a notice no longer makes old data look current in a sensor.
-
+- One invalid notice row from the portal no longer stops the load of the other notice texts.
+  The card now shows when the load is partial or fails.
+  The action `carica_testi_bacheca` then also returns `scartate` or `errori`.
 - The Colloqui view now labels a talk time when the other time is unknown.
   It shows `Inizio` for a start time and `Fine` for an end time.
 - A valid grade of the current school year now keeps that year after a later error 422 for the grades.

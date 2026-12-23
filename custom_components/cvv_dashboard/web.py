@@ -1163,7 +1163,7 @@ class CvvDashboardWebApi:
 
     async def async_fetch_testi_bacheca(
         self, piani: list[tuple[str, int | None, bool]]
-    ) -> dict[str, list[str]]:
+    ) -> tuple[dict[str, list[str]] | None, int]:
         """Testo delle comunicazioni in bacheca, SENZA segnarle come lette.
 
         L'API REST espone il testo solo con `noticeboard/read/...`, che però
@@ -1173,10 +1173,15 @@ class CvvDashboardWebApi:
         corso di validità, non lette comprese.
 
         Usa il primo piano (host, anno_di_inizio, e_anno_concluso) che risponde.
-        Ritorna {titolo normalizzato: [testo, ...]}, con una voce per ogni riga
+        Ritorna (testi, righe_non_valide); testi è None se nessun piano risponde.
+        testi è {titolo normalizzato: [testo, ...]}, con una voce per ogni riga
         del portale (anche senza testo): gli id del portale non coincidono con i
         `pubId` del REST, il titolo è l'unico aggancio comune. Con più voci per la
         stessa chiave l'aggancio è ambiguo e chi usa il risultato non sceglie.
+
+        Una riga con un titolo che non è un testo si scarta. Un testo di tipo
+        errato diventa vuoto: la riga resta, per i titoli ripetuti. Entrambe
+        contano fra le righe non valide.
         """
         for host, _anno, storico in piani:
             dati = await self._con_sessione(
@@ -1186,19 +1191,24 @@ class CvvDashboardWebApi:
                 continue
 
             testi: dict[str, list[str]] = {}
+            non_valide = 0
             for gruppo in dati.values():
                 if not isinstance(gruppo, list):
                     continue
                 for com in gruppo:
-                    if not isinstance(com, dict):
+                    if not isinstance(com, dict) or not isinstance(com.get("titolo"), str):
+                        non_valide += 1
                         continue
-                    titolo = chiave_titolo(com.get("titolo"))
-                    testo = _riga_singola(com.get("testo") or "")
+                    testo = com.get("testo")
+                    if testo is not None and not isinstance(testo, str):
+                        non_valide += 1
+                        testo = ""
+                    titolo = chiave_titolo(com["titolo"])
                     if titolo:
-                        testi.setdefault(titolo, []).append(testo)
-            return testi
+                        testi.setdefault(titolo, []).append(_riga_singola(testo))
+            return testi, non_valide
 
-        return {}
+        return None, 0
 
     # -------------------------------------------------------------- scrutini
 
