@@ -1575,3 +1575,169 @@ test("the editor keeps the disabled selector and the configured year", () => {
   assert.equal(eventi[0].detail.config.selettore_anno, false);
   assert.equal("anno_scolastico" in eventi[0].detail.config, false);
 });
+
+/**
+ * A card with the unread-only filter on. Notice "7" of Mario is unread until the service reads it.
+ * The answer of the service waits for "rispondi" or "fallisci".
+ */
+async function cartaConAvviso({ anno = 2026 } = {}) {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const bottone = (dataset) => ({
+    dataset, textContent: "", closest: () => null,
+    addEventListener(tipo, funzione) { this.clic = funzione; },
+  });
+  const filtro = bottone({ filtro: "nonlette" });
+  const apri = bottone({});
+  const schede = { voti: bottone({ vista: "voti" }), bacheca: bottone({ vista: "bacheca" }) };
+  card.shadowRoot.querySelectorAll = (s) => ({
+    "[data-filtro]": [filtro], "[data-leggi]": [apri], ".tab": Object.values(schede),
+  }[s] || []);
+  const stato = { letto: false, richieste: [] };
+  const hass = hassCon((msg) => {
+    stato.richieste.push({ ...msg });
+    const mostrato = msg.anno || 2026;
+    const entry = msg.entity_id.includes("luigi") ? "entry_b" : "entry_a";
+    const bacheca = {
+      state: "1",
+      attributes: {
+        entry_id: mostrato === 2026 ? entry : `${entry}:${mostrato}`,
+        anno_inizio: mostrato,
+        // the same publication ID exists for each student and year
+        items: [{
+          pub_id: "7", titolo: "Avviso", attiva: true, testo: "x",
+          letto: entry === "entry_a" && mostrato === anno ? stato.letto : true,
+        }],
+      },
+    };
+    return Promise.resolve({ ...RISPOSTA, anno: mostrato, anni: [2026, 2025], entita: { bacheca } });
+  });
+  hass.states["sensor.cvv_dashboard_luigi_voti"] = {
+    ...sensoreVoti(), entity_id: "sensor.cvv_dashboard_luigi_voti",
+  };
+  hass.callService = () => new Promise((rispondi, fallisci) => {
+    stato.rispondi = () => { stato.letto = true; rispondi({ response: { testo: "x" } }); };
+    stato.fallisci = () => fallisci(new Error("refused"));
+  });
+  const attendi = () => new Promise((r) => setImmediate(r));
+  const scegliAnno = async (valore) => {
+    card._annoUtente = valore;
+    card._impronta = null;
+    card.hass = hass;
+    await attendi();
+  };
+  card.setConfig({ account: "mario" });
+  card.hass = hass;
+  await attendi();
+  if (anno !== 2026) await scegliAnno(anno);
+  schede.bacheca.clic();
+  filtro.clic();
+  const [, entry, pubId, annoRighe] = card.shadowRoot.innerHTML.match(
+    /data-entry="([^"]*)" data-leggi="([^"]*)" data-anno="([^"]*)"/
+  );
+  Object.assign(apri.dataset, { entry, leggi: pubId, anno: annoRighe });
+  return {
+    card, stato, apri, schede, attendi, scegliAnno,
+    elencato: () => /class="tit">Avviso/.test(card.shadowRoot.innerHTML),
+    /** Draws the card again with the data that the register now has. */
+    async aggiorna() {
+      card._impronta = null;
+      card.hass = hass;
+      await attendi();
+    },
+  };
+}
+
+test("an opened notice stays in the unread-only list while the context stays", async () => {
+  const c = await cartaConAvviso();
+  const clic = c.apri.clic();
+  c.stato.rispondi();
+  await clic;
+  await c.aggiorna();
+  assert.ok(c.elencato());
+});
+
+test("a read notice leaves the unread-only list after you leave the view and return", async () => {
+  const c = await cartaConAvviso();
+  const clic = c.apri.clic();
+  c.stato.rispondi();
+  await clic;
+  await c.aggiorna();
+  c.schede.voti.clic();
+  c.schede.bacheca.clic();
+  assert.ok(!c.elencato());
+});
+
+test("the open state does not pass to another student", async () => {
+  const c = await cartaConAvviso();
+  c.apri.clic();
+  c.card.setConfig({ account: "luigi" });
+  await c.attendi();
+  assert.equal(c.card._aperteOra.size, 0);
+  c.schede.bacheca.clic();
+  assert.ok(!c.elencato());
+});
+
+test("the open state does not pass to another school year", async () => {
+  const c = await cartaConAvviso();
+  c.apri.clic();
+  await c.scegliAnno(2025);
+  assert.equal(c.card._aperteOra.size, 0);
+  assert.ok(!c.elencato());
+});
+
+test("a card that leaves the page clears the open state", async () => {
+  const c = await cartaConAvviso();
+  c.apri.clic();
+  c.card.disconnectedCallback();
+  assert.equal(c.card._aperteOra.size, 0);
+});
+
+test("a late answer after a view change does not change the new view", async () => {
+  const c = await cartaConAvviso();
+  const clic = c.apri.clic();
+  c.schede.voti.clic();
+  const disegnato = c.card.shadowRoot.innerHTML;
+  c.stato.rispondi();
+  await clic;
+  assert.equal(c.card.shadowRoot.innerHTML, disegnato);
+  await c.aggiorna();
+  c.schede.bacheca.clic();
+  assert.ok(!c.elencato());
+});
+
+test("a late answer of an on-demand year loads its data again without a loading message", async () => {
+  const c = await cartaConAvviso({ anno: 2025 });
+  const clic = c.apri.clic();
+  c.schede.voti.clic();
+  const prima = c.stato.richieste.length;
+  c.stato.rispondi();
+  await clic;
+  assert.doesNotMatch(c.card.shadowRoot.innerHTML, /Caricamento anno/);
+  await c.attendi();
+  assert.deepEqual(c.stato.richieste.slice(prima).map((m) => m.anno), [2025]);
+});
+
+test("a late answer after a change of student sends no data request", async () => {
+  const c = await cartaConAvviso({ anno: 2025 });
+  const clic = c.apri.clic();
+  c.card.setConfig({ account: "luigi" });
+  await c.scegliAnno(2025);
+  const prima = c.stato.richieste.length;
+  c.stato.rispondi();
+  await clic;
+  assert.equal(c.stato.richieste.length, prima);
+});
+
+test("a late failure does not remove the open state of a new context", async () => {
+  const c = await cartaConAvviso();
+  const vecchio = c.apri.clic();
+  const fallisci = c.stato.fallisci;
+  c.schede.voti.clic();
+  c.schede.bacheca.clic();
+  c.apri.clic();
+  fallisci();
+  await vecchio;
+  assert.equal(c.card._aperteOra.size, 1);
+});
