@@ -21,9 +21,12 @@ def _author(voce: dict) -> str:
     return _text(voce.get("teacherName")) or _text(voce.get("authorName"))
 
 
-def _date(value) -> str | None:
-    """Return "YYYY-MM-DD" when the full value is a real date, else None."""
-    data = data_agenda(value)
+def _date(value, giornata_intera: bool = True) -> str | None:
+    """Return "YYYY-MM-DD" when the full value is a real date, else None.
+
+    A due date or an assignment date is a day: it keeps the written day.
+    """
+    data = data_agenda(value, giornata_intera)
     return data[:10] if data else None
 
 
@@ -33,11 +36,9 @@ def scadenza_valida(voce) -> str | None:
         return None
     if not any(_text(voce.get(k)) for k in ("subjectDesc", "homeworkDesc", "notes")):
         return None
-    return _date(
-        voce.get("expiryDate")
-        or voce.get("evtDatetimeBegin")
-        or voce.get("assignmentDate")
-    )
+    if not voce.get("expiryDate") and voce.get("evtDatetimeBegin"):
+        return _date(voce["evtDatetimeBegin"], bool(voce.get("isFullDay")))
+    return _date(voce.get("expiryDate") or voce.get("assignmentDate"))
 
 
 def _time(value) -> str | None:
@@ -68,9 +69,13 @@ def normalizza(
             continue
 
         ora = _time(voce.get("expiryTime"))
-        if not ora and isinstance(voce.get("evtDatetimeBegin"), str):
-            inizio = voce["evtDatetimeBegin"]
-            ora = _time(inizio.split("T", 1)[1]) if "T" in inizio else None
+        if not ora:
+            scritto = voce.get("evtDatetimeBegin")
+            inizio = data_agenda(scritto, bool(voce.get("isFullDay")))
+            # The local day can differ from the written day: take both from one value.
+            if inizio and "T" in inizio and scadenza in (inizio[:10], scritto.strip()[:10]):
+                scadenza = inizio[:10]
+                ora = _time(inizio.split("T", 1)[1])
         inizio_compito = f"{scadenza}T{ora}" if ora else scadenza
         eventi.append(
             {
@@ -103,15 +108,16 @@ def normalizza(
         if chiave and chiave in identificativi:
             continue
 
-        inizio = data_agenda(voce.get("evtDatetimeBegin") or voce.get("evtDate"))
+        intera = bool(voce.get("isFullDay", True))
+        inizio = data_agenda(voce.get("evtDatetimeBegin") or voce.get("evtDate"), intera)
         if not inizio:
             continue
         evento = dict(voce)
         evento.update(
             {
                 "evtDatetimeBegin": inizio,
-                "evtDatetimeEnd": data_agenda(voce.get("evtDatetimeEnd")) or inizio,
-                "isFullDay": bool(voce.get("isFullDay", True)),
+                "evtDatetimeEnd": data_agenda(voce.get("evtDatetimeEnd"), intera) or inizio,
+                "isFullDay": intera,
                 "evtCode": "AGHW",
                 "homeworkId": identificativo,
                 "tipo": TIPO_COMPITI,

@@ -10,6 +10,8 @@ import pathlib
 import sys
 import types
 import unittest
+from unittest import mock
+from zoneinfo import ZoneInfo
 
 _DIR = pathlib.Path(__file__).resolve().parent.parent / "custom_components" / "cvv_dashboard"
 
@@ -34,6 +36,21 @@ def _carica_web():
 web = _carica_web()
 dates = sys.modules["cvv_agenda_pkg.dates"]
 homeworks = sys.modules["cvv_agenda_pkg.homeworks"]
+
+def _fuso_locale():
+    """Stub of `homeassistant.util.dt` with Europe/Rome as the Home Assistant time zone."""
+    fuso = ZoneInfo("Europe/Rome")
+    dt = types.ModuleType("homeassistant.util.dt")
+    # the same result as Home Assistant for a timestamp with an offset
+    dt.as_local = lambda valore: valore.astimezone(fuso)
+    util = types.ModuleType("homeassistant.util")
+    util.dt = dt
+    return mock.patch.dict(sys.modules, {
+        "homeassistant": types.ModuleType("homeassistant"),
+        "homeassistant.util": util,
+        "homeassistant.util.dt": dt,
+    })
+
 
 PIANI = [("web.example", 2026, False), ("web25.example", 2025, True)]
 EVENTO = {
@@ -178,6 +195,60 @@ DATE_NON_VALIDE = (
 
 
 class AgendaDateTests(unittest.TestCase):
+    def setUp(self):
+        fuso = _fuso_locale()
+        fuso.start()
+        self.addCleanup(fuso.stop)
+
+    def test_offset_timestamps_use_the_local_day(self):
+        for valore, atteso in (
+            # after and before midnight in the local zone
+            ("2026-10-07T23:30:00Z", "2026-10-08T01:30:00+02:00"),
+            ("2026-10-08T00:30:00+05:00", "2026-10-07T21:30:00+02:00"),
+            ("2026-12-10 23:30:00+0000", "2026-12-11T00:30:00+01:00"),
+            # the limit of the school year
+            ("2026-08-31T22:30:00Z", "2026-09-01T00:30:00+02:00"),
+        ):
+            with self.subTest(valore=valore):
+                self.assertEqual(dates.data_agenda(valore), atteso)
+
+    def test_dates_local_times_and_all_day_values_do_not_change(self):
+        for valore in ("2026-10-07", "2026-10-07T23:30:00", "2026-08-31T23:30"):
+            with self.subTest(valore=valore):
+                self.assertEqual(dates.data_agenda(valore), valore)
+        valore = "2026-10-07T00:00:00+05:00"
+        self.assertEqual(dates.data_agenda(valore, True), valore)
+        riga = {"isFullDay": True, "evtDatetimeBegin": valore, "evtDatetimeEnd": valore}
+        self.assertEqual(dates.eventi_rest([riga]), [riga])
+        evento = web.parse_eventi([dict(EVENTO, start=valore, end=valore)])[0]
+        self.assertEqual(evento["evtDatetimeBegin"], valore)
+
+    def test_portal_events_are_ordered_by_local_time(self):
+        righe = [
+            dict(EVENTO, id=n, allDay=False, start=v, end=v)
+            for n, v in enumerate(("2026-10-08T02:00:00+02:00", "2026-10-07T23:30:00Z"))
+        ]
+        self.assertEqual(
+            [(e["evtId"], e["evtDatetimeBegin"]) for e in web.parse_eventi(righe)],
+            [(1, "2026-10-08T01:30:00+02:00"), (0, "2026-10-08T02:00:00+02:00")],
+        )
+
+    def test_homework_takes_date_and_time_from_the_same_value(self):
+        inizio = "2026-10-07T23:30:00Z"
+        for riga, atteso in (
+            ({"evtDatetimeBegin": inizio}, "2026-10-08T01:30:00+02:00"),
+            ({"evtDatetimeBegin": inizio, "expiryDate": "2026-10-07"},
+             "2026-10-08T01:30:00+02:00"),
+            # a different due date stays, without the time of another day
+            ({"evtDatetimeBegin": inizio, "expiryDate": "2026-10-12"}, "2026-10-12"),
+            ({"expiryDate": "2026-10-07T00:00:00+05:00"}, "2026-10-07"),
+            # an all-day row keeps the written day
+            ({"evtDatetimeBegin": inizio, "isFullDay": True}, "2026-10-07T23:30:00+00:00"),
+        ):
+            with self.subTest(riga=riga):
+                evento = homeworks.normalizza([dict(riga, homeworkDesc="x")])[0]
+                self.assertEqual(evento["evtDatetimeBegin"], atteso)
+
     def test_valid_dates_are_accepted(self):
         for valore, atteso in (
             ("2026-10-07", "2026-10-07"),
@@ -185,7 +256,7 @@ class AgendaDateTests(unittest.TestCase):
             ("2026-10-07 08:00:00", "2026-10-07T08:00:00"),
             ("2026-10-07T08:00", "2026-10-07T08:00"),
             ("2026-10-07T08:00:00+02:00", "2026-10-07T08:00:00+02:00"),
-            ("2026-10-07T08:00:00Z", "2026-10-07T08:00:00Z"),
+            ("2026-10-07T08:00:00Z", "2026-10-07T10:00:00+02:00"),
         ):
             with self.subTest(valore=valore):
                 self.assertEqual(dates.data_agenda(valore), atteso)
