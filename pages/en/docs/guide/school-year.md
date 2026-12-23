@@ -23,6 +23,11 @@ Two settings select a year automatically. **Automatico** is a choice in the card
 
 If the current year already gave data, the card stays on the current year. A later rejection of the grade request does not change this.
 
+A grade from the ClasseViva data service counts as data of the current year only if it has:
+
+- a date from 1 September to 31 August of that year;
+- a numeric value or a text label.
+
 At the start of a school year, **Automatico** and **Ultimo** can show different years. **Automatico** can open the new year before ClasseViva starts it. The integration does not replace a selected year with a different year. Select the previous year in the menu to see its data.
 
 ## Supported years
