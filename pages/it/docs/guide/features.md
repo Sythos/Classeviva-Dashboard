@@ -33,6 +33,12 @@ Compiti ha una regola separata. Per ogni anno scolastico mostra solo i compiti c
 
 Agenda mostra solo gli eventi dell'Agenda di ClasseViva. Non contiene tutti i compiti del portale famiglia. Per trovare un compito precedente presente solo nel portale, usa il portale famiglia di ClasseViva. Per un anno concluso, Agenda mostra i compiti precedenti che l'Agenda di ClasseViva contiene.
 
+La card Agenda e i calendari di Home Assistant usano la stessa data e ora locale:
+
+- Un orario con un offset di fuso orario passa al fuso orario di Home Assistant.
+- Un orario senza offset è già un orario locale. Non cambia.
+- Una data e un evento di tutto il giorno mantengono il giorno scritto.
+
 ## Esempi
 
 La vista Voti mostra la media generale, i risultati per materia e i voti recenti.
