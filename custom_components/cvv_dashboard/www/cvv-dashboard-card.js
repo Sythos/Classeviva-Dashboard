@@ -1412,13 +1412,29 @@ class CvvDashboardCard extends HTMLElement {
       </div>`;
   }
 
+  /** Stato dei voti: avviso per i dati non attuali e testo per la vista vuota. */
+  _statoVoti(ent) {
+    const stato = this._attr(ent.voti, "stato_dati") || this._attr(ent.media, "stato_dati");
+    const errore = stato === "errore" || !!(ent.voti && ent.voti.state === "unavailable");
+    return {
+      avviso: stato === "conservato"
+        ? `<div class="avviso-dati" role="status">Aggiornamento dei voti non riuscito: questi dati possono non essere aggiornati.</div>`
+        : "",
+      nonDisponibile: errore
+        ? `<div class="vuoto">Voti non disponibili. Verifica la connessione al portale ClasseViva.</div>`
+        : "",
+    };
+  }
+
   _vistaMedie(ent) {
     const media = ent.media ? ent.media.state : null;
     const periodi = this._attr(ent.media, "per_periodo", {}) || {};
     const materie = this._attr(ent.media, "per_materia", []) || [];
     const valida = media && media !== "unknown" && media !== "unavailable";
+    const { avviso, nonDisponibile } = this._statoVoti(ent);
     if (!valida && !materie.length)
-      return `<div class="vuoto">Nessuna media disponibile per questo anno.</div>`;
+      return nonDisponibile ||
+        `${avviso}<div class="vuoto">Nessuna media disponibile per questo anno.</div>`;
 
     const d = parseFloat(this._config.dimensione) || 170;
     const max = parseFloat(this._config.massimo) || 10;
@@ -1465,7 +1481,7 @@ class CvvDashboardCard extends HTMLElement {
             .join("")}</div>`
         : "";
 
-    return `<div class="medie ${disposizione}">
+    return `${avviso}<div class="medie ${disposizione}">
       <div class="blocco-cerchio">${cerchio}</div>
       ${linee}
     </div>`;
@@ -1477,8 +1493,10 @@ class CvvDashboardCard extends HTMLElement {
     const media = ent.media ? ent.media.state : null;
     const materie = this._attr(ent.media, "per_materia", []) || [];
     const voti = this._attr(ent.voti, "items", []) || [];
+    const { avviso, nonDisponibile } = this._statoVoti(ent);
     if (!materie.length && !voti.length)
-      return `<div class="vuoto">Nessun voto disponibile per questo anno.</div>`;
+      return nonDisponibile ||
+        `${avviso}<div class="vuoto">Nessun voto disponibile per questo anno.</div>`;
 
     const max = parseFloat(this._config.massimo) || 10;
     const insuff = this._attr(ent.voti, "insufficienze", 0);
@@ -1550,7 +1568,7 @@ class CvvDashboardCard extends HTMLElement {
       })
       .join("");
 
-    return `${testa}${elenco}
+    return `${avviso}${testa}${elenco}
       ${recenti ? `<h4 class="sez">Ultimi voti</h4><div class="voti">${recenti}</div>` : ""}`;
   }
 

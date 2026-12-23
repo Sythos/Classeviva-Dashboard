@@ -1576,6 +1576,34 @@ test("the editor keeps the disabled selector and the configured year", () => {
   assert.equal("anno_scolastico" in eventi[0].detail.config, false);
 });
 
+function vistaVoti(vista, stato_dati, conRighe) {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({});
+  const items = conRighe ? [{ materia: "Materia", voto: "8", valore: 8, data: "2026-10-05" }] : [];
+  const per_materia = conRighe ? [{ materia: "Materia", media: 8, voti: 1, insufficienze: 0 }] : [];
+  return card[vista]({
+    media: { state: conRighe ? "8" : "unknown", attributes: { per_materia, stato_dati } },
+    voti: { state: String(items.length), attributes: { items, stato_dati } },
+  });
+}
+
+for (const vista of ["_vistaVoti", "_vistaMedie"]) {
+  test(`${vista}: retained grades have a warning until a later valid read`, () => {
+    assert.match(vistaVoti(vista, "conservato", true), /possono non essere aggiornati[\s\S]*8/);
+    assert.match(vistaVoti(vista, "conservato", false), /possono non essere aggiornati[\s\S]*Nessun/);
+    assert.doesNotMatch(vistaVoti(vista, "ok", true), /non riuscito|non disponibili/);
+  });
+
+  test(`${vista}: a failed first read is not an empty year`, () => {
+    const errore = vistaVoti(vista, "errore", false);
+    assert.match(errore, /Voti non disponibili/);
+    assert.doesNotMatch(errore, /Nessun/);
+    assert.match(vistaVoti(vista, "ok", false), /Nessun/);
+  });
+}
+
 /**
  * A card with the unread-only filter on. Notice "7" of Mario is unread until the service reads it.
  * The answer of the service waits for "rispondi" or "fallisci".
