@@ -1685,8 +1685,9 @@ class CvvDashboardCard extends HTMLElement {
     // letto null: stato sconosciuto, non conta come da leggere ma si puo' aprire
     const daLeggere = items.filter((c) => c.letto === false).length;
     // il portale restituisce il testo solo delle comunicazioni ancora in corso:
-    // per quelle in archivio l'unica via è "Apri", che le segna come lette
-    const senzaTesto = items.filter((c) => !c.testo && c.attiva).length;
+    // per quelle in archivio l'unica via è "Apri", che le segna come lette.
+    // Il conteggio viene dall'integrazione: conta i testi mancanti e quelli in cache.
+    const daCaricare = this._attr(ent.bacheca, "testi_da_caricare", 0);
 
     const esitoTesti = this._esitoTesti && this._esitoTesti.entry === entryId
       ? `<div class="avviso" role="status">${this._esc(this._esitoTesti.messaggio)}</div>`
@@ -1697,9 +1698,9 @@ class CvvDashboardCard extends HTMLElement {
         Solo da leggere${daLeggere ? ` (${daLeggere})` : ""}
       </button>
       ${
-        senzaTesto
-          ? `<button class="chip" data-azione="testi" data-entry="${this._esc(entryId)}" title="Scarica i testi mancanti senza segnarli come letti">
-               Carica ${senzaTesto} testi
+        daCaricare
+          ? `<button class="chip" data-azione="testi" data-entry="${this._esc(entryId)}" title="Scarica i testi mancanti o aggiorna quelli salvati, senza segnarli come letti">
+               Carica ${this._esc(daCaricare)} testi
              </button>`
           : ""
       }

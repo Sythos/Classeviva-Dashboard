@@ -90,6 +90,32 @@ def anno_effettivo(coordinator: CvvDashboardCoordinator) -> int | None:
     return anno_dei_dati(coordinator.anno, coordinator.data or {})
 
 
+def testi_da_aggiornare(comunicazioni: list[dict], anno: int | None) -> list[dict]:
+    """Notices for which the portal can give a missing or a newer text.
+
+    The card shows the number of these notices and async_testi_bacheca updates
+    them. The portal lists only the notices that are still valid. The only link
+    is the title, thus a repeated title in the school year gets no text.
+    """
+    if anno is not None:
+        # L'elenco REST contiene tutti gli anni e l'aggancio e' solo il titolo:
+        # il testo di un anno non deve finire su una comunicazione di un altro.
+        # Anche il conteggio dei titoli usa solo le comunicazioni dell'anno.
+        comunicazioni = [c for c in comunicazioni if in_school_year(c.get("pubDT"), anno)]
+    # si contano anche le comunicazioni che hanno gia' il testo
+    conteggio: dict[str, int] = {}
+    for c in comunicazioni:
+        chiave = chiave_titolo(c.get("cntTitle"))
+        conteggio[chiave] = conteggio.get(chiave, 0) + 1
+    # anche un testo preso dalla cache puo' essere vecchio
+    return [
+        c for c in comunicazioni
+        if c.get("cntValidInRange") is not False
+        and (not c.get("text") or c.get("testo_da_cache"))
+        and conteggio[chiave_titolo(c.get("cntTitle"))] == 1
+    ]
+
+
 class _Accesso:
     """Login state that all the coordinators of one entry share."""
 
@@ -775,21 +801,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             comunicazioni = (self.data or {}).get("noticeboard") or []
             # lo stesso anno delle righe mostrate dalla card, anche in Automatico
             anno = anno_effettivo(self)
-            if anno is not None:
-                # L'elenco REST contiene tutti gli anni e l'aggancio e' solo il titolo:
-                # il testo di un anno non deve finire su una comunicazione di un altro.
-                # Anche il conteggio dei titoli usa solo le comunicazioni dell'anno.
-                comunicazioni = [
-                    c for c in comunicazioni
-                    if in_school_year(c.get("pubDT"), anno)
-                ]
-            # Anche un testo preso dalla cache puo' essere vecchio. Il portale elenca
-            # solo le comunicazioni in corso di validita'.
-            mancanti = [
-                c for c in comunicazioni
-                if not c.get("text")
-                or (c.get("testo_da_cache") and c.get("cntValidInRange") is not False)
-            ]
+            mancanti = testi_da_aggiornare(comunicazioni, anno)
             if not mancanti:
                 return {"completate": 0}
             try:
@@ -806,27 +818,26 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 _LOGGER.warning("Testi bacheca: %d righe del portale non valide", scartate)
 
             # Il testo si aggancia solo se la chiave indica una sola comunicazione
-            # per parte; si contano anche le comunicazioni REST che hanno già il testo.
-            conteggio: dict[str, int] = {}
-            for c in comunicazioni:
-                chiave = chiave_titolo(c.get("cntTitle"))
-                conteggio[chiave] = conteggio.get(chiave, 0) + 1
-
+            # per parte: per le comunicazioni REST lo garantisce testi_da_aggiornare.
             completate = 0
+            confermate = 0
             for c in mancanti:
-                chiave = chiave_titolo(c.get("cntTitle"))
-                righe = testi.get(chiave) or []
-                if conteggio.get(chiave) != 1 or len(righe) != 1:
+                righe = testi.get(chiave_titolo(c.get("cntTitle"))) or []
+                if len(righe) != 1 or not righe[0]:
                     continue
                 testo = righe[0]
-                # il portale da' il testo su una riga: se e' lo stesso, resta il formato
-                if testo and testo != " ".join((c.get("text") or "").split()):
-                    c["text"] = testo
-                    c["testo_da_portale"] = True
+                # il portale da' il testo su una riga: se e' lo stesso, resta il
+                # formato, e il testo della cache non e' piu' da controllare
+                if testo == " ".join((c.get("text") or "").split()):
                     if c.pop("testo_da_cache", False):
-                        self.api.ricorda_testo(c, testo)
-                    completate += 1
-            if completate:
+                        confermate += 1
+                    continue
+                c["text"] = testo
+                c["testo_da_portale"] = True
+                if c.pop("testo_da_cache", False):
+                    self.api.ricorda_testo(c, testo)
+                completate += 1
+            if completate or confermate:
                 self.async_set_updated_data(self.data)
             if scartate:
                 return {"completate": completate, "scartate": scartate}

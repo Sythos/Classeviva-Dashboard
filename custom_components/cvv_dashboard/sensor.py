@@ -44,7 +44,7 @@ from homeassistant.util import dt as dt_util
 from .absences import ordina as ordina_assenze
 from .api import numero_voto, parse_anno, righe_rest_anno, stato_lettura
 from .const import DOMAIN
-from .coordinator import CvvDashboardCoordinator, anno_effettivo
+from .coordinator import CvvDashboardCoordinator, anno_effettivo, testi_da_aggiornare
 from .dates import in_school_year as _in_school_year
 from .download import DOWNLOAD_URL
 from .freshness import aggiornato, stato_sezione
@@ -424,6 +424,10 @@ class NoticeboardSensor(_Base):
             "obsoleto": stato in ("conservato", "errore"),
             "totale": len(tutte_le_com),
             "attive": sum(1 for c in tutte_le_com if c.get("cntValidInRange")),
+            # the notices of the text action, also those that are not in items
+            "testi_da_caricare": len(testi_da_aggiornare(
+                self._data.get("noticeboard", []), anno_effettivo(self.coordinator)
+            )),
             "mostrate": 0,
             "omesse": len(tutte_le_com),
             "items": [],
