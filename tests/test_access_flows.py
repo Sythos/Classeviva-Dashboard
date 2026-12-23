@@ -612,9 +612,7 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(len(campi), 3)
         for campo in campi:
             account = " ".join(campo.split("    anno:\n")[0].split())
-            self.assertIn(
-                "Obbligatorio con l'anno scolastico, anche con una sola configurazione.", account
-            )
+            self.assertIn("Required with a school year, also with only one configuration.", account)
             self.assertIn("required: false", account)
 
     def test_loading_texts_does_not_mark_a_notice_as_read(self):
