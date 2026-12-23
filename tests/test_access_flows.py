@@ -63,7 +63,7 @@ class _Coordinatore:
         self.api.leggi_comunicazione = mock.AsyncMock(return_value=f"testo {nome}")
         self.web = mock.Mock()
         self.web.async_scarica_scrutinio = mock.AsyncMock(return_value=(b"%PDF", "application/pdf"))
-        self.async_testi_bacheca = mock.AsyncMock(return_value=1)
+        self.async_testi_bacheca = mock.AsyncMock(return_value={"completate": 1})
         self.async_request_refresh = mock.AsyncMock()
         self.async_set_updated_data = mock.Mock()
 
