@@ -333,7 +333,7 @@ class NoteRowTests(_Base):
         with self.assertLogs(level="WARNING"):
             _, data = self._note({"NTTE": [None]}, account)
         self.assertEqual(data["notes"], vecchie)
-        self.assertEqual(data["notes_stato"], "errore")
+        self.assertEqual(data["notes_stato"], "conservato")
         self.assertEqual(data["notes_anno"], 2026)
 
 

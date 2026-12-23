@@ -391,6 +391,10 @@ Controlla i nomi esatti delle entità in *Strumenti per sviluppatori → Stati*.
 | Assenze e ritardi | assenze da giustificare | `items`, `non_confermate` |
 | Lezioni | lezioni di oggi | `items` |
 
+Ogni sensore indica quanto sono aggiornati i dati con l'attributo `stato_dati` (`stato` per Lezioni).
+Il valore `conservato` indica dati di una lettura precedente, perché l'ultima non è riuscita.
+Il valore `errore` indica che non ci sono dati validi.
+
 | Servizio | Cosa fa |
 |---|---|
 | `cvv_dashboard.aggiorna` | forza subito il download dei dati |

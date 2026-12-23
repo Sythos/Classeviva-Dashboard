@@ -48,6 +48,7 @@ from homeassistant.util import dt as dt_util
 from .const import DOMAIN
 from .coordinator import CvvDashboardCoordinator
 from .dates import flag_giornata
+from .freshness import stato_sezione
 from .homeworks import normalizza as normalizza_compiti
 from .web import (
     TIPI_RUMOROSI,
@@ -253,7 +254,8 @@ class CvvDashboardLessonsCalendar(CvvDashboardCalendar):
     @property
     def extra_state_attributes(self) -> dict:
         data = self.coordinator.data or {}
-        return {"anno": data.get("lezioni_anno"), "stato": data.get("lezioni_stato")}
+        stato = stato_sezione(self.coordinator, data.get("lezioni_stato"), data.get("lezioni"))
+        return {"anno": data.get("lezioni_anno"), "stato": stato}
 
     def _all_events(self) -> list[CalendarEvent]:
         voci = (self.coordinator.data or {}).get("lezioni") or []
