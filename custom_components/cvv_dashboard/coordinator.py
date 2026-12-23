@@ -47,7 +47,9 @@ from .api import (
     CvvDashboardApiError,
     CvvDashboardAuthError,
     CvvDashboardLoginRifiutato,
+    anno_dei_dati,
     parse_anno,
+    righe_rest_anno,
     voto_prova_anno,
 )
 from .const import (
@@ -81,25 +83,7 @@ def _rimuovi_timer_422(hass: HomeAssistant, retry_scope: str) -> None:
 
 def anno_effettivo(coordinator: CvvDashboardCoordinator) -> int | None:
     """Anno di inizio dei dati del coordinatore: quello scelto, o quello letto dai dati."""
-    if coordinator.anno is not None:
-        return coordinator.anno
-    data = coordinator.data or {}
-    for source in (
-        data.get("anno_dati"),
-        data.get("grades_year"),
-        data.get("compiti_anno"),
-        data.get("agenda_anno"),
-        data.get("note_anno"),
-        data.get("scrutini_anno"),
-    ):
-        if source:
-            try:
-                year_start = parse_anno(source)
-            except ValueError:
-                continue
-            if year_start is not None:
-                return year_start
-    return None
+    return anno_dei_dati(coordinator.anno, coordinator.data or {})
 
 
 class CvvDashboardCoordinator(DataUpdateCoordinator):
@@ -408,10 +392,13 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         Scrive anche "voti_stato", lo stato dei voti mostrati: "ok" (lettura
         attuale), "conservato" (lettura fallita, resta quella di una lettura
         riuscita) o "errore" (lettura fallita, nessun dato valido). Un elenco
-        REST vuoto senza il portale non prova che non ci siano voti.
+        REST senza righe dell'anno scolastico, senza il portale, non prova che non
+        ci siano voti.
         """
         vecchi = self.data or {}
-        letti = data.get("voti_web_stato") == "ok" or bool(data.get("grades"))
+        # the same projection as the sensors: a row of another year proves nothing
+        righe_rest = righe_rest_anno(data.get("grades"), anno_dei_dati(self.anno, data))
+        letti = data.get("voti_web_stato") == "ok" or bool(righe_rest)
         data["voti_stato"] = "ok" if letti else "errore"
         if not vecchi or data.get("voti_web_stato") == "ok":
             return
