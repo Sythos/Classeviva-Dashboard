@@ -62,3 +62,5 @@ TOLLERANZA_422 = 3 * 60 * 60
 # Secondi minimi tra due login dopo un 422: poco meno di UPDATE_MINUTES, cosi'
 # gli aggiornamenti periodici passano e i tentativi ravvicinati di avvio no.
 PAUSA_422 = 25 * 60
+# Testo fisso mostrato all'utente quando la pausa blocca un login.
+TESTO_LOGIN_IN_PAUSA = "Accesso in pausa dopo un errore 422. Riprova piu' tardi."
