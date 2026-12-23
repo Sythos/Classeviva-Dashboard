@@ -14,6 +14,9 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The card now forgets an opened notice when you change the view, the student, or the school year.
+  A read notice does not stay in the unread-only list after you return.
+- A late answer for an opened notice does not change a different view.
 - The card now sends the displayed school year when you open a notice of a configured year.
   Two school years with the same publication ID no longer cause an error.
 - The averages of the REST grades now use only the grades of the selected school year.
