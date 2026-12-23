@@ -124,6 +124,21 @@ function annoDelGiorno(oggi = new Date()) {
   return oggi.getMonth() >= 8 ? oggi.getFullYear() : oggi.getFullYear() - 1;
 }
 
+// Today as a local date in the Home Assistant time zone, the zone of the event dates.
+// Without a valid zone the browser gives the date.
+function giornoLocale(fuso, adesso = new Date()) {
+  const opzioni = { year: "numeric", month: "2-digit", day: "2-digit" };
+  let formato;
+  try {
+    formato = new Intl.DateTimeFormat("en-US", { ...opzioni, timeZone: fuso || undefined });
+  } catch (err) {
+    formato = new Intl.DateTimeFormat("en-US", opzioni);
+  }
+  const parti = {};
+  formato.formatToParts(adesso).forEach((p) => { parti[p.type] = p.value; });
+  return `${parti.year}-${parti.month}-${parti.day}`;
+}
+
 const PREFISSO_ANNO = "cvv-dashboard-card:anno:";
 
 // Scelta esplicita di "Automatico": vale anche quando la configurazione ha un anno fisso.
@@ -2055,16 +2070,12 @@ class CvvDashboardCard extends HTMLElement {
     const fonte = soloCompiti && Array.isArray(compitiCard) ? ent.compiti : ent.agenda;
     const errore = this._attr(fonte, "stato_dati") === "errore" || !!(fonte && fonte.state === "unavailable");
     // Agenda: only today and later days, in ascending order. The date is read
-    // at each render, so it is always the current local date. A school year that
-    // is already over keeps all its days.
-    const adesso = new Date();
-    const oggi = [
-      adesso.getFullYear(),
-      String(adesso.getMonth() + 1).padStart(2, "0"),
-      String(adesso.getDate()).padStart(2, "0"),
-    ].join("-");
+    // at each render, so it is always the current date in the Home Assistant time
+    // zone. A school year that is already over keeps all its days.
+    const config = this._hass && this._hass.config;
+    const oggi = giornoLocale(config && config.time_zone);
     const annoVisto = annoInizio(this._attr(ent.media, "anno") || this._attr(ent.voti, "anno"));
-    const annoPassato = annoVisto !== null && annoVisto < annoDelGiorno(adesso);
+    const annoPassato = annoVisto !== null && annoVisto < annoDelGiorno(new Date(`${oggi}T00:00:00`));
     const compiti = Array.isArray(compitiCard)
       ? compitiCard
       : agenda.filter((e) => (e.tipo || "").toLowerCase().startsWith("compiti"));
