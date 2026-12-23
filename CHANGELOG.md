@@ -15,6 +15,9 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- One invalid notice row from the portal no longer stops the load of the other notice texts.
+  The card now shows when the load is partial or fails.
+  The action `carica_testi_bacheca` then also returns `scartate` or `errori`.
 - The Colloqui view now labels a talk time when the other time is unknown.
   It shows `Inizio` for a start time and `Fine` for an end time.
 - A valid grade of the current school year now keeps that year after a later error 422 for the grades.
