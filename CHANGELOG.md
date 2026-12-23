@@ -32,6 +32,9 @@ Each section has the version number and the date of the release.
 - Concurrent requests of one account now make only one login.
 - Setup, options, and reauthentication now show the connection error after a login timeout.
   The same applies to a timeout of the school-year portfolio.
+- A 422 answer now removes the token of each school year of the account.
+  A historical year cannot restore an old token.
+- A new login try inside a request now obeys the login pause.
 
 ## 0.4.23 - 2026-12-23
 
