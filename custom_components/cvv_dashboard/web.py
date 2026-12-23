@@ -725,12 +725,16 @@ class CvvDashboardWebApi:
         auth = corpo.get("auth") if isinstance(corpo, dict) else None
         if not isinstance(auth, dict):
             auth = {}
-        if not auth.get("loggedIn"):
+        # Solo uno stato 2xx con il booleano true: "false" o 1 non bastano.
+        if not 200 <= stato < 300 or auth.get("loggedIn") is not True:
             raise CvvDashboardWebError(
                 f"Login al portale web fallito: accesso rifiutato (stato HTTP {stato})")
+        # accountInfo e' facoltativo: se non e' valido vale come assente.
+        info = auth.get("accountInfo")
+        tipo = info.get("type") if isinstance(info, dict) else None
         self._logged_in = True
         _LOGGER.debug("Login portale web ok (account %s)",
-                      auth.get("accountInfo", {}).get("type"))
+                      tipo if isinstance(tipo, str) else None)
 
     async def _login_se_serve(self) -> None:
         """Log in one time, also when more requests find no session."""
