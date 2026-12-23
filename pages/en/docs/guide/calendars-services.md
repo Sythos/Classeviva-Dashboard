@@ -78,7 +78,12 @@ Before `leggi_comunicazione` marks a notice as read, it must find exactly one no
 - With `anno`, it does not use a notice without a valid publication date.
 - Without `anno`, it does not filter by date.
 
-If it does not find exactly one notice, it sends nothing to ClasseViva.
+The data load and the read confirmation are two separate steps:
+
+1. If `anno` is different from the year of the entry, the service can first load that year from ClasseViva. This data load does not mark unread notices as read.
+2. The service then searches for the notice. It sends the read confirmation only if it finds exactly one valid notice.
+
+If it finds no notice or more than one notice, it sends no read confirmation. The read state does not change.
 
 ### Errors
 
