@@ -453,6 +453,43 @@ class StaleStatusTests(unittest.TestCase):
         for chiave, attributi in self._stati(account).items():
             self.assertEqual((attributi["stato_dati"], attributi["items"]), ("errore", []), chiave)
 
+    def _parziale(self, account):
+        """Check current REST rows after a failed web read."""
+        for chiave, attributi in self._stati(account).items():
+            self.assertEqual(attributi["stato_dati"], "errore", chiave)
+        self.assertEqual(
+            [item["inizio"] for item in self._stati(account)["agenda"]["items"]],
+            ["2026-10-09T08:00:00"],
+        )
+        self.assertEqual(self._sensore(account)["stato_dati"], "errore")
+
+    def _account_parziale(self):
+        account = self._account()
+        account.risposte[(NOW, "agenda")] = (200, {"agenda": [
+            {"evtCode": "AGHW", "evtDatetimeBegin": "2026-10-09T08:00:00"}
+        ]})
+        del account.pagine[(NOW, "agenda")]
+        self.compiti = None
+        return account
+
+    def test_current_rest_rows_with_a_web_failure_are_partial(self):
+        account = self._account_parziale()
+        account.aggiorna()
+        self._parziale(account)
+        # after a failed full refresh the same rows are old data
+        account.coordinator.last_update_success = False
+        for chiave, attributi in self._stati(account).items():
+            self.assertEqual(attributi["stato_dati"], "conservato", chiave)
+
+    def test_rows_of_the_previous_year_do_not_complete_the_current_read(self):
+        account = self._account_parziale()
+        # the portal reads the previous year only when the new year did not start
+        account.risposte[(NOW, "grades")] = (422, {})
+        account.pagine[(OLD, "agenda")] = [self.EVENTO]
+        account.aggiorna()
+        self.assertIn((OLD, "agenda"), account.portale)
+        self._parziale(account)
+
     def test_failed_full_refresh_marks_the_saved_rows(self):
         account = self._account()
         account.aggiorna()

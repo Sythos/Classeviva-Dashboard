@@ -78,6 +78,47 @@ for (const [nome, [sezione, disegna, vuoto]] of Object.entries(VISTE)) {
   });
 }
 
+const INCOMPLETI = /possono essere incompleti/;
+
+for (const nome of ["agenda", "compiti"]) {
+  const [sezione, disegna] = VISTE[nome];
+  const vista = (stato_dati, inizio) => disegna(nuovaScheda(), {
+    [sezione]: {
+      state: "1",
+      attributes: { items: [{ inizio, tipo: "Compiti", note: "Riga" }], stato_dati },
+    },
+  });
+
+  test(`${nome}: current rows of an incomplete read have the incomplete label`, () => {
+    const html = vista("errore", "2099-01-01T08:00:00");
+    assert.match(html, INCOMPLETI);
+    assert.match(html, /Riga/);
+    assert.doesNotMatch(html, VECCHI);
+  });
+
+  test(`${nome}: an incomplete read with only past rows keeps the label`, () => {
+    const html = vista("errore", "2000-01-01T08:00:00");
+    assert.match(html, INCOMPLETI);
+    assert.match(html, /nei dati letti/);
+    assert.doesNotMatch(html, NON_DISPONIBILE);
+  });
+
+  test(`${nome}: kept rows have the old-data label`, () => {
+    const html = vista("conservato", "2099-01-01T08:00:00");
+    assert.match(html, VECCHI);
+    assert.match(html, /Riga/);
+    assert.doesNotMatch(html, INCOMPLETI);
+  });
+
+  test(`${nome}: a failed read without rows has no usable data`, () => {
+    const html = disegna(nuovaScheda(), {
+      [sezione]: { state: "0", attributes: { items: [], stato_dati: "errore" } },
+    });
+    assert.match(html, NON_DISPONIBILE);
+    assert.doesNotMatch(html, INCOMPLETI);
+  });
+}
+
 test("talks: kept rows have the old-data label and the cause", () => {
   const card = nuovaScheda();
   const items = [{ data: "2026-12-24", ora_inizio: "09:00", docente: "A", stato: "disponibile" }];

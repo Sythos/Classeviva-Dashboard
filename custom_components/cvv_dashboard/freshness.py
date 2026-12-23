@@ -28,7 +28,9 @@ One rule for all sections:
 
     "ok"         the data comes from the current read
     "conservato" the current read failed: the data is from an earlier read
-    "errore"     the current read failed and there is no good data
+    "errore"     the current read failed or is incomplete, and no earlier data
+                 replaces it. Rows of the current read can be present: they can
+                 be incomplete. Without rows there is no usable data.
 
 A section can also keep a more specific state without good data
 ("errore_dati", "non_disponibile").

@@ -940,6 +940,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         data.setdefault("agenda_fonte", "rest")
         web = await self._chiedi_al_portale("agenda", self.web.async_fetch_agenda)
         # "errore": a portal read failed and no events came. A valid empty list is "ok".
+        # The REST rows stay in the data. With "errore" they can be incomplete.
         data["agenda_stato"] = (web or {}).get("stato", "errore")
         if not web or not web.get("agenda"):
             return
@@ -952,7 +953,8 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             data.get("agenda") and anno_piano is not None
             and anno_web is not None and anno_web != anno_piano
         ):
-            data["agenda_stato"] = "ok"
+            # a failed read of the current year leaves the REST rows incomplete
+            data["agenda_stato"] = "errore" if web.get("incompleta") else "ok"
             return
 
         data["agenda"] = web["agenda"]
