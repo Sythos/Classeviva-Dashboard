@@ -696,10 +696,11 @@ class CvvDashboardCard extends HTMLElement {
     this._aperteOra.clear();
   }
 
-  /** Forgets the opened notices when the card leaves their context. */
+  /** Forgets the opened notices and the expanded rows when the card leaves their context. */
   _azzeraAperte() {
     this._aperteOra.clear();
     this._esitoTesti = null;
+    this._espansi.clear();
     this._contesto += 1;
   }
 
@@ -1158,7 +1159,7 @@ class CvvDashboardCard extends HTMLElement {
     this.shadowRoot.querySelectorAll("[data-espandi]").forEach((b) =>
       b.addEventListener("click", () => {
         // espansione in place: ridisegnare tutto farebbe ripartire le animazioni
-        const k = b.dataset.espandi;
+        const k = b.dataset.chiave;
         const aperto = this._espansi.has(k);
         aperto ? this._espansi.delete(k) : this._espansi.add(k);
         const box = b.closest(".com");
@@ -1175,7 +1176,7 @@ class CvvDashboardCard extends HTMLElement {
     this.shadowRoot.querySelectorAll("[data-colloquio]").forEach((b) =>
       b.addEventListener("click", () => {
         // apre o chiude i dettagli sul posto: ridisegnare farebbe ripartire le animazioni
-        const k = "colloquio:" + b.dataset.colloquio;
+        const k = b.dataset.chiave;
         const aperto = this._espansi.has(k);
         aperto ? this._espansi.delete(k) : this._espansi.add(k);
         b.setAttribute("aria-expanded", String(!aperto));
@@ -1429,6 +1430,29 @@ class CvvDashboardCard extends HTMLElement {
     return "";
   }
 
+  /**
+   * Keys of the expandable rows of one list: row type, account entry, student, school year
+   * and row ID. A row without an ID uses its content, never its position in the list.
+   */
+  _chiaviRighe(tipo, fonte) {
+    const proprietario = [
+      tipo,
+      this._attr(fonte, "entry_id", ""),
+      this._config.account || this._config.studente || "",
+      (fonte && fonte.entity_id) || "",
+      this._attr(fonte, "anno_inizio", this._annoContesto),
+    ];
+    // equal rows without an ID get their own key; their order among them has no effect
+    const uguali = new Map();
+    return (id, contenuto) => {
+      if (id) return JSON.stringify([...proprietario, String(id)]);
+      const testo = JSON.stringify(contenuto);
+      const numero = uguali.get(testo) || 0;
+      uguali.set(testo, numero + 1);
+      return JSON.stringify([...proprietario, null, testo, numero]);
+    };
+  }
+
   _attr(entita, nome, def) {
     return entita && entita.attributes[nome] !== undefined
       ? entita.attributes[nome]
@@ -1672,8 +1696,9 @@ class CvvDashboardCard extends HTMLElement {
       ${aggiorna}
     </div>`;
 
+    const chiaveRiga = this._chiaviRighe("comunicazione", ent.bacheca);
     const riga = (c, i) => {
-      const chiave = String(c.pub_id || i);
+      const chiave = chiaveRiga(c.pub_id, [c.data, c.titolo]);
       const aperto = this._espansi.has(chiave);
       const ricco = this._comunicazioneHtml(c.testo, this._paginaServer(ent.bacheca));
       const testo = ricco ? ricco.piano : c.testo || "";
@@ -1701,7 +1726,7 @@ class CvvDashboardCard extends HTMLElement {
         }
         ${
           lungo
-            ? `<button class="apri" data-espandi="${chiave}">${
+            ? `<button class="apri" data-chiave="${this._esc(chiave)}" data-espandi="${this._esc(c.pub_id ?? "")}">${
                 aperto ? "Riduci" : "Leggi tutto"
               }</button>`
             : ""
@@ -1772,6 +1797,9 @@ class CvvDashboardCard extends HTMLElement {
     };
     const anno = this._annoLink;
     ridisegna();
+    // the key belongs to one student and year: other data never change for its answer
+    const presente = () =>
+      this._elencoNote(this._datiEntita || {}).some((n) => n.chiave === chiave);
 
     let risposta;
     try {
@@ -1792,12 +1820,13 @@ class CvvDashboardCard extends HTMLElement {
     const esito = risposta && risposta.esito;
     if (esito !== "letta") {
       this._noteStato.set(chiave, { messaggio: ESITI_NOTA[esito] || ESITI_NOTA.errore });
-      ridisegna();
+      if (presente()) ridisegna();
       return;
     }
     const testo = typeof risposta.testo === "string" ? risposta.testo : "";
     this._noteStato.delete(chiave);
     this._noteLette.set(chiave, testo);
+    if (!presente()) return;
     ridisegna();
     if (!testo) {
       // lettura confermata senza testo: si ricaricano i dati già riletti dal server
@@ -2046,6 +2075,7 @@ class CvvDashboardCard extends HTMLElement {
     const entita = (ent.colloqui && ent.colloqui.entity_id) || this._entitaCard;
     if (!this._hass || !entita || !id || box.dataset.caricato) return;
     box.dataset.caricato = "1";
+    const contesto = this._contesto;
     let chiamata;
     try {
       chiamata = Promise.resolve(
@@ -2061,6 +2091,8 @@ class CvvDashboardCard extends HTMLElement {
     }
     chiamata
       .then((r) => {
+        // an answer for a context that the user left changes nothing
+        if (contesto !== this._contesto) return;
         const url = this._linkRiunione(r && r.link);
         if (url) {
           const a = document.createElement("a");
@@ -2119,6 +2151,7 @@ class CvvDashboardCard extends HTMLElement {
       return `<div class="vuoto">Nessun colloquio disponibile nei prossimi 28 giorni.</div>`;
     }
 
+    const chiaveRiga = this._chiaviRighe("colloquio", ent.colloqui);
     const riga = (c, i) => {
       const d = new Date((c.data || "") + "T00:00:00");
       const giorno = isNaN(d)
@@ -2138,14 +2171,16 @@ class CvvDashboardCard extends HTMLElement {
         const stato = `<span class="stato-colloquio">Prenotato${parziale ? " (dati parziali)" : ""}${vecchi ? " (non aggiornato)" : ""}</span>`;
         const stile = `style="--ritardo:${Math.min(i * 0.04, 0.4)}s"`;
         const titolo = [c.docente, c.materia].filter(Boolean).join(" – ");
-        const chiave = this._esc(c.id || `n${i}`);
-        const aperto = this._espansi.has("colloquio:" + (c.id || `n${i}`));
+        const chiave = chiaveRiga(c.id, [
+          c.frame_id, c.docente, c.materia, c.data, c.ora_inizio, c.ora_fine, c.aula, c.modalita, c.dati,
+        ]);
+        const aperto = this._espansi.has(chiave);
         const righe = campi
           .map(([k, v]) => `<div><strong>${k}:</strong> ${this._esc(v)}</div>`)
           .join("");
         const link = (c.ha_link || c.ha_messaggi) && c.id ? `<div class="link-riunione" data-talk="${this._esc(c.id)}"></div>` : "";
         return `<div class="colloquio prenotato" ${stile}>
-          <button class="riga-colloquio" data-colloquio="${chiave}" aria-expanded="${aperto}">
+          <button class="riga-colloquio" data-chiave="${this._esc(chiave)}" data-colloquio="${this._esc(c.id || "")}" aria-expanded="${aperto}">
             <span class="data">${this._esc(giorno)}</span><span class="ora">${this._esc(ora)}</span>
             <span class="tit">${this._esc(titolo)}</span>${stato}</button>
           <div class="dettagli"${aperto ? "" : " hidden"}>${righe}${link}</div></div>`;
