@@ -50,7 +50,7 @@ function nuovaScheda(items, stato = "ok") {
   const card = new (definiti.get("cvv-dashboard-card"))();
   card.setConfig({ vista: "colloqui" });
   const ent = { colloqui: { state: "1", attributes: { items, stato_dati: stato, dal: giorno(0), al: giorno(27) } } };
-  return { card, ent };
+  return { card, ent, finestra: contesto.window };
 }
 
 function giorno(spostamento) {
@@ -558,4 +558,78 @@ test("a late link answer changes nothing after a context change", async () => {
   rispondi({ link: "https://example.org/m", messages: [{ testo: "x", da: "docente" }] });
   await new Promise((r) => setImmediate(r));
   assert.equal(riga.link.figli, undefined);
+});
+
+test("each Colloqui button and link only reads or opens a page", async () => {
+  const { card, ent, finestra } = nuovaScheda([
+    prenotato(),
+    { data: giorno(2), ora_inizio: "09:00", docente: "Docente B", stato: "disponibile",
+      link: "https://web.spaggiari.eu/p" },
+  ]);
+  const chiamate = [];
+  const scritture = [];
+  const aperture = [];
+  card._hass = {
+    states: {},
+    callWS: (msg) => {
+      chiamate.push(msg);
+      return Promise.resolve({
+        link: "https://example.org/m",
+        messages: [{ testo: "https://example.org/a", da: "docente" }],
+      });
+    },
+    callService: (...a) => scritture.push(a),
+    callApi: (...a) => scritture.push(a),
+    connection: { sendMessage: (m) => scritture.push(m), sendMessagePromise: (m) => scritture.push(m) },
+  };
+  card._entitaCard = "sensor.voti_test";
+  finestra.open = (...a) => aperture.push(a);
+
+  const figli = [];
+  const link = { dataset: { talk: "1" }, appendChild: (n) => figli.push(n) };
+  const dettagli = { hidden: true, querySelector: () => link };
+  const bottone = (dataset) => ({
+    dataset,
+    parentElement: { querySelector: () => dettagli },
+    setAttribute() {},
+    addEventListener(tipo, funzione) { this[tipo] = funzione; },
+  });
+  let prenotati = [];
+  let liberi = [];
+  card.shadowRoot.querySelectorAll = (s) => {
+    const html = card.shadowRoot.innerHTML;
+    if (s === "[data-colloquio]")
+      return (prenotati = [...html.matchAll(/data-chiave="([^"]*)" data-colloquio="([^"]*)"/g)]
+        .map(([, chiave, colloquio]) => bottone({ chiave, colloquio })));
+    if (s === "[data-apri-colloquio]")
+      return (liberi = [...html.matchAll(/data-apri-colloquio="([^"]*)"/g)]
+        .map(([, apriColloquio]) => bottone({ apriColloquio })));
+    return [];
+  };
+  card._disegna(ent);
+  // no other button is visible in the view
+  assert.equal((card._vistaColloqui(ent).match(/<button/g) || []).length, prenotati.length + liberi.length);
+  assert.equal(prenotati.length, 1);
+  assert.equal(liberi.length, 1);
+  assert.equal(chiamate.length, 0);
+
+  // booked row: opens and closes the details, and only reads the meeting link
+  prenotati[0].click();
+  await new Promise((r) => setImmediate(r));
+  prenotati[0].click();
+  assert.deepEqual(chiamate.map((m) => m.type), ["cvv_dashboard/talk_link"]);
+  assert.equal(aperture.length, 0);
+
+  // free slot: only opens the official page
+  liberi[0].click();
+  assert.deepEqual(aperture, [["https://web.spaggiari.eu/p", "_blank", "noopener,noreferrer"]]);
+  assert.equal(chiamate.length, 1);
+
+  // meeting link and message link: plain links, a click sends nothing
+  assert.equal(figli[0].href, "https://example.org/m");
+  assert.equal(figli[0].ascoltatori, undefined);
+  const nelMessaggio = figli[1].childNodes[2].childNodes.find((n) => n.href !== undefined);
+  nelMessaggio.ascoltatori.click({ stopPropagation() {} });
+  assert.equal(chiamate.length, 1);
+  assert.deepEqual(scritture, []);
 });
