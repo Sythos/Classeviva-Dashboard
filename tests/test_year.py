@@ -410,6 +410,27 @@ class StaleStatusTests(unittest.TestCase):
             ["Test", "Test", "Test"],
         )
 
+    def test_card_shows_one_copy_of_linked_ids(self):
+        account = self._account()
+        riga = {"expiryDate": "2026-10-07", "homeworkDesc": "Test"}
+        self.compiti["compiti"] = [
+            dict(riga, evtId=5), dict(riga, homeworkId=90),
+            dict(riga, evtId=5, homeworkId=90),
+            dict(riga, evtId=True), dict(riga, evtId=True),
+        ]
+        account.aggiorna()
+        self.assertEqual(len(self._stati(account)["compiti"]["items"]), 3)
+
+    def test_failed_agenda_read_keeps_the_homework_that_it_does_not_change(self):
+        account = self._account()
+        account.pagine[(NOW, "agenda")] = [
+            {"id": 5, "start": "2026-10-07T08:00:00", "tipo": "compiti"}
+        ]
+        account.aggiorna()
+        del account.pagine[(NOW, "agenda")]
+        account.aggiorna()
+        self.assertEqual(self._stati(account)["compiti"]["stato_dati"], "ok")
+
     def test_failed_agenda_read_marks_the_homework_from_the_agenda(self):
         account = self._account()
         account.pagine[(NOW, "agenda")] = [
