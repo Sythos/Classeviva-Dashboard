@@ -30,6 +30,7 @@ import copy
 import logging
 import math
 import time
+from contextlib import contextmanager
 from datetime import timedelta
 
 from homeassistant.core import HomeAssistant
@@ -46,6 +47,7 @@ from .api import (
     CvvDashboardApi,
     CvvDashboardApiError,
     CvvDashboardAuthError,
+    CvvDashboardLoginInPausa,
     CvvDashboardLoginRifiutato,
     anno_dei_dati,
     parse_anno,
@@ -85,6 +87,17 @@ def _rimuovi_timer_422(hass: HomeAssistant, retry_scope: str) -> None:
 def anno_effettivo(coordinator: CvvDashboardCoordinator) -> int | None:
     """Anno di inizio dei dati del coordinatore: quello scelto, o quello letto dai dati."""
     return anno_dei_dati(coordinator.anno, coordinator.data or {})
+
+
+class _Accesso:
+    """Login state that all the coordinators of one entry share."""
+
+    def __init__(self) -> None:
+        # one login at a time
+        self.lock = asyncio.Lock()
+        # a caller that waits for the lock gets the failure of the login before it
+        self.falliti = 0
+        self.errore: Exception | None = None
 
 
 class CvvDashboardCoordinator(DataUpdateCoordinator):
@@ -129,6 +142,10 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 async_create_clientsession(hass), username, password, server
             )
             self._lock = asyncio.Lock()
+            self._accesso = _Accesso()
+            # the web portal login obeys the same pause
+            self.web.in_pausa = lambda: self._login_in_pausa(con_tolleranza=False)
+            self.web.su_422 = self._avvia_pausa_422
         else:
             # Coordinatore per un anno scelto al volo: riusa login, token, sessione
             # del portale e blocco dell'istanza principale, cosi' non fa login in
@@ -136,6 +153,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             self.api.copia_sessione_da(condiviso.api)
             self.web = condiviso.web
             self._lock = condiviso._lock
+            self._accesso = condiviso._accesso
 
     @property
     def first_name(self) -> str:
@@ -219,20 +237,25 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             self._azzera_422()
         return True
 
-    def _login_in_pausa(self) -> bool:
+    def _login_in_pausa(self, con_tolleranza: bool = True) -> bool:
         """True se dopo un 422 e' presto per tentare un altro login.
 
         ClasseViva blocca l'indirizzo IP se i login si susseguono, e i primi
         tentativi di avvio di Home Assistant sono a pochi secondi l'uno dall'altro.
         Scadute le ore di tolleranza la pausa non vale: il login successivo
         decide se chiedere la password.
+
+        Without `con_tolleranza` (services and downloads) the pause also applies
+        after the hours of tolerance: only an update can ask for the password.
         """
         ultimo = self.hass.data.get(f"{DOMAIN}_ultimo_422", {}).get(self._retry_scope)
         if ultimo is None:
             return False
         adesso = time.monotonic()
         primo = self._primi_422().get(self._retry_scope, ultimo)
-        return adesso - ultimo < PAUSA_422 and adesso - primo < TOLLERANZA_422
+        if adesso - ultimo >= PAUSA_422:
+            return False
+        return not con_tolleranza or adesso - primo < TOLLERANZA_422
 
     def _avvia_pausa_422(self) -> None:
         """Dopo un login con risposta 422 toglie il token e avvia la pausa."""
@@ -241,16 +264,83 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         if self._condiviso is not None:
             self._condiviso.api.token = None
         ultimi = self.hass.data.setdefault(f"{DOMAIN}_ultimo_422", {})
-        ultimi[self._retry_scope] = time.monotonic()
+        adesso = time.monotonic()
+        ultimi[self._retry_scope] = adesso
+        # the tolerance starts at the first 422 of any path
+        self._primi_422().setdefault(self._retry_scope, adesso)
+
+    @contextmanager
+    def _registra_accesso(self):
+        """Record the failure of a call that can log in, for the next callers."""
+        try:
+            yield
+        except Exception as err:
+            self._accesso.falliti += 1
+            self._accesso.errore = err
+            if isinstance(err, CvvDashboardLoginRifiutato):
+                self._avvia_pausa_422()
+            raise
+
+    async def async_con_accesso(self, chiamata):
+        """Run `chiamata`, a call of self.api from a service or a download.
+
+        The call can log in when there is no token. This method does that login
+        first, with the pause and the lock of the entry.
+        """
+        await self._assicura_accesso()
+        # no await between this point and the token check of the api method
+        return await chiamata()
+
+    async def _assicura_accesso(self) -> None:
+        """Make sure that there is a token. Log in only outside the pause."""
+        origine = self.api if self._condiviso is None else self._condiviso.api
+        if not origine.token:
+            falliti = self._accesso.falliti
+            async with self._accesso.lock:
+                if not origine.token:
+                    if self._login_in_pausa(con_tolleranza=False):
+                        raise CvvDashboardLoginInPausa()
+                    if self._accesso.falliti != falliti:
+                        raise self._accesso.errore
+                    try:
+                        with self._registra_accesso():
+                            async with asyncio.timeout(30):
+                                await origine.login()
+                    except CvvDashboardLoginRifiutato:
+                        raise
+                    except Exception:
+                        # a result other than 422 ends the run of the 422 answers
+                        self._azzera_422()
+                        raise
+                    self._azzera_422()
+        # a year update that holds the lock keeps its own token
+        if self._condiviso is not None and not (
+            self.api.token and self._accesso.lock.locked()
+        ):
+            self.api.copia_sessione_da(origine)
+
+    async def _scarica_rest(self) -> dict:
+        """REST download of one update. It can log in, so it holds the login lock."""
+        async with self._accesso.lock:
+            # a service or a download can have logged in during the wait
+            if self._condiviso is not None and self._condiviso.api.token:
+                self.api.copia_sessione_da(self._condiviso.api)
+            if not self.api.token and self._login_in_pausa():
+                raise UpdateFailed("Login in pausa dopo un 422: riprovo piu' tardi.")
+            with self._registra_accesso():
+                async with asyncio.timeout(30):
+                    data = await self.api.async_fetch()
+            # the callers that wait for the lock find the new token
+            if self._condiviso is not None and self.api.token:
+                self._condiviso.api.copia_sessione_da(self.api)
+            return data
 
     async def _scarica_dati(self) -> dict:
-        if not self.api.token and self._login_in_pausa():
-            raise UpdateFailed("Login in pausa dopo un 422: riprovo piu' tardi.")
         try:
-            async with asyncio.timeout(30):
-                data = await self.api.async_fetch()
+            data = await self._scarica_rest()
+        except UpdateFailed:
+            raise
         except CvvDashboardLoginRifiutato as err:
-            self._avvia_pausa_422()
             if self._rifiuto_persistente():
                 raise ConfigEntryAuthFailed(str(err)) from err
             raise UpdateFailed(f"{err} Riprovo piu' tardi.") from err
@@ -601,12 +691,14 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             return
         inizio, fine = intervallo(dt_util.now().date())
         try:
-            async with asyncio.timeout(30):
-                esito, voci = await self.api.async_fetch_colloqui(inizio, fine)
+            # il login rifatto per i colloqui usa lo stesso blocco e la stessa pausa
+            async with self._accesso.lock:
+                if not self.api.token and self._login_in_pausa():
+                    raise CvvDashboardLoginInPausa()
+                with self._registra_accesso():
+                    async with asyncio.timeout(30):
+                        esito, voci = await self.api.async_fetch_colloqui(inizio, fine)
         except Exception as err:  # noqa: BLE001
-            # anche il login rifatto per i colloqui avvia la pausa
-            if isinstance(err, CvvDashboardLoginRifiutato):
-                self._avvia_pausa_422()
             _LOGGER.warning("Colloqui non disponibili: %s", err)
             esito, voci = "errore", []
         data["colloqui_stato"] = esito

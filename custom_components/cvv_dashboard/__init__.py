@@ -599,10 +599,14 @@ def _registra_servizi(hass: HomeAssistant) -> None:
 
         coordinator, c = trovate[0]
         try:
-            testo = await coordinator.api.leggi_comunicazione(
-                c.get("evtCode"), c.get("pubId")
+            testo = await coordinator.async_con_accesso(
+                lambda: coordinator.api.leggi_comunicazione(
+                    c.get("evtCode"), c.get("pubId")
+                )
             )
         except Exception as err:  # noqa: BLE001 - login fallito, timeout, rete
+            if getattr(err, "in_pausa", False):
+                raise HomeAssistantError(str(err)) from err
             raise HomeAssistantError(
                 f"Comunicazione {pub_id} non leggibile da ClasseViva."
             ) from err
