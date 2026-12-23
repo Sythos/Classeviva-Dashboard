@@ -22,7 +22,11 @@ CVV Dashboard usa etichette in italiano, come nella card. I simboli restano acca
 
 Se un aggiornamento non riesce, la vista tiene i dati di una lettura precedente e mostra un avviso.
 L'attributo `stato_dati` del sensore (`stato` per Lezioni) ha allora il valore `conservato`.
-Il valore `errore` indica che non ci sono dati validi.
+Il valore `errore` indica che l'ultima lettura non è riuscita o è incompleta, senza dati precedenti che la sostituiscono.
+Con `errore`, le righe vengono dalla lettura attuale e possono essere incomplete. Senza righe non ci sono dati utilizzabili.
+
+Per esempio, la lettura dell'Agenda dal portale web può non riuscire mentre l'API di ClasseViva fornisce righe.
+L'Agenda mostra allora queste righe con un avviso sui dati incompleti.
 
 ## Date di Agenda e Compiti
 
