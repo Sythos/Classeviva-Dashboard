@@ -280,6 +280,21 @@ class GradeStatusTests(unittest.TestCase):
         account.risposte[(NOW, "grades")] = (200, {"grades": [RIGA_REST]})
         self.assertEqual(self._leggi(account, None), ("ok", 1))
 
+    def test_rest_rows_of_another_year_only_are_not_a_successful_read(self):
+        righe = [_riga("2026-08-31", 7), _riga("2026-06-01", 4)]
+        account = self._account(None)
+        account.risposte[(NOW, "grades")] = (200, {"grades": righe})
+        self.assertEqual(self._leggi(account, None), ("errore", 0))
+        # the response was readable and the stored rows do not change
+        self.assertEqual(account.coordinator.data["grades_stato"], "ok")
+        self.assertEqual(account.coordinator.data["grades"], righe)
+
+    def test_mixed_rest_rows_are_a_successful_read(self):
+        account = self._account(None)
+        account.risposte[(NOW, "grades")] = (
+            200, {"grades": [_riga("2026-08-31", 7), _riga("2026-09-01", 4)]})
+        self.assertEqual(self._leggi(account, None), ("ok", 1))
+
     def test_rows_of_the_previous_year_do_not_hide_a_failed_read(self):
         account = self._account(None)
         account.pagine[(OLD, "voti")] = _pagina("7")
