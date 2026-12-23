@@ -651,6 +651,8 @@ class CvvDashboardCard extends HTMLElement {
     this._datiEntita = null;
     this._nome = "";
     this._richiesta = null;
+    // changes with each card data request: only the latest answer changes the card
+    this._idRichiesta = 0;
     // esito dell'ultimo aggiornamento sul server e momento della nuova richiesta
     this._aggiornamento = null;
     this._riprovaAlle = null;
@@ -673,7 +675,7 @@ class CvvDashboardCard extends HTMLElement {
     this._vista = v && v !== "combo" ? v : null;
     this._impronta = null;
     this._datiEntita = null;
-    this._richiesta = null;
+    this._annullaRichiesta();
     this._nome = "";
     this._azzeraAperte();
     this._azzeraAggiornamento();
@@ -716,6 +718,12 @@ class CvvDashboardCard extends HTMLElement {
     this._esitoTesti = null;
     this._espansi.clear();
     this._contesto += 1;
+  }
+
+  /** Drops the pending card data request when the card leaves its data context. */
+  _annullaRichiesta() {
+    this._idRichiesta += 1;
+    this._richiesta = null;
   }
 
   _fermaRiprova() {
@@ -768,6 +776,7 @@ class CvvDashboardCard extends HTMLElement {
       this._azzeraAperte();
     }
     if (!scelto) {
+      this._annullaRichiesta();
       this._azzeraAggiornamento();
       this._annoLink = null;
       if (!this._config.anno_scolastico) {
@@ -788,6 +797,7 @@ class CvvDashboardCard extends HTMLElement {
       return;
     }
     if (scelto.nonDisponibile) {
+      this._annullaRichiesta();
       this._azzeraAggiornamento();
       this._impronta = `anno-mancante-${scelto.anno}`;
       this._datiEntita = null;
@@ -806,6 +816,7 @@ class CvvDashboardCard extends HTMLElement {
     if (impronta === this._impronta || impronta === this._richiesta) return;
     this._impronta = impronta;
     this._richiesta = impronta;
+    const idRichiesta = ++this._idRichiesta;
     this._fermaRiprova();
     this._riprovaAlle = null;
     if (!this._ripresa) {
@@ -829,7 +840,7 @@ class CvvDashboardCard extends HTMLElement {
       chiamata = Promise.reject(err);
     }
     chiamata.then((risposta) => {
-      if (this._impronta !== impronta) return;
+      if (idRichiesta !== this._idRichiesta) return;
       this._richiesta = null;
       this._nome = risposta.nome || "";
       this._anno = risposta.anno;
@@ -872,7 +883,7 @@ class CvvDashboardCard extends HTMLElement {
       }
       this._disegna(this._datiEntita);
     }).catch((err) => {
-      if (this._impronta !== impronta) return;
+      if (idRichiesta !== this._idRichiesta) return;
       this._richiesta = null;
       this._aggiornamento = null;
       if (err && err.code === "unknown_command") {
