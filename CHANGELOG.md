@@ -49,6 +49,9 @@ Each section has the version number and the date of the release.
   The view shows that the data are unavailable or possibly old.
 - The Bacheca card now shows **Carica testi** when a valid notice has only a saved text.
 - The button does not count archived notices or repeated titles. The portal cannot give their text.
+- A numeric grade now counts only from 0 to 10, for web grades and REST grades.
+  The averages do not use a value that is not finite or not in this range.
+  The grade stays in the list with its text. For example, `10+` and `0-` do not count.
 
 ## 0.4.23 - 2026-12-23
 

@@ -80,7 +80,7 @@ from urllib.parse import urlsplit
 
 import aiohttp
 
-from .const import BASE_HOST, WEB_USER_AGENT
+from .const import BASE_HOST, WEB_USER_AGENT, voto_in_scala
 from .dates import data_agenda, flag_giornata, orario_evento
 from .homeworks import scadenza_valida
 
@@ -196,6 +196,7 @@ def voto_a_numero(voto: str) -> float | None:
 
     Convenzioni ClasseViva: mezzo = 0.5, "+" = un quarto in piu',
     "-" = un quarto in meno. I voti a lettera non sono convertibili.
+    The base grade and the result must be on the school scale.
     """
     v = (voto or "").strip().replace(" ", "")
     if not v:
@@ -207,9 +208,12 @@ def voto_a_numero(voto: str) -> float | None:
     if not v:
         return None
     try:
-        return round(float(v.replace(",", ".")) + delta, 2)
+        base = float(v.replace(",", "."))
     except ValueError:
         return None
+    if voto_in_scala(base) is None:
+        return None
+    return voto_in_scala(round(base + delta, 2))
 
 
 def _data_completa(data: str, anno_inizio: int | None) -> str | None:
