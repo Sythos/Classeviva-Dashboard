@@ -19,6 +19,10 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- A data update can no longer change a notice that you read back to unread.
+  The read action and the data update now run one after the other.
+- The read action of a notice now tries a second server only after the first server refuses the request.
+  It does not send the request again after an uncertain result.
 - The card now ignores the late answer or error of an old data request.
   It also requests the data again after a sensor is temporarily missing.
 - The card now finds each sensor by the exact end of its ID.

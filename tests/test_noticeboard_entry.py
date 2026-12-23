@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from test_noticeboard import BASE_HOST, _client, _Risposta, _Sessione, api
+from test_year import _MODULI
 
 _BASE = pathlib.Path(__file__).resolve().parent.parent / "custom_components" / "cvv_dashboard"
 
@@ -41,6 +42,7 @@ class FakeCoordinator:
              "pubDT": data}
         ]}
         self.aggiornamenti = 0
+        self.blocco_dati = asyncio.Lock()
 
     def async_set_updated_data(self, data):
         self.aggiornamenti += 1
@@ -71,6 +73,7 @@ def _carica(istanze, anni=None):
         return chiave, anni[chiave]
 
     spazio = {
+        "asyncio": asyncio,
         "_in_school_year": _regola_anno(),
         "anno_effettivo": lambda coordinator: 2026,
         "_coordinatore_anno": coordinatore_anno,
@@ -330,6 +333,136 @@ class NoticeboardConfirmationTests(unittest.TestCase):
         self.assertEqual(sessione.chiamate, [])
         self.assertIs(voce["readStatus"], False)
         self.assertEqual(coordinatore.aggiornamenti, 0)
+
+
+class NoticeboardRefreshTests(unittest.IsolatedAsyncioTestCase):
+    """The real coordinator and the real service, with a refresh at the same time."""
+
+    async def asyncSetUp(self):
+        classe = _MODULI["coordinator"].CvvDashboardCoordinator
+        self.c = classe(None, "user", "password")
+        self.c.api.token = "token"
+        self.c.data = {"noticeboard": [_voce("CF", "2026-10-01")]}
+        self.c.async_set_updated_data = mock.Mock()
+        self.servizio = _carica({"a": self.c})
+        self.richieste = []
+        self.letta_sul_portale = False
+        self.esito = "testo"
+        self.richiesta_partita = asyncio.Event()
+        self.risposta = asyncio.Event()
+        self.scarico_partito = asyncio.Event()
+        self.scarico_finito = asyncio.Event()
+        # None: the download has the state that the portal has when the download starts
+        self.elenco = None
+
+        async def leggi(evt, pub):
+            self.richieste.append((evt, pub))
+            self.richiesta_partita.set()
+            await self.risposta.wait()
+            self.letta_sul_portale = self.esito is not None
+            return self.esito
+
+        async def scarica():
+            voci = self.elenco
+            if voci is None:
+                voci = [{**_voce("CF", "2026-10-01"), "readStatus": self.letta_sul_portale}]
+            self.scarico_partito.set()
+            await self.scarico_finito.wait()
+            return {"noticeboard": voci}
+
+        self.c.api.leggi_comunicazione = leggi
+        self.c._scarica_dati = scarica
+
+    def _leggi(self):
+        chiamata = SimpleNamespace(data={"pub_id": "100"}, context=SimpleNamespace(user_id=None))
+        return asyncio.create_task(self.servizio(chiamata))
+
+    async def _lascia_avanzare(self):
+        for _ in range(5):
+            await asyncio.sleep(0)
+
+    async def test_a_refresh_during_the_request_keeps_the_read_state(self):
+        lettura = self._leggi()
+        await self.richiesta_partita.wait()
+        self.scarico_finito.set()
+        aggiornamento = asyncio.create_task(self.c.async_refresh())
+        await self._lascia_avanzare()
+        self.assertFalse(self.scarico_partito.is_set())
+        self.risposta.set()
+        await asyncio.gather(lettura, aggiornamento)
+        self.assertIs(self.c.data["noticeboard"][0]["readStatus"], True)
+        self.assertEqual(len(self.richieste), 1)
+
+    async def test_the_result_goes_to_the_row_of_the_running_refresh(self):
+        vecchia = self.c.data["noticeboard"][0]
+        aggiornamento = asyncio.create_task(self.c.async_refresh())
+        await self.scarico_partito.wait()
+        lettura = self._leggi()
+        await self._lascia_avanzare()
+        self.assertEqual(self.richieste, [])
+        self.risposta.set()
+        self.scarico_finito.set()
+        await asyncio.gather(aggiornamento, lettura)
+        self.assertIs(self.c.data["noticeboard"][0]["readStatus"], True)
+        self.assertEqual(self.c.data["noticeboard"][0]["text"], "testo")
+        self.assertIs(vecchia["readStatus"], False)
+        self.assertEqual(len(self.richieste), 1)
+
+    async def test_a_missing_or_ambiguous_notice_after_the_refresh_changes_nothing(self):
+        for voci in (
+            [{**_voce("CF", "2026-10-01"), "pubId": "200"}],
+            [_voce("CF", "2026-10-01"), _voce("AL", "2026-10-02")],
+        ):
+            with self.subTest(voci=len(voci), pub_id=voci[0]["pubId"]):
+                self.elenco = voci
+                self.scarico_partito.clear()
+                self.scarico_finito.clear()
+                aggiornamento = asyncio.create_task(self.c.async_refresh())
+                await self.scarico_partito.wait()
+                lettura = self._leggi()
+                await self._lascia_avanzare()
+                self.scarico_finito.set()
+                await aggiornamento
+                with self.assertRaises(HomeAssistantError):
+                    await lettura
+                self.assertEqual(self.richieste, [])
+                self.assertFalse(any(v["readStatus"] for v in voci))
+
+    async def test_an_uncertain_result_stays_uncertain_after_the_refresh(self):
+        self.esito = None
+        lettura = self._leggi()
+        await self.richiesta_partita.wait()
+        self.scarico_finito.set()
+        aggiornamento = asyncio.create_task(self.c.async_refresh())
+        self.risposta.set()
+        with self.assertRaises(HomeAssistantError):
+            await lettura
+        await aggiornamento
+        self.assertIs(self.c.data["noticeboard"][0]["readStatus"], False)
+        self.assertEqual(len(self.richieste), 1)
+
+
+class NoticeboardSingleRequestTests(unittest.TestCase):
+    """A fixed past year has two servers. An uncertain result stops the requests."""
+
+    def test_an_uncertain_result_sends_no_second_request(self):
+        risposte = {
+            "server error": _Risposta(500, None),
+            "unknown status": _Risposta(299, None),
+            "malformed": _Risposta(200, {"item": {}}),
+            "not JSON": _NonJson(200, None),
+            "network": _Guasto(_ErroreRete("network")),
+        }
+        finto = SimpleNamespace(ClientError=_ErroreRete)
+        for nome, risposta in risposte.items():
+            with self.subTest(nome=nome), mock.patch.object(api, "aiohttp", finto):
+                sessione = _Sessione({
+                    "web25.spaggiari.eu": risposta,
+                    BASE_HOST: _Risposta(200, {"item": {"text": "testo"}}),
+                })
+                client = _client(sessione, 2025)
+                self.assertIsNone(asyncio.run(client.leggi_comunicazione("CF", 7)))
+                self.assertEqual([h for h, _ in sessione.chiamate], ["web25.spaggiari.eu"])
 
 
 class CardBindingTests(unittest.TestCase):
