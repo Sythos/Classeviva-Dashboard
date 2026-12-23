@@ -625,6 +625,8 @@ class CvvDashboardCard extends HTMLElement {
     this._aperteOra = new Set();
     // changes with the view, the student or the year: a late answer belongs to the old one
     this._contesto = 0;
+    // partial or failed load of notice texts: {entry, messaggio}
+    this._esitoTesti = null;
     this._annoContesto = null;
     // per chiave opaca della nota: richiesta in corso o ultimo errore, e testi letti
     this._noteStato = new Map();
@@ -697,6 +699,7 @@ class CvvDashboardCard extends HTMLElement {
   /** Forgets the opened notices and the expanded rows when the card leaves their context. */
   _azzeraAperte() {
     this._aperteOra.clear();
+    this._esitoTesti = null;
     this._espansi.clear();
     this._contesto += 1;
   }
@@ -1224,11 +1227,33 @@ class CvvDashboardCard extends HTMLElement {
         const config = this._config;
         const contesto = this._contesto;
         try {
-          await this._hass.callService(
-            "cvv_dashboard",
-            azione === "testi" ? "carica_testi_bacheca" : "aggiorna",
-            bersaglio
-          );
+          if (azione === "testi") {
+            this._esitoTesti = null;
+            const risposta = await this._hass.callService(
+              "cvv_dashboard",
+              "carica_testi_bacheca",
+              bersaglio,
+              undefined,
+              true,
+              true
+            );
+            const dati = (risposta && risposta.response) || {};
+            const messaggio = dati.errori
+              ? "Caricamento dei testi non riuscito."
+              : dati.scartate
+                ? "Caricamento dei testi parziale: il portale ha inviato dati non validi."
+                : "";
+            if (messaggio) {
+              esito = dati.errori ? "Errore." : "Parziale.";
+              // the card can draw again: the message stays above the notices
+              if (contesto === this._contesto) {
+                this._esitoTesti = { entry: b.dataset.entry, messaggio };
+                this._disegna(this._datiEntita || this._entita());
+              }
+            }
+          } else {
+            await this._hass.callService("cvv_dashboard", "aggiorna", bersaglio);
+          }
           // after a change of student the answer belongs to another card
           if (config === this._config) this._ricaricaAnno(bersaglio, contesto !== this._contesto);
         } catch (err) {
@@ -1663,7 +1688,11 @@ class CvvDashboardCard extends HTMLElement {
     // per quelle in archivio l'unica via è "Apri", che le segna come lette
     const senzaTesto = items.filter((c) => !c.testo && c.attiva).length;
 
-    const barra = `${avviso}<div class="barra-azioni">
+    const esitoTesti = this._esitoTesti && this._esitoTesti.entry === entryId
+      ? `<div class="avviso" role="status">${this._esc(this._esitoTesti.messaggio)}</div>`
+      : "";
+
+    const barra = `${avviso}${esitoTesti}<div class="barra-azioni">
       <button class="chip ${this._soloNonLette ? "acceso" : ""}" data-filtro="nonlette">
         Solo da leggere${daLeggere ? ` (${daLeggere})` : ""}
       </button>

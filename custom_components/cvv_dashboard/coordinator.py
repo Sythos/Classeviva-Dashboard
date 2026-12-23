@@ -640,7 +640,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         data["scrutini"] = web["scrutini"]
         data["scrutini_anno"] = web.get("anno")
 
-    async def async_testi_bacheca(self) -> int:
+    async def async_testi_bacheca(self) -> dict[str, int]:
         """Completa la bacheca con i testi presi dal portale, su richiesta.
 
         Il portale restituisce il testo insieme all'elenco, senza passare
@@ -649,7 +649,8 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         letta è comunque passata a letta, e finché non è chiaro se dipenda da
         questa chiamata conviene che sia l'utente a decidere quando farla.
 
-        Ritorna quante comunicazioni sono state completate.
+        Ritorna "completate": quante comunicazioni sono state completate. Aggiunge
+        "scartate" (righe del portale non valide) o "errori" solo se ce ne sono.
         """
         # stessa sessione del portale e stessi dati di un aggiornamento in corso
         async with self._lock:
@@ -672,15 +673,19 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 or (c.get("testo_da_cache") and c.get("cntValidInRange") is not False)
             ]
             if not mancanti:
-                return 0
+                return {"completate": 0}
             try:
                 async with asyncio.timeout(30):
-                    testi = await self.web.async_fetch_testi_bacheca(
+                    testi, scartate = await self.web.async_fetch_testi_bacheca(
                         self.api.piani_di(anno)
                     )
             except Exception as err:  # noqa: BLE001
                 _LOGGER.warning("Testi bacheca dal portale non disponibili: %s", err)
-                return 0
+                return {"completate": 0, "errori": 1}
+            if testi is None:
+                return {"completate": 0, "errori": 1}
+            if scartate:
+                _LOGGER.warning("Testi bacheca: %d righe del portale non valide", scartate)
 
             # Il testo si aggancia solo se la chiave indica una sola comunicazione
             # per parte; si contano anche le comunicazioni REST che hanno già il testo.
@@ -705,7 +710,9 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                     completate += 1
             if completate:
                 self.async_set_updated_data(self.data)
-            return completate
+            if scartate:
+                return {"completate": completate, "scartate": scartate}
+            return {"completate": completate}
 
     async def _aggiungi_voti_web(self, data: dict) -> None:
         """Integra i voti presi dal portale web (l'API REST non li espone).

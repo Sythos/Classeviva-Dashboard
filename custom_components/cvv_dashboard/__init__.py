@@ -28,6 +28,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections import Counter
 from pathlib import Path
 
 import voluptuous as vol
@@ -637,10 +638,10 @@ def _registra_servizi(hass: HomeAssistant) -> None:
 
     async def carica_testi_bacheca(call: ServiceCall) -> dict:
         """Scarica dal portale i testi mancanti SENZA segnare nulla come letto."""
-        totale = 0
+        totale = Counter(completate=0)
         for coordinator in (await _scelte(call)).values():
-            totale += await coordinator.async_testi_bacheca()
-        return {"completate": totale}
+            totale.update(await coordinator.async_testi_bacheca())
+        return dict(totale)
 
     hass.services.async_register(
         DOMAIN,
