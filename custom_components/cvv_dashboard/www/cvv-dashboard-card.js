@@ -1189,6 +1189,8 @@ class CvvDashboardCard extends HTMLElement {
         // non deve sparire dal filtro "solo da leggere" prima di poterla leggere
         this._aperteOra.add(String(b.dataset.leggi));
         const bersaglio = bersaglioAzione(b.dataset.entry);
+        // the same ID can exist in two school years, also on a configured year
+        if (b.dataset.anno) bersaglio.anno = Number(b.dataset.anno);
         try {
           // returnResponse: il testo torna qui e viene mostrato subito
           const esito = await this._hass.callService(
@@ -1514,6 +1516,9 @@ class CvvDashboardCard extends HTMLElement {
     const items = this._attr(ent.bacheca, "items", []) || [];
     // the config entry of the student that owns these notices
     const entryId = this._attr(ent.bacheca, "entry_id", "") || "";
+    // the school year of the displayed rows; a plain sensor holds all years and has none
+    const annoRighe = this._attr(ent.bacheca, "anno_inizio", null);
+    const datoAnno = Number.isInteger(annoRighe) ? ` data-anno="${annoRighe}"` : "";
     const aggiorna = `<button class="chip" data-azione="aggiorna" data-entry="${this._esc(entryId)}" title="Rileggi subito i dati da ClasseViva">↻ Aggiorna</button>`;
     // a failed read or a missing sensor never counts as a confirmed empty list
     const errore = this._attr(ent.bacheca, "stato_dati", "ok") === "errore";
@@ -1586,7 +1591,7 @@ class CvvDashboardCard extends HTMLElement {
           c.letto !== true
             ? `<button class="apri" data-entry="${this._esc(
                 entryId
-              )}" data-leggi="${this._esc(c.pub_id)}">${
+              )}" data-leggi="${this._esc(c.pub_id)}"${datoAnno}>${
                 testo ? "Segna come letta" : "Apri (la segna come letta)"
               }</button>`
             : ""
