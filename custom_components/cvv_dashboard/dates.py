@@ -2,12 +2,12 @@
 # Copyright (c) 2026 Sythos <sythos@gmail.com>
 # Author: Sythos <sythos@gmail.com>
 
-"""The date contract of the Agenda events."""
+"""The date contract of the Agenda events and the school-year window."""
 from __future__ import annotations
 
 import logging
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -16,6 +16,17 @@ _RE_AGENDA = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}"
     r"(T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?(Z|[+-][0-9]{2}:?[0-9]{2})?)?"
 )
+
+
+def in_anno_scolastico(value, year_start: int) -> bool:
+    """True when an ISO date belongs to September 1 through August 31."""
+    if not value:
+        return False
+    try:
+        event_date = date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return False
+    return date(year_start, 9, 1) <= event_date < date(year_start + 1, 9, 1)
 
 
 def data_agenda(valore, giornata_intera: bool = False) -> str | None:

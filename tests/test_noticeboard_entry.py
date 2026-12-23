@@ -8,7 +8,6 @@ import asyncio
 import pathlib
 import textwrap
 import unittest
-from datetime import date
 from types import SimpleNamespace
 from unittest import mock
 
@@ -45,13 +44,11 @@ class FakeCoordinator:
 
 
 def _regola_anno():
-    """Load the real school-year rule of the sensor module."""
-    sorgente = (_BASE / "sensor.py").read_text(encoding="utf-8")
-    inizio = sorgente.index("def _in_school_year(")
-    fine = sorgente.index("async def async_setup_entry", inizio)
-    spazio = {"date": date}
-    exec(sorgente[inizio:fine], spazio)
-    return spazio["_in_school_year"]
+    """Load the real school-year rule of the integration."""
+    sorgente = (_BASE / "dates.py").read_text(encoding="utf-8")
+    spazio = {"__name__": "dates"}
+    exec(sorgente, spazio)
+    return spazio["in_anno_scolastico"]
 
 
 def _carica(istanze, anni=None):
