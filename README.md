@@ -397,7 +397,7 @@ Il valore `errore` indica che non ci sono dati validi.
 | Servizio | Cosa fa |
 |---|---|
 | `cvv_dashboard.aggiorna` | forza subito il download dei dati |
-| `cvv_dashboard.carica_testi_bacheca` | scarica i testi mancanti **senza** segnarli come letti |
+| `cvv_dashboard.carica_testi_bacheca` | scarica i testi mancanti e controlla quelli salvati, **senza** segnarli come letti |
 | `cvv_dashboard.leggi_comunicazione` | apre una comunicazione e ne restituisce il testo (**la segna come letta**) |
 
 Gli allegati si scaricano da `/api/cvv_dashboard/download` con URL firmate valide 12 ore.

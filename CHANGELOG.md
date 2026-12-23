@@ -19,6 +19,8 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The card now ignores the late answer or error of an old data request.
+  It also requests the data again after a sensor is temporarily missing.
 - The card now finds each sensor by the exact end of its ID.
   A student name that contains `voti`, `media`, or `note` does not change the sensor type.
   If you use a custom sensor ID, set it in the card configuration.
@@ -42,6 +44,8 @@ Each section has the version number and the date of the release.
 - A new login try inside a request now obeys the login pause.
 - A card view no longer shows an empty list for a missing or unavailable sensor.
   The view shows that the data are unavailable or possibly old.
+- The Bacheca card now shows **Carica testi** when a valid notice has only a saved text.
+- The button does not count archived notices or repeated titles. The portal cannot give their text.
 
 ## 0.4.23 - 2026-12-23
 
