@@ -14,6 +14,7 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The card now shows an average of zero as a valid value. An invalid average stays unavailable.
 - An invalid homework publication date no longer stops the drawing of the card. The card hides only that date.
 - An invalid end date in a REST Agenda row no longer removes the row.
 - The read service now always sends a request to the portal. A cached notice text does not mark a notice as read.
