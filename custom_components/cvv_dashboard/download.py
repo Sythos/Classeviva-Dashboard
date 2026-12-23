@@ -41,7 +41,7 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 
 from .access import id_istanza, puo_leggere
-from .const import DOMAIN
+from .const import DOMAIN, TESTO_LOGIN_IN_PAUSA
 from .web import impronta_scrutinio
 
 _LOGGER = logging.getLogger(__name__)
@@ -96,7 +96,7 @@ class CvvDashboardDownloadView(HomeAssistantView):
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Download ClasseViva fallito: %s", err)
             if getattr(err, "in_pausa", False):
-                return web.Response(status=503, text=str(err))
+                return web.Response(status=503, text=TESTO_LOGIN_IN_PAUSA)
             return web.Response(status=502, text="Errore ClasseViva")
 
         if not real:
