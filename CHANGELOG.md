@@ -15,6 +15,7 @@ Each section has the version number and the date of the release.
 ### Fixed
 
 - The averages of the REST grades now use only the grades of the selected school year.
+- The grade sensors now use only the grades of the selected school year for counts, averages and lists.
 - The REST grades now also give the subject averages, the period averages, and the low grade count.
 - A REST grade below 6 counts as a low grade.
 - The help of the Account field now says that a school year always needs an account.

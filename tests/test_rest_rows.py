@@ -62,7 +62,8 @@ class GradeRowTests(_Base):
     def test_row_with_missing_fields_is_safe(self):
         account, data = self._aggiorna(voti={"grades": [{}]})
         self.assertEqual(data["grades"], [{}])
-        self.assertEqual(len(self._voti(account)[1]), 1)
+        # the row has no date: it is not in the school year, as in the card
+        self.assertEqual(self._voti(account), (0, []))
         account.card()
 
     def test_unusable_response_is_reported(self):

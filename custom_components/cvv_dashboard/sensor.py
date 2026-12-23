@@ -126,9 +126,25 @@ def _rest_grade(row: dict) -> dict:
     }
 
 
-def _grades(data: dict) -> list[dict]:
-    """The grades for all totals: the web grades, or else the REST grades."""
-    return data.get("voti") or [_rest_grade(g) for g in data.get("grades") or []]
+def _grade_rows(coordinator) -> tuple[list[dict], list[dict]]:
+    """Web and REST grade rows of the school year, for the sensors and the card.
+
+    Web rows replace REST rows, also if no web row is in the school year.
+    """
+    data = coordinator.data or {}
+    web = data.get("voti") or []
+    rest = [] if web else data.get("grades") or []
+    year_start = anno_effettivo(coordinator)
+    if year_start is not None:
+        web = [v for v in web if _in_school_year(v.get("data"), year_start)]
+        rest = [g for g in rest if _in_school_year(g.get("evtDate"), year_start)]
+    return web, rest
+
+
+def _grades(coordinator) -> list[dict]:
+    """The grade rows of the school year in one format, for all totals."""
+    web, rest = _grade_rows(coordinator)
+    return web or [_rest_grade(g) for g in rest]
 
 
 def _summaries(grades: list[dict]) -> dict:
@@ -214,20 +230,16 @@ class MediaSensor(_Base):
 
     @property
     def native_value(self):
-        media = self._data.get("media")
-        if media is None and self._data.get("voti"):
-            # Difesa: se ci sono voti la media non deve mai restare vuota.
-            media = calcola_medie(self._data["voti"]).get("media")
-        return media
+        # The stored average has the rows of all years: calculate it again.
+        return _summaries(_grades(self.coordinator))["media"]
 
     @property
     def extra_state_attributes(self):
-        # The coordinator data has stored summaries for the web grades only.
-        summaries = self._data if self._data.get("voti") else _summaries(_grades(self._data))
+        summaries = _summaries(_grades(self.coordinator))
         return {
             "anno": self._data.get("grades_year") or self.coordinator.etichetta_anno or None,
-            "per_materia": summaries.get("medie_materia", []),
-            "per_periodo": summaries.get("medie_periodo", {}),
+            "per_materia": summaries["medie_materia"],
+            "per_periodo": summaries["medie_periodo"],
         }
 
 
@@ -239,7 +251,7 @@ class GradesSensor(_Base):
     _icon = "mdi:numeric"
 
     def _items(self, limit: int | None = VOTI_LIMIT) -> list[dict]:
-        voti = self._data.get("voti")
+        voti, rest = _grade_rows(self.coordinator)
         if voti:
             # "periodo" per esteso si ripete su ogni voto: negli attributi tengo
             # la sigla (S1/S2/...) e la legenda una volta sola in "periodi".
@@ -268,20 +280,16 @@ class GradesSensor(_Base):
                 "periodo": _rest_grade(g)["periodo"],
                 "negativo": _rest_grade(g)["negativo"],
             }
-            for g in (
-                self._data.get("grades", [])
-                if limit is None
-                else self._data.get("grades", [])[:limit]
-            )
+            for g in (rest if limit is None else rest[:limit])
         ]
 
     @property
     def native_value(self):
-        return len(self._data.get("voti") or self._data.get("grades", []))
+        return len(_grades(self.coordinator))
 
     @property
     def extra_state_attributes(self):
-        voti = _grades(self._data)
+        voti = _grades(self.coordinator)
         return {
             "anno": self._data.get("grades_year") or self.coordinator.etichetta_anno or None,
             "fonte": self._data.get("voti_fonte"),
@@ -863,27 +871,11 @@ def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:
     agenda_sensor = AgendaSensor(coordinator, entry_id)
     talks_sensor = TalksSensor(coordinator, entry_id)
 
-    grade_items = grades_sensor._items(limit=None)
-    if year_start is not None:
-        grade_items = [v for v in grade_items if _in_school_year(v.get("data"), year_start)]
+    # The grade sensors already use only the rows of the school year.
     grade_attributes = grades_sensor.card_attributes()
-    grade_attributes["items"] = grade_items
-
-    # Recompute summaries from the same complete, date-filtered web or REST grades
-    # displayed in the card. The regular sensor keeps its compact stored value.
-    grades = _grades(data)
-    if grades:
-        if year_start is not None:
-            grades = [v for v in grades if _in_school_year(v.get("data"), year_start)]
-        summaries = _summaries(grades)
-        media_value = summaries["media"]
-        media_attributes = dict(media_sensor.extra_state_attributes)
-        media_attributes["per_materia"] = summaries["medie_materia"]
-        media_attributes["per_periodo"] = summaries["medie_periodo"]
-        grade_attributes["insufficienze"] = sum(1 for v in grades if v.get("negativo"))
-    else:
-        media_value = media_sensor.native_value
-        media_attributes = media_sensor.extra_state_attributes
+    grade_items = grade_attributes["items"]
+    media_value = media_sensor.native_value
+    media_attributes = media_sensor.extra_state_attributes
 
     board_attributes = noticeboard_sensor._attributes(
         item_limit=None,
