@@ -408,6 +408,51 @@ test("the maximum changes the scale of both grades views and not the colors", ()
   }
 });
 
+test("both grades views use one rule for a valid average", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({});
+  const ent = (valore) => ({
+    media: {
+      state: valore,
+      attributes: {
+        per_periodo: { "Primo quadrimestre": valore },
+        per_materia: [{ materia: "storia", media: valore, voti: 1, insufficienze: 0 }],
+      },
+    },
+  });
+  const testi = (html, classe) =>
+    [...html.matchAll(new RegExp(`class="${classe}"[^>]*>([^<]*)<`, "g"))].map((m) => m[1].trim());
+  const casi = [
+    [0, "0.0"], ["0", "0.0"], ["0.0", "0.0"], [7.25, "7.25"], ["7.25", "7.25"],
+    [null, null], [undefined, null], ["", null], ["   ", null], ["unknown", null],
+    ["unavailable", null], ["7abc", null], [NaN, null], [Infinity, null], ["Infinity", null],
+  ];
+  for (const [valore, atteso] of casi) {
+    const nome = String(valore);
+    const testo = atteso ?? "—";
+    const medie = card._vistaMedie(ent(valore));
+    const voti = card._vistaVoti(ent(valore));
+    assert.deepEqual(testi(medie, "num"), [testo], nome);
+    assert.deepEqual(testi(medie, "val"), [testo], nome);
+    assert.deepEqual(testi(voti, "val"), [testo], nome);
+    assert.equal(voti.includes("Media generale"), atteso !== null, nome);
+    assert.deepEqual(testi(voti, "num"), atteso === null ? [] : [atteso], nome);
+    if (atteso === null) assert.match(medie, /--w:0%/, nome);
+  }
+});
+
+test("a zero average without subject rows is not an empty view", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({});
+  const vista = (state) => card._vistaMedie({ media: { state, attributes: {} } });
+  assert.ok(!vista(0).includes("Nessuna media disponibile"));
+  assert.ok(vista(null).includes("Nessuna media disponibile"));
+});
+
 test("the noticeboard actions carry the entry and the year of the displayed notices", () => {
   const { contesto, definiti } = nuovoContesto();
   carica(contesto);
