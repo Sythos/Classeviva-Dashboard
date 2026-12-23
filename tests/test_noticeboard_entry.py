@@ -29,6 +29,9 @@ class FakeApi:
         self.chiamate.append((codice, pub_id))
         return self.testo
 
+    def ricorda_testo(self, voce, testo):
+        pass
+
 
 class FakeCoordinator:
     def __init__(self, testo, letto=False, pub_id="100", data="2026-10-01"):
@@ -269,8 +272,8 @@ class NoticeboardConfirmationTests(unittest.TestCase):
         sessione = _Sessione({BASE_HOST: risposta})
         coordinatore = FakeCoordinator(None, letto=stato)
         coordinatore.api = _client(sessione, None)
-        coordinatore.api._testi["CF/100"] = "in cache"
         voce = coordinatore.data["noticeboard"][0]
+        coordinatore.api.ricorda_testo(voce, "in cache")
         voce["text"] = "in cache"
         return sessione, coordinatore, voce, _carica({"a": coordinatore})
 
@@ -284,6 +287,8 @@ class NoticeboardConfirmationTests(unittest.TestCase):
                 self.assertEqual(len(sessione.chiamate), 1)
                 self.assertIs(voce["readStatus"], True)
                 self.assertEqual(voce["text"], "nuovo")
+                # the next preview gets the new text, not the old one
+                self.assertEqual(list(coordinatore.api._testi.values()), ["nuovo"])
                 self.assertEqual(coordinatore.aggiornamenti, 1)
 
     def test_without_confirmation_the_local_state_does_not_change(self):

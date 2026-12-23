@@ -16,6 +16,9 @@ Each section has the version number and the date of the release.
 
 - A valid grade of the current school year now keeps that year after a later error 422 for the grades.
   The grade needs a date in that year and a numeric value or a label.
+- A notice preview now uses the text of the current answer before the saved text.
+  The integration uses a saved text only for a notice with the same code, ID, date, and title.
+- The command that loads the notice texts can now replace a saved text with the portal text.
 - Homework rows with linked IDs now show as one task. The order of the rows does not change the result.
 - A homework ID with a wrong type or format no longer joins two different tasks.
 - The card now shows an average of zero as a valid value. An invalid average stays unavailable.
@@ -23,6 +26,7 @@ Each section has the version number and the date of the release.
 - The Agenda card and the calendars now show an event on the same local day and time.
   A time with an offset changes to the Home Assistant time zone. All-day events keep the written day.
 - The Agenda and homework views now find today in the Home Assistant time zone, not in the browser time zone.
+- The Automatic school year now uses the same Home Assistant date as the Agenda view.
 - The sensors `Media` and `Voti` have the new attribute `stato_dati`.
   The value `conservato` shows grades from an earlier read. The value `errore` shows that no grades are available.
 - The Medie view and the Voti view now show a warning for grades from an earlier read.

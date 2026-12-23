@@ -140,9 +140,10 @@ function annoEtichetta(anno) {
   return `${String(anno % 100).padStart(2, "0")}/${String((anno + 1) % 100).padStart(2, "0")}`;
 }
 
-// Anno scolastico che contiene la data di oggi: il nuovo anno parte il 1° settembre.
-function annoDelGiorno(oggi = new Date()) {
-  return oggi.getMonth() >= 8 ? oggi.getFullYear() : oggi.getFullYear() - 1;
+// School year of a local date "YYYY-MM-DD": the new year starts on 1 September.
+function annoDelGiorno(giorno) {
+  const anno = Number(giorno.slice(0, 4));
+  return Number(giorno.slice(5, 7)) >= 9 ? anno : anno - 1;
 }
 
 // Today as a local date in the Home Assistant time zone, the zone of the event dates.
@@ -913,9 +914,15 @@ class CvvDashboardCard extends HTMLElement {
     return [...anni].sort((x, y) => y - x).map((anno) => ({ anno, etichetta: annoEtichetta(anno) }));
   }
 
+  /** Today in the Home Assistant time zone: one date for the school year and the Agenda. */
+  _oggi() {
+    const config = this._hass && this._hass.config;
+    return giornoLocale(config && config.time_zone);
+  }
+
   /** Anno che "Automatico" sceglie: quello in corso se c'e', altrimenti il piu' recente. */
   _annoAutomatico(elenco) {
-    const oggi = annoDelGiorno();
+    const oggi = annoDelGiorno(this._oggi());
     if (elenco.some((x) => x.anno === oggi)) return oggi;
     return elenco.length ? elenco[0].anno : null;
   }
@@ -998,7 +1005,7 @@ class CvvDashboardCard extends HTMLElement {
     // dopo che la card ha gia' scelto cosa mostrare.
     this._anniMenu = this._elencoAnni();
     if (this._config.selettore_anno === false || !this._anniMenu.length) return "";
-    const oggi = annoDelGiorno();
+    const oggi = annoDelGiorno(this._oggi());
     const automatico = this._annoAutomatico(this._anniMenu);
     // Senza scelta dell'utente il menu mostra l'anno che la card usa davvero.
     const fisso = annoInizio(this._config.anno_scolastico);
@@ -2142,10 +2149,9 @@ class CvvDashboardCard extends HTMLElement {
     // Agenda: only today and later days, in ascending order. The date is read
     // at each render, so it is always the current date in the Home Assistant time
     // zone. A school year that is already over keeps all its days.
-    const config = this._hass && this._hass.config;
-    const oggi = giornoLocale(config && config.time_zone);
+    const oggi = this._oggi();
     const annoVisto = annoInizio(this._attr(ent.media, "anno") || this._attr(ent.voti, "anno"));
-    const annoPassato = annoVisto !== null && annoVisto < annoDelGiorno(new Date(`${oggi}T00:00:00`));
+    const annoPassato = annoVisto !== null && annoVisto < annoDelGiorno(oggi);
     const compiti = Array.isArray(compitiCard)
       ? compitiCard
       : agenda.filter((e) => (e.tipo || "").toLowerCase().startsWith("compiti"));

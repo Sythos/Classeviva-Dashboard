@@ -8,7 +8,9 @@ Due impostazioni scelgono l'anno in modo automatico. **Automatico** è una voce 
 
 ### Automatico nella card
 
-**Automatico** seleziona l'anno scolastico che comprende la data di oggi. Se il menu dell'anno non ha quest'anno, la card seleziona l'ultimo anno del menu. La card non esamina i dati per questa scelta.
+**Automatico** seleziona l'anno scolastico che comprende la data di oggi. La card ricava questa data dal fuso orario di Home Assistant. La vista Agenda usa la stessa data. Se Home Assistant non fornisce un fuso orario valido, la card usa la data del browser.
+
+Se il menu dell'anno non ha quest'anno, la card seleziona l'ultimo anno del menu. La card non esamina i dati per questa scelta.
 
 ### Ultimo nell'integrazione
 
