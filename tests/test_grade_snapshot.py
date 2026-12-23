@@ -209,6 +209,82 @@ class GradeSnapshotTests(unittest.TestCase):
         self._verifica(account, None, 0)
 
 
+class GradeStatusTests(unittest.TestCase):
+    """The sensors and the card data tell if the grade rows are current."""
+
+    def _stati(self, account):
+        sensori = (sensor.MediaSensor(account.coordinator, "entry"),
+                   sensor.GradesSensor(account.coordinator, "entry"))
+        entita = account.card()["entita"]
+        stati = {s.extra_state_attributes["stato_dati"] for s in sensori}
+        stati |= {entita[c]["attributes"]["stato_dati"] for c in ("media", "voti")}
+        self.assertEqual(len(stati), 1, stati)
+        return stati.pop(), entita["voti"]["state"]
+
+    def _account(self, pagina):
+        account = _Account()
+        del account.pagine[(OLD, "voti")]
+        account.pagine[(NOW, "voti")] = pagina
+        account.risposte[(NOW, "grades")] = (200, {"grades": []})
+        return account
+
+    def _leggi(self, account, pagina):
+        account.pagine[(NOW, "voti")] = pagina
+        account.aggiorna()
+        return self._stati(account)
+
+    def test_successful_reads(self):
+        for pagina, righe in ((_pagina("8"), 1), (SCHEDE, 0)):
+            with self.subTest(righe=righe):
+                self.assertEqual(self._leggi(self._account(pagina), pagina), ("ok", righe))
+
+    def test_failed_initial_read_then_recovery(self):
+        for risposta in ((200, {"grades": []}), (503, "")):
+            with self.subTest(risposta=risposta):
+                account = self._account(None)
+                account.risposte[(NOW, "grades")] = risposta
+                for _ in range(2):
+                    self.assertEqual(self._leggi(account, None), ("errore", 0))
+                self.assertEqual(self._leggi(account, _pagina("8")), ("ok", 1))
+
+    def test_retained_rows_then_recovery(self):
+        account = self._account(_pagina("8"))
+        self._leggi(account, _pagina("8"))
+        for _ in range(2):
+            self.assertEqual(self._leggi(account, None), ("conservato", 1))
+        self.assertEqual(self._leggi(account, _pagina("7")), ("ok", 1))
+
+    def test_retained_empty_read_is_not_current(self):
+        account = self._account(SCHEDE)
+        account.risposte[(NOW, "grades")] = (503, "")
+        self._leggi(account, SCHEDE)
+        self.assertEqual(self._leggi(account, None), ("conservato", 0))
+
+    def test_current_rest_rows_without_the_portal(self):
+        account = self._account(None)
+        account.risposte[(NOW, "grades")] = (200, {"grades": [RIGA_REST]})
+        self.assertEqual(self._leggi(account, None), ("ok", 1))
+
+    def test_rows_of_the_previous_year_do_not_hide_a_failed_read(self):
+        account = self._account(None)
+        account.pagine[(OLD, "voti")] = _pagina("7")
+        self.assertEqual(self._leggi(account, None), ("errore", 0))
+
+    def test_confirmed_empty_year_of_the_card_with_a_failed_previous_year(self):
+        account = self._account(SCHEDE)
+        account.risposte[(NOW, "grades")] = (404, {})
+        self.assertEqual(self._leggi(account, SCHEDE), ("ok", 0))
+        self.assertEqual(account.card()["anno"], 2026)
+
+    def test_failed_full_refresh_marks_the_rows_of_the_card(self):
+        account = self._account(_pagina("8"))
+        self._leggi(account, _pagina("8"))
+        account.coordinator.last_update_success = False
+        entita = account.card()["entita"]
+        for chiave in ("media", "voti"):
+            self.assertEqual(entita[chiave]["attributes"]["stato_dati"], "conservato")
+
+
 def _riga(data, voto, **altro):
     return {**RIGA_REST, "evtDate": data, "decimalValue": voto, **altro}
 
