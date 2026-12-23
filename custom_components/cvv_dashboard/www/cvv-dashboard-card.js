@@ -1454,8 +1454,9 @@ class CvvDashboardCard extends HTMLElement {
   }
 
   /**
-   * Keys of the expandable rows of one list: row type, account entry, student, school year
-   * and row ID. A row without an ID uses its content, never its position in the list.
+   * Keys of the expandable rows of one list: row type, account entry, student, school year,
+   * row ID and row content. Two rows can have the same ID, so the content separates them.
+   * A key never uses the position of the row in the list.
    */
   _chiaviRighe(tipo, fonte) {
     const proprietario = [
@@ -1465,14 +1466,13 @@ class CvvDashboardCard extends HTMLElement {
       (fonte && fonte.entity_id) || "",
       this._attr(fonte, "anno_inizio", this._annoContesto),
     ];
-    // equal rows without an ID get their own key; their order among them has no effect
+    // equal rows get their own key; their order among them has no effect
     const uguali = new Map();
     return (id, contenuto) => {
-      if (id) return JSON.stringify([...proprietario, String(id)]);
-      const testo = JSON.stringify(contenuto);
+      const testo = JSON.stringify([id ? String(id) : null, contenuto]);
       const numero = uguali.get(testo) || 0;
       uguali.set(testo, numero + 1);
-      return JSON.stringify([...proprietario, null, testo, numero]);
+      return JSON.stringify([...proprietario, testo, numero]);
     };
   }
 
@@ -1743,7 +1743,10 @@ class CvvDashboardCard extends HTMLElement {
 
     const chiaveRiga = this._chiaviRighe("comunicazione", ent.bacheca);
     const riga = (c, i) => {
-      const chiave = chiaveRiga(c.pub_id, [c.data, c.titolo]);
+      // no text here: it loads later; no download address: it can change
+      const chiave = chiaveRiga(c.pub_id, [
+        c.data, c.titolo, c.valida_fino, (c.allegati || []).map((a) => a.nome),
+      ]);
       const aperto = this._espansi.has(chiave);
       const ricco = this._comunicazioneHtml(c.testo, this._paginaServer(ent.bacheca));
       const testo = ricco ? ricco.piano : c.testo || "";

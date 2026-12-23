@@ -2228,9 +2228,29 @@ test("a shared notice ID does not stay expanded for another account entry", () =
   const ent = (entry_id) => ({
     bacheca: { attributes: { entry_id, items: [{ pub_id: 1, titolo: "T", testo: "x".repeat(200), letto: true }] } },
   });
-  card._espansi.add(card._chiaviRighe("comunicazione", ent("entry_a").bacheca)(1));
+  card._espansi.add(card._vistaBacheca(ent("entry_a")).match(/data-chiave="([^"]*)"/)[1]
+    .replaceAll("&quot;", '"'));
   assert.match(card._vistaBacheca(ent("entry_a")), />Riduci</);
   assert.match(card._vistaBacheca(ent("entry_b")), />Leggi tutto</);
+});
+
+test("notices with a repeated ID stay expanded on the right row after a new order", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig({ vista: "bacheca" });
+  const avviso = (titolo) => ({ pub_id: 1, titolo, testo: "x".repeat(200), letto: true });
+  const disegna = (titoli) => card._vistaBacheca(
+    { bacheca: { attributes: { entry_id: "entry_a", items: titoli.map(avviso) } } });
+  const chiavi = (html) => [...html.matchAll(/data-chiave="([^"]*)"/g)]
+    .map((m) => m[1].replaceAll("&quot;", '"'));
+  const [primo, secondo] = chiavi(disegna(["Alfa", "Beta"]));
+  assert.notEqual(primo, secondo);
+  card._espansi.add(secondo);
+  const html = disegna(["Beta", "Alfa"]);
+  assert.deepEqual(chiavi(html), [secondo, primo]);
+  assert.deepEqual([...html.matchAll(/>(Riduci|Leggi tutto)</g)].map((m) => m[1]),
+    ["Riduci", "Leggi tutto"]);
 });
 
 /** callWS with promises that the test settles in the order it needs. */
