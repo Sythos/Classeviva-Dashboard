@@ -280,6 +280,23 @@ class HomeworkCalendarTest(unittest.TestCase):
             [(e.start, e.description) for e in eventi], [(date(2099, 10, 8), "Agenda")]
         )
 
+    def test_one_event_for_a_task_from_two_sources(self):
+        entita = calendario.CvvDashboardCalendar.__new__(calendario.CvvDashboardCalendar)
+        entita._tipi = {"compiti"}
+        riga = {"expiryDate": "2099-10-08", "homeworkDesc": "Test"}
+        entita.coordinator = types.SimpleNamespace(data={
+            "compiti": [dict(riga, evtId=5, homeworkId=90), dict(riga, evtId=6)],
+            "agenda": [{
+                "evtId": "90", "tipo": "compiti", "evtCode": "AGHW",
+                "evtDatetimeBegin": "2099-10-08", "notes": "Test",
+            }],
+        })
+        with mock.patch.object(
+            calendario, "normalizza_compiti", _carica_compiti().normalizza
+        ):
+            eventi = entita._all_events()
+        self.assertEqual([e.start for e in eventi], [date(2099, 10, 8)] * 2)
+
     def test_bad_author_does_not_stop_the_homework_events(self):
         entita = calendario.CvvDashboardCalendar.__new__(calendario.CvvDashboardCalendar)
         entita._tipi = {"compiti"}
