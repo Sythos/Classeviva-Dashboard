@@ -14,6 +14,8 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The Colloqui view now labels a talk time when the other time is unknown.
+  It shows `Inizio` for a start time and `Fine` for an end time.
 - A notice preview now uses the text of the current answer before the saved text.
   The integration uses a saved text only for a notice with the same code, ID, date, and title.
 - The command that loads the notice texts can now replace a saved text with the portal text.
