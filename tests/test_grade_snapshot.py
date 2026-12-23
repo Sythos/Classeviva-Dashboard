@@ -330,6 +330,16 @@ class RestYearTotalsTests(unittest.TestCase):
         account = self._account(*vecchie, _riga("2026-09-20", 8))
         self.assertEqual(self._date_voti(account), ["2026-09-20"])
 
+    def test_invalid_numbers_are_not_in_any_total(self):
+        with self.assertLogs(level="WARNING"):
+            account = self._account(
+                _riga("2026-09-20", 5),
+                _riga("2026-09-21", True),
+                _riga("2026-09-22", "NaN"),
+                _riga("2026-09-23", 10 ** 400),
+            )
+        self.assertEqual(self._totali(account.card()["entita"]), self._attesi(1, 5, 1))
+
     def test_rows_without_subject_period_or_number(self):
         account = self._account(
             _riga("2026-09-20", 6, subjectDesc=None, periodDesc=None),

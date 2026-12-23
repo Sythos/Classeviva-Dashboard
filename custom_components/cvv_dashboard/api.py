@@ -166,7 +166,8 @@ def stato_lettura(voce: dict) -> bool | None:
 
 
 _TESTI_VOTO = ("evtDate", "subjectDesc", "componentDesc", "evtCode", "notesForFamily")
-_VALORI_VOTO = ("displayValue", "decimalValue")
+# Much higher than each grade scale. The sum of the grades cannot become infinite.
+_LIMITE_VOTO = 1000
 _TESTI_NOTA = ("evtDate", "evtText", "evtValue", "authorName")
 _TESTI_AGENDA = (
     "evtDatetimeBegin", "evtDatetimeEnd", "evtDateBegin", "evtDateEnd", "evtDate",
@@ -174,12 +175,41 @@ _TESTI_AGENDA = (
 )
 
 
+def numero_voto(valore) -> float | None:
+    """Number of a REST grade value, or None if the value is not a safe number.
+
+    A boolean, a non-finite number, and a number out of range are not grades.
+    """
+    if isinstance(valore, bool):
+        return None
+    try:
+        numero = float(valore)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    # NaN and infinity also fail this comparison
+    return numero if abs(numero) <= _LIMITE_VOTO else None
+
+
+def _valori_validi(voce: dict) -> bool:
+    """True if the values of a REST grade are safe. Absent or null values are permitted.
+
+    A text in `displayValue` is a label. A non-blank `decimalValue` must be a number.
+    """
+    mostrato = voce.get("displayValue")
+    decimale = voce.get("decimalValue")
+    if not (mostrato is None or isinstance(mostrato, str) or numero_voto(mostrato) is not None):
+        return False
+    if decimale is None or (isinstance(decimale, str) and not decimale.strip()):
+        return True
+    return numero_voto(decimale) is not None
+
+
 def _voto_valido(voce) -> bool:
     """True se la riga REST di un voto ha una forma leggibile. Assenti o null ammessi."""
     return (
         isinstance(voce, dict)
         and all(isinstance(voce.get(k), (str, type(None))) for k in _TESTI_VOTO)
-        and all(isinstance(voce.get(k), (str, int, float, type(None))) for k in _VALORI_VOTO)
+        and _valori_validi(voce)
     )
 
 
@@ -939,14 +969,8 @@ def parse_anno(valore) -> int | None:
 
 
 def _average(grades: list) -> float | None:
-    vals = []
-    for g in grades or []:
-        dv = g.get("decimalValue")
-        if dv is not None:
-            try:
-                vals.append(float(dv))
-            except (TypeError, ValueError):
-                pass
+    numeri = (numero_voto(g.get("decimalValue")) for g in grades or [])
+    vals = [n for n in numeri if n is not None]
     if not vals:
         return None
     return round(sum(vals) / len(vals), 2)
