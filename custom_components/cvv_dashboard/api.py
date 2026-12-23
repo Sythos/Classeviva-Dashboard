@@ -57,7 +57,7 @@ import aiohttp
 from .const import ANNO_ULTIMO, API_KEY, USER_AGENT, BASE_HOST
 from .absences import normalizza as normalizza_assenze
 from .absences import valido as assenze_valide
-from .dates import eventi_rest, in_anno_scolastico
+from .dates import eventi_rest, in_school_year
 from .lessons import normalizza as normalizza_lezioni
 from .lessons import valido as lezioni_valide
 from .talks import RispostaNonRiconosciuta, descrivi, formato_richiesta, unisci
@@ -237,7 +237,7 @@ def voto_prova_anno(voce, anno: int) -> bool:
     The row needs a date in that school year and a grade: a number or a label.
     A readable row without one of them is not a proof.
     """
-    if not (_voto_valido(voce) and in_anno_scolastico(voce.get("evtDate"), anno)):
+    if not (_voto_valido(voce) and in_school_year(voce.get("evtDate"), anno)):
         return False
     mostrato = voce.get("displayValue")
     return (
@@ -557,6 +557,16 @@ class CvvDashboardApi:
                 True,
             ))
         return piani
+
+    def piani_di(self, anno: int | None) -> list[tuple[str, int | None, bool]]:
+        """Piano dell'anno indicato; senza anno vale il primo di `piani_anno`.
+
+        L'elenco e' vuoto se il portfolio non conferma l'anno.
+        """
+        if anno is None:
+            return self.piani_anno()[:1]
+        host = self.host_anno(anno, self.newest_yy, self.server)
+        return [(host, anno, host != self.server)] if host else []
 
     def piani_dati(self) -> list[tuple[str, int | None, bool]]:
         """Piani per i dati della scheda: l'anno concluso solo se il nuovo non e' partito."""

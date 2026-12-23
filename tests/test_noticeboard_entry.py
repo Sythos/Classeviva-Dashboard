@@ -47,11 +47,11 @@ class FakeCoordinator:
 
 
 def _regola_anno():
-    """Load the real school-year rule of the integration."""
+    """Load the real school-year rule of the dates module."""
     sorgente = (_BASE / "dates.py").read_text(encoding="utf-8")
     spazio = {"__name__": "dates"}
     exec(sorgente, spazio)
-    return spazio["in_anno_scolastico"]
+    return spazio["in_school_year"]
 
 
 def _carica(istanze, anni=None):
