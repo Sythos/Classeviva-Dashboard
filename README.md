@@ -158,6 +158,8 @@ istanza crea un dispositivo distinto).
   bloccare l'indirizzo IP.
 - Scadute le 3 ore, l'aggiornamento successivo può tentare il login anche prima di 25 minuti dall'ultimo 422.
   Se il registro risponde ancora 422, l'integrazione chiede la password.
+- La pausa ferma anche i login dei servizi della bacheca, dei download degli allegati e del portale web: queste
+  azioni danno un errore. Scadute le 3 ore, aspettano comunque 25 minuti dopo un 422.
 - Le 3 ore **non valgono nei moduli** che controllano l'account (aggiunta dell'integrazione,
   *Riautenticazione* e *Configura* quando cambi password, anno o server): qui un 422 dà subito l'errore
   *Credenziali errate o account bloccato*. Un solo 422 in un modulo non dimostra che la password sia sbagliata.

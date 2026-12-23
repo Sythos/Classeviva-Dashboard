@@ -22,6 +22,7 @@ Open **Settings > Marketplace** and search for **CVV Dashboard**. Then follow [I
 - The integration asks for the password at the first data update after 3 hours of error 422.
 - The first 422 answer starts the 3-hour tolerance. While it is active, the integration waits at least 25 minutes after a 422 answer before the next automatic login. This also applies to the retries during the start of Home Assistant. Many logins in a short time can block the IP address.
 - After the 3 hours, the next data update can try the login, also less than 25 minutes after the last 422 answer. If the answer is still 422, the integration asks for the password.
+- The pause also stops the logins of the noticeboard services, the attachment downloads and the web portal. These actions show an error. After the 3 hours, they still wait 25 minutes after a 422 answer.
 - The 3 hours do not apply to the account forms. These forms add the integration, re-authenticate, or change the password, year or server in **Configure**.
 - An account form shows an error immediately after a 422 answer. The message says that the credentials are wrong or the account is locked. One such result does not prove that the password is wrong.
 - Each configured entry has its own 3-hour timer and 25-minute pause. Home Assistant keeps them only in memory. A restart of Home Assistant or a reload of a loaded entry clears them. The next 422 answer starts them again.
