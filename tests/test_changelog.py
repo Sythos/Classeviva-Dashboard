@@ -102,6 +102,36 @@ class ReleaseNotesScriptTests(unittest.TestCase):
             "Duplicate version headings",
         )
 
+    def test_duplicate_subsection_in_requested_section(self):
+        self._assert_fails(
+            "2.0.0",
+            "## 2.0.0 - 2026-01-02\n\n### Fixed\n\n- New.\n\n"
+            "### Fixed\n\n- More.\n",
+            "Duplicate subsection headings",
+        )
+
+    def test_duplicate_subsection_in_other_section(self):
+        self._assert_fails(
+            "2.0.0",
+            "## Unreleased\n\n### Fixed\n\n- Next.\n\n### Fixed \n\n- More.\n\n"
+            "## 2.0.0 - 2026-01-02\n\n- New.\n",
+            "Duplicate subsection headings",
+        )
+
+    def test_same_subsection_in_different_versions(self):
+        text = (
+            "## 2.0.0 - 2026-01-02\n\n### Changed\n\n- New.\n\n"
+            "### Fixed\n\n- More.\n\n"
+            "## 1.0.0 - 2026-01-01\n\n### Changed\n\n- Old.\n\n"
+            "### Fixed\n\n- Older.\n"
+        )
+        result = self._run_text("2.0.0", text)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.strip("\n"),
+            "### Changed\n\n- New.\n\n### Fixed\n\n- More.",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -26,6 +26,7 @@
 # Print the changelog section of one version, for example: release-notes.sh 0.2.0
 # The command fails if the section does not exist or if it is empty.
 # The command also fails if a version has more than one heading in the file.
+# The command also fails if one version section repeats a subsection heading.
 set -euo pipefail
 
 version="${1:?Give the version number, for example 0.2.0}"
@@ -35,6 +36,16 @@ duplicates=$(awk '/^## / { print $2 }' "${changelog}" | sort | uniq -d)
 
 if [ -n "${duplicates}" ]; then
   echo "Duplicate version headings in ${changelog}:" ${duplicates} >&2
+  exit 1
+fi
+
+repeated=$(awk '
+  /^## / { version = $2 }
+  /^### / { sub(/[[:space:]]+$/, ""); if (++count[version, $0] == 2) print version ": " $0 }
+' "${changelog}")
+
+if [ -n "${repeated}" ]; then
+  printf 'Duplicate subsection headings in %s:\n%s\n' "${changelog}" "${repeated}" >&2
   exit 1
 fi
 
