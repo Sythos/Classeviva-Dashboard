@@ -10,6 +10,21 @@ from datetime import time
 from .dates import data_agenda
 
 TIPO_COMPITI = "compiti"
+# The ID fields of a homework row, in priority order. Both sources use this order.
+CAMPI_ID = ("evtId", "homeworkId")
+
+
+def _identity(voce: dict) -> tuple[object, set[str]]:
+    """Return the canonical ID of a row and all its IDs as text.
+
+    The canonical ID is the first usable field of CAMPI_ID. Two rows are the same
+    task when they share one ID, in any field. An empty ID or zero is not an ID.
+    """
+    valori = [
+        voce[campo] for campo in CAMPI_ID
+        if str(voce.get(campo) or "").strip() not in ("", "0")
+    ]
+    return (valori[0] if valori else None), {str(v).strip() for v in valori}
 
 
 def _text(value) -> str:
@@ -65,9 +80,11 @@ def normalizza(
         scadenza = scadenza_valida(voce)
         if not scadenza:
             continue
-        identificativo = voce.get("evtId") or voce.get("homeworkId")
-        chiave = str(identificativo) if identificativo is not None else ""
-        if chiave and chiave in identificativi:
+        identificativo, chiavi = _identity(voce)
+        doppione = not identificativi.isdisjoint(chiavi)
+        # A duplicate can add an ID that a later row of the same task uses.
+        identificativi.update(chiavi)
+        if doppione:
             continue
 
         ora = _time(voce.get("expiryTime"))
@@ -91,8 +108,6 @@ def normalizza(
                 "homeworkDone": voce.get("homeworkDone"),
             }
         )
-        if chiave:
-            identificativi.add(chiave)
 
     for voce in agenda or []:
         if not isinstance(voce, dict):
@@ -101,14 +116,15 @@ def normalizza(
         if tipo != TIPO_COMPITI and voce.get("evtCode") != "AGHW":
             continue
 
-        identificativo = voce.get("homeworkId") or voce.get("evtId")
-        chiave = str(identificativo) if identificativo is not None else ""
-        if chiave and chiave in identificativi:
-            continue
-
         inizio = data_agenda(voce.get("evtDatetimeBegin") or voce.get("evtDate"))
         if not inizio:
             continue
+        identificativo, chiavi = _identity(voce)
+        doppione = not identificativi.isdisjoint(chiavi)
+        identificativi.update(chiavi)
+        if doppione:
+            continue
+
         evento = dict(voce)
         evento.update(
             {
@@ -116,6 +132,7 @@ def normalizza(
                 "evtDatetimeEnd": data_agenda(voce.get("evtDatetimeEnd")) or inizio,
                 "isFullDay": bool(voce.get("isFullDay", True)),
                 "evtCode": "AGHW",
+                "evtId": identificativo,
                 "homeworkId": identificativo,
                 "tipo": TIPO_COMPITI,
                 "authorName": _author(voce),
@@ -123,8 +140,6 @@ def normalizza(
             }
         )
         eventi.append(evento)
-        if chiave:
-            identificativi.add(chiave)
 
     return sorted(
         eventi,

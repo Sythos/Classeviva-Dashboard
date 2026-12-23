@@ -163,7 +163,7 @@ class AgendaRowTests(_Base):
         account = _Account()
         account.risposte[(NOW, "agenda")] = (200, "testo")
         account.pagine[(NOW, "agenda")] = [
-            {"evento_id": 1, "start": "2026-10-06T08:00:00", "tipo": "nota"}
+            {"id": 1, "start": "2026-10-06T08:00:00", "tipo": "nota"}
         ]
         with self.assertLogs(level="WARNING"):
             data = account.aggiorna()
