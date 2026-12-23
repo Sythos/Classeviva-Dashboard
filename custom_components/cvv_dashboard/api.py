@@ -51,6 +51,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from datetime import date
 
 import aiohttp
 
@@ -1004,6 +1005,47 @@ def parse_anno(valore) -> int | None:
     elif not 2000 <= primo <= 2099:
         raise ValueError(f"Anno scolastico fuori intervallo: {valore!r}")
     return primo
+
+
+def anno_dei_dati(anno_scelto: int | None, data: dict) -> int | None:
+    """Anno di inizio dei dati: quello scelto, o quello letto dai dati."""
+    if anno_scelto is not None:
+        return anno_scelto
+    for source in (
+        data.get("anno_dati"),
+        data.get("grades_year"),
+        data.get("compiti_anno"),
+        data.get("agenda_anno"),
+        data.get("note_anno"),
+        data.get("scrutini_anno"),
+    ):
+        if source:
+            try:
+                year_start = parse_anno(source)
+            except ValueError:
+                continue
+            if year_start is not None:
+                return year_start
+    return None
+
+
+def in_school_year(value, year_start: int) -> bool:
+    """True when an ISO date belongs to September 1 through August 31."""
+    if not value:
+        return False
+    try:
+        event_date = date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return False
+    return date(year_start, 9, 1) <= event_date < date(year_start + 1, 9, 1)
+
+
+def righe_rest_anno(righe: list | None, year_start: int | None) -> list[dict]:
+    """REST grades of the school year. Without a school year, all rows stay."""
+    righe = righe or []
+    if year_start is None:
+        return righe
+    return [g for g in righe if in_school_year(g.get("evtDate"), year_start)]
 
 
 def _average(grades: list) -> float | None:
