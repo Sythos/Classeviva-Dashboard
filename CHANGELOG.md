@@ -14,6 +14,9 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The card now forgets an opened notice when you change the view, the student, or the school year.
+  A read notice does not stay in the unread-only list after you return.
+- A late answer for an opened notice does not change a different view.
 - An invalid homework publication date no longer stops the drawing of the card. The card hides only that date.
 - An invalid end date in a REST Agenda row no longer removes the row.
 - The read service now always sends a request to the portal. A cached notice text does not mark a notice as read.
