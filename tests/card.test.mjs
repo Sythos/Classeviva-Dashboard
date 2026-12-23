@@ -1910,3 +1910,60 @@ test("a start value that is not a text does not stop the homework view", () => {
     assert.doesNotMatch(html, /bad row/);
   }
 });
+
+/** Card at a fixed instant, with a browser time zone and a Home Assistant time zone. */
+function conOrologio(istante, fusoBrowser, fusoHa, prova) {
+  const precedente = process.env.TZ;
+  process.env.TZ = fusoBrowser;
+  try {
+    const { contesto, definiti } = nuovoContesto();
+    contesto.Date = class extends Date {
+      constructor(...args) { super(...(args.length ? args : [istante])); }
+    };
+    carica(contesto);
+    const card = new (definiti.get("cvv-dashboard-card"))();
+    card.setConfig({});
+    card._hass = { states: {}, config: { time_zone: fusoHa } };
+    prova(card);
+  } finally {
+    if (precedente === undefined) delete process.env.TZ;
+    else process.env.TZ = precedente;
+  }
+}
+
+/** Automatic year, menu mark and Agenda must follow the same date. */
+function controllaData(card, giorno, anno) {
+  const elenco = [{ anno: 2026, etichetta: "26/27" }, { anno: 2025, etichetta: "25/26" }];
+  card._elencoAnni = () => elenco;
+  assert.equal(card._annoAutomatico(elenco), anno);
+  const menu = card._htmlSelettore();
+  assert.match(menu, new RegExp(`Automatico \\(${anno % 100}/`));
+  assert.match(menu, new RegExp(`value="${anno}" [^>]*>[0-9/]+ · in corso`));
+  const ieri = new Date(Date.parse(`${giorno}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+  const items = [{ inizio: ieri, note: "yesterday row" }, { inizio: giorno, note: "today row" }];
+  const html = card._vistaAgenda({ agenda: { attributes: { items } } });
+  assert.match(html, /today row/);
+  assert.doesNotMatch(html, /yesterday row/);
+}
+
+// Instant, browser zone, Home Assistant zone, date in Home Assistant, school year.
+// The browser date is always on the other side of the 1 September boundary.
+for (const [istante, browser, ha, giorno, anno] of [
+  ["2026-08-31T21:30:00Z", "Pacific/Auckland", "Europe/Rome", "2026-08-31", 2025],
+  ["2026-08-31T22:30:00Z", "UTC", "Europe/Rome", "2026-09-01", 2026],
+  ["2026-09-01T03:30:00Z", "UTC", "America/New_York", "2026-08-31", 2025],
+  ["2026-09-01T04:30:00Z", "Pacific/Honolulu", "America/New_York", "2026-09-01", 2026],
+]) {
+  test(`the school year and the Agenda use the date ${giorno} of ${ha}`, () => {
+    conOrologio(istante, browser, ha, (card) => controllaData(card, giorno, anno));
+  });
+}
+
+for (const fuso of [undefined, "", "Not/AZone"]) {
+  test(`without a usable time zone (${JSON.stringify(fuso)}) the browser gives the date`, () => {
+    conOrologio("2026-08-31T22:30:00Z", "UTC", fuso,
+      (card) => controllaData(card, "2026-08-31", 2025));
+    conOrologio("2026-08-31T22:30:00Z", "Europe/Rome", fuso,
+      (card) => controllaData(card, "2026-09-01", 2026));
+  });
+}
