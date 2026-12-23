@@ -8,7 +8,9 @@ Two settings select a year automatically. **Automatico** is a choice in the card
 
 ### Automatico in the card
 
-**Automatico** selects the school year that contains today's date. If the year menu does not have this year, the card selects the latest year in the menu. The card does not examine the data to make this selection.
+**Automatico** selects the school year that contains today's date. The card gets this date from the Home Assistant time zone. The Agenda view uses the same date. If Home Assistant gives no valid time zone, the card uses the date of the browser.
+
+If the year menu does not have this year, the card selects the latest year in the menu. The card does not examine the data to make this selection.
 
 ### Ultimo in the integration
 

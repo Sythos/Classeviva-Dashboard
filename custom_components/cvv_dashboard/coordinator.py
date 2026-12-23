@@ -641,7 +641,13 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                     c for c in comunicazioni
                     if f"{anno}-09-01" <= (c.get("pubDT") or "")[:10] < f"{anno + 1}-09-01"
                 ]
-            mancanti = [c for c in comunicazioni if not c.get("text")]
+            # Anche un testo preso dalla cache puo' essere vecchio. Il portale elenca
+            # solo le comunicazioni in corso di validita'.
+            mancanti = [
+                c for c in comunicazioni
+                if not c.get("text")
+                or (c.get("testo_da_cache") and c.get("cntValidInRange") is not False)
+            ]
             if not mancanti:
                 return 0
             try:
@@ -667,9 +673,12 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
                 if conteggio.get(chiave) != 1 or len(righe) != 1:
                     continue
                 testo = righe[0]
-                if testo:
+                # il portale da' il testo su una riga: se e' lo stesso, resta il formato
+                if testo and testo != " ".join((c.get("text") or "").split()):
                     c["text"] = testo
                     c["testo_da_portale"] = True
+                    if c.pop("testo_da_cache", False):
+                        self.api.ricorda_testo(c, testo)
                     completate += 1
             if completate:
                 self.async_set_updated_data(self.data)

@@ -148,6 +148,23 @@ def _comunicazione_valida(voce) -> bool:
     )
 
 
+def _chiave_testo(voce: dict) -> tuple[str, ...] | None:
+    """Chiave della cache dei testi: None se la voce non si identifica.
+
+    Il pubId da solo puo' ripetersi. La data distingue anche l'anno scolastico,
+    il titolo una comunicazione che il registro ha cambiato.
+    """
+    if voce.get("pubId") is None or not voce.get("pubDT"):
+        return None
+    return tuple(str(voce.get(k)) for k in ("evtCode", "pubId", "pubDT", "cntTitle"))
+
+
+def _ha_testo(voce: dict) -> bool:
+    """True se la voce della bacheca porta un testo utilizzabile."""
+    testo = voce.get("text")
+    return isinstance(testo, str) and bool(testo.strip())
+
+
 _STATI_LETTURA = {"true": True, "1": True, "false": False, "0": False}
 
 
@@ -344,9 +361,9 @@ class CvvDashboardApi:
         # Anno di INIZIO scolastico richiesto (2025 = a.s. 2025/26); None = il piu' recente.
         self.anno = anno
 
-        # Testi delle comunicazioni gia' scaricati, per pubId: leggerli costa una
-        # richiesta ciascuno e non cambiano piu' una volta pubblicati.
-        self._testi: dict[str, str] = {}
+        # Testi delle comunicazioni gia' visti, per _chiave_testo: leggerli costa
+        # una richiesta ciascuno. Il testo della risposta corrente vale di piu'.
+        self._testi: dict[tuple[str, ...], str] = {}
 
         self.token: str | None = None
         self.token_ap: str | None = None
@@ -854,12 +871,16 @@ class CvvDashboardApi:
             item = body.get("item") if isinstance(body, dict) else None
             testo = item.get("text") if isinstance(item, dict) else None
             if isinstance(testo, str):
-                # il pubId da solo puo' ripetersi: la cache distingue anche evtCode
-                self._testi[f"{evt}/{pub}"] = testo
                 return testo
             # nel log niente della risposta: puo' contenere testo privato
             _LOGGER.warning("Comunicazione %s: risposta senza un testo valido", pub)
         return None
+
+    def ricorda_testo(self, voce: dict, testo: str) -> None:
+        """Tiene in cache il testo di una comunicazione, per le anteprime."""
+        chiave = _chiave_testo(voce)
+        if chiave:
+            self._testi[chiave] = testo
 
     async def _aggiungi_testi(self, comunicazioni: list) -> None:
         """Allega il testo alle comunicazioni della bacheca gia' lette.
@@ -869,14 +890,29 @@ class CvvDashboardApi:
         marcherebbe come lette, e quella dev'essere una scelta dell'utente
         (servizio `cvv_dashboard.leggi_comunicazione`), non un effetto collaterale
         dell'aggiornamento automatico.
+
+        Il testo gia' presente nella risposta corrente non si sostituisce. La
+        cache serve solo se manca, e solo per la stessa comunicazione. Con lo
+        stesso evtCode e pubId su piu' voci il testo non si attribuisce.
         """
+        ids = [(str(c.get("evtCode")), str(c.get("pubId"))) for c in comunicazioni]
+        ripetute = {i for i in ids if ids.count(i) > 1}
+        for c, i in zip(comunicazioni, ids):
+            if i in ripetute:
+                self._testi.pop(_chiave_testo(c), None)
+            elif _ha_testo(c):
+                self.ricorda_testo(c, c["text"])
+
         scaricati = 0
         orologio = asyncio.get_running_loop()
         scadenza = orologio.time() + TIMEOUT_TESTI
-        for c in comunicazioni[:TESTI_COMUNICAZIONI]:
-            chiave = f"{c.get('evtCode')}/{c.get('pubId')}"
+        for c, i in zip(comunicazioni[:TESTI_COMUNICAZIONI], ids):
+            if _ha_testo(c) or i in ripetute:
+                continue
+            chiave = _chiave_testo(c)
             if chiave in self._testi:
                 c["text"] = self._testi[chiave]
+                c["testo_da_cache"] = True
                 continue
             if stato_lettura(c) is not True or scaricati >= TESTI_PER_CICLO:
                 continue
@@ -890,11 +926,12 @@ class CvvDashboardApi:
             except Exception as err:  # noqa: BLE001
                 _LOGGER.warning(
                     "Testo della comunicazione %s non disponibile (%s)",
-                    chiave, type(err).__name__,
+                    "/".join(i), type(err).__name__,
                 )
                 continue
             if testo is not None:
                 c["text"] = testo
+                self.ricorda_testo(c, testo)
                 scaricati += 1
 
     async def get_download_url(
