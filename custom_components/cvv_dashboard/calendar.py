@@ -47,6 +47,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import CvvDashboardCoordinator
+from .dates import flag_giornata
 from .homeworks import normalizza as normalizza_compiti
 from .web import (
     TIPI_RUMOROSI,
@@ -122,7 +123,7 @@ def _to_event(item: dict) -> CalendarEvent | None:
     if notes:
         summary = f"{subject or kind}: {notes[:60]}"
 
-    is_full_day = bool(item.get("isFullDay"))
+    is_full_day = flag_giornata(item.get("isFullDay")) is True
     if is_full_day or not isinstance(start, datetime):
         # evento "tutto il giorno": CalendarEvent vuole oggetti date
         s = start if not isinstance(start, datetime) else start.date()

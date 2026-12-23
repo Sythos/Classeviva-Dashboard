@@ -209,7 +209,7 @@ class AgendaDateTests(unittest.TestCase):
             risultato = _leggi_http(200, righe)
         self.assertEqual(risultato["stato"], "ok")
         self.assertEqual([e["evtId"] for e in risultato["agenda"]], ["b"])
-        self.assertEqual(risultato["agenda"][0]["evtDatetimeEnd"], EVENTO["start"])
+        self.assertEqual(risultato["agenda"][0]["evtDatetimeEnd"], EVENTO["start"][:10])
 
     def test_rest_events_use_the_same_dates(self):
         righe = [
@@ -230,6 +230,17 @@ class AgendaDateTests(unittest.TestCase):
             ],
         )
         self.assertEqual(dates.eventi_rest(None), [])
+
+    def test_portal_events_use_the_shared_all_day_rule(self):
+        orario = "2025-10-05T00:00:00"
+        for valore, intera in ((True, True), ("TRUE", True), ("false", False), (None, False)):
+            with self.subTest(valore=valore):
+                evento = web.parse_eventi([{**EVENTO, "allDay": valore}])[0]
+                atteso = "2025-10-05" if intera else orario
+                self.assertEqual(
+                    (evento["isFullDay"], evento["evtDatetimeBegin"], evento["evtDatetimeEnd"]),
+                    (intera, atteso, atteso),
+                )
 
     def test_agenda_homework_uses_the_same_dates(self):
         voci = [
