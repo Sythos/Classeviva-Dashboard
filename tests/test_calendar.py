@@ -126,6 +126,51 @@ class CalendarRangeTest(unittest.TestCase):
             self.assertEqual(_eventi(evento), [evento])
 
 
+def _corrente(adesso, *eventi):
+    entita = calendario.CvvDashboardCalendar.__new__(calendario.CvvDashboardCalendar)
+    entita._all_events = lambda: list(eventi)
+    with mock.patch.object(calendario.dt_util, "now", return_value=adesso):
+        return entita.event
+
+
+class CurrentEventTest(unittest.TestCase):
+    SECONDO = timedelta(seconds=1)
+
+    def test_event_end_is_exclusive(self):
+        adesso = _ora(15, 10)
+        for scarto, corrente in ((-self.SECONDO, False), (timedelta(0), False), (self.SECONDO, True)):
+            with self.subTest(scarto=scarto):
+                evento = _Evento(_ora(15, 9), adesso + scarto, "a")
+                self.assertIs(_corrente(adesso, evento), evento if corrente else None)
+
+    def test_event_starting_now_is_current(self):
+        evento = _Evento(_ora(15, 10), _ora(15, 11), "a")
+        self.assertIs(_corrente(_ora(15, 10), evento), evento)
+
+    def test_adjacent_event_replaces_the_finished_one(self):
+        prima = _Evento(_ora(15, 9), _ora(15, 10), "prima")
+        dopo = _Evento(_ora(15, 10), _ora(15, 11), "dopo")
+        self.assertIs(_corrente(_ora(15, 10) - self.SECONDO, dopo, prima), prima)
+        self.assertIs(_corrente(_ora(15, 10), dopo, prima), dopo)
+
+    def test_all_day_event_ends_at_local_midnight(self):
+        fuso = timezone(timedelta(hours=1))
+        mezzanotte = datetime(2026, 12, 16, tzinfo=fuso)
+        prima = _Evento(date(2026, 12, 15), date(2026, 12, 16), "prima")
+        dopo = _Evento(date(2026, 12, 16), date(2026, 12, 17), "dopo")
+        self.assertIs(_corrente(mezzanotte - self.SECONDO, prima, dopo), prima)
+        self.assertIs(_corrente(mezzanotte, prima, dopo), dopo)
+        self.assertIsNone(_corrente(mezzanotte, prima))
+
+    def test_timed_event_end_compares_across_time_zones(self):
+        fuso = timezone(timedelta(hours=1))
+        # 10:00 UTC is 11:00 in this zone.
+        evento = _Evento(_ora(15, 9), _ora(15, 10), "a")
+        adesso = datetime(2026, 12, 15, 11, 0, tzinfo=fuso)
+        self.assertIs(_corrente(adesso - self.SECONDO, evento), evento)
+        self.assertIsNone(_corrente(adesso, evento))
+
+
 class LessonsCalendarTest(unittest.TestCase):
     def test_year_status_and_kept_lessons_are_shown(self):
         entita = calendario.CvvDashboardLessonsCalendar.__new__(
