@@ -10,6 +10,9 @@ import textwrap
 import unittest
 from datetime import date
 from types import SimpleNamespace
+from unittest import mock
+
+from test_noticeboard import BASE_HOST, _client, _Risposta, _Sessione, api
 
 _BASE = pathlib.Path(__file__).resolve().parent.parent / "custom_components" / "cvv_dashboard"
 
@@ -238,6 +241,90 @@ class NoticeboardMatchTests(unittest.TestCase):
         for dati in ({"anno": 2025}, {}):
             with self.subTest(dati=dati):
                 self.assertIn("più voci", self._rifiutata(voci, **dati))
+
+
+class _ErroreRete(Exception):
+    pass
+
+
+class _Guasto:
+    """A POST that raises before the portal answers."""
+
+    def __init__(self, errore):
+        self.errore = errore
+
+    async def __aenter__(self):
+        raise self.errore
+
+    async def __aexit__(self, *exc):
+        return False
+
+
+class _NonJson(_Risposta):
+    async def json(self, content_type=None):
+        raise ValueError("not JSON")
+
+
+class NoticeboardConfirmationTests(unittest.TestCase):
+    """The real client with a cached text: only the portal confirms a read."""
+
+    def _prova(self, risposta, stato):
+        sessione = _Sessione({BASE_HOST: risposta})
+        coordinatore = FakeCoordinator(None, letto=stato)
+        coordinatore.api = _client(sessione, None)
+        coordinatore.api._testi["CF/100"] = "in cache"
+        voce = coordinatore.data["noticeboard"][0]
+        voce["text"] = "in cache"
+        return sessione, coordinatore, voce, _carica({"a": coordinatore})
+
+    def test_confirmation_of_the_portal_marks_the_notice_as_read(self):
+        for stato in (False, None):
+            with self.subTest(stato=stato):
+                sessione, coordinatore, voce, servizio = self._prova(
+                    _Risposta(200, {"item": {"text": "nuovo"}}), stato
+                )
+                self.assertEqual(_chiama(servizio, pub_id="100")["testo"], "nuovo")
+                self.assertEqual(len(sessione.chiamate), 1)
+                self.assertIs(voce["readStatus"], True)
+                self.assertEqual(voce["text"], "nuovo")
+                self.assertEqual(coordinatore.aggiornamenti, 1)
+
+    def test_without_confirmation_the_local_state_does_not_change(self):
+        risposte = {
+            "rejected": _Risposta(403, None),
+            "server error": _Risposta(500, None),
+            "unknown status": _Risposta(299, {"item": {"text": "nuovo"}}),
+            "malformed": _Risposta(200, {"item": {}}),
+            "not JSON": _NonJson(200, None),
+            "network": _Guasto(_ErroreRete("network")),
+            "timeout": _Guasto(TimeoutError()),
+        }
+        # another test file can leave a stub of aiohttp without ClientError
+        finto = SimpleNamespace(ClientError=_ErroreRete)
+        for nome, risposta in risposte.items():
+            for stato in (False, None):
+                with self.subTest(nome=nome, stato=stato), mock.patch.object(api, "aiohttp", finto):
+                    sessione, coordinatore, voce, servizio = self._prova(risposta, stato)
+                    with self.assertRaises(HomeAssistantError):
+                        _chiama(servizio, pub_id="100")
+                    self.assertEqual(len(sessione.chiamate), 1)
+                    self.assertIs(voce["readStatus"], stato)
+                    self.assertEqual(voce["text"], "in cache")
+                    self.assertEqual(coordinatore.aggiornamenti, 0)
+
+    def test_failed_login_is_a_service_error(self):
+        sessione, coordinatore, voce, servizio = self._prova(_Risposta(200, None), False)
+        coordinatore.api.token = None
+
+        async def login():
+            raise api.CvvDashboardApiError("login")
+
+        coordinatore.api.login = login
+        with self.assertRaises(HomeAssistantError):
+            _chiama(servizio, pub_id="100")
+        self.assertEqual(sessione.chiamate, [])
+        self.assertIs(voce["readStatus"], False)
+        self.assertEqual(coordinatore.aggiornamenti, 0)
 
 
 class CardBindingTests(unittest.TestCase):
