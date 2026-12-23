@@ -63,7 +63,7 @@ def _load_download_module():
     )
     const = _module("cvvdownload.const", DOMAIN="cvv_dashboard",
                     BASE_HOST="web.spaggiari.eu", WEB_USER_AGENT="test",
-                    TESTO_LOGIN_IN_PAUSA="pause")
+                    TESTO_LOGIN_IN_PAUSA="pause", voto_in_scala=lambda numero: numero)
     stubs = {
         "aiohttp": aiohttp,
         "aiohttp.web": web,
