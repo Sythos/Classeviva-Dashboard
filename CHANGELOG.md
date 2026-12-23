@@ -14,6 +14,7 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The integration now saves the first-read dates again after a failed save. The first date of each grade does not change.
 - The card now forgets an opened notice when you change the view, the student, or the school year.
   A read notice does not stay in the unread-only list after you return.
 - A late answer for an opened notice does not change a different view.
