@@ -6,14 +6,16 @@
 # The real code runs. The stubs come from the tests of the school year and of the calendar.
 # Run: python -m unittest discover -s tests
 import unittest
+from datetime import date, datetime
+from unittest import mock
 
-from test_calendar import calendario
+from test_calendar import _carica_compiti, calendario
 from test_year import NOW, _Account, sensor
 
 VOTO = {"evtDate": "2026-10-05", "subjectDesc": "Materia", "decimalValue": 7}
 EVENTO = {
     "evtDatetimeBegin": "2026-10-06T08:00:00", "evtDatetimeEnd": "2026-10-06T09:00:00",
-    "evtCode": "AGNT", "notes": "Nota",
+    "evtCode": "AGNT", "notes": "Nota", "isFullDay": False,
 }
 RIGHE_ERRATE = (None, "riga", 5, [])
 
@@ -36,6 +38,56 @@ class _Base(unittest.TestCase):
     def _altre_sezioni(self, data):
         self.assertEqual(len(data["noticeboard"]), 1)
         self.assertEqual(len(data["assenze"]), 1)
+
+
+class AllDayFlagTests(_Base):
+    """The same REST homework row gives the same result in each view."""
+
+    ORARIO = "2099-10-08T08:00:00"
+    GIORNO = "2099-10-08"
+
+    def _viste(self, inizio, extra):
+        riga = {"evtId": 1, "evtCode": "AGHW", "evtDatetimeBegin": inizio, **extra}
+        account, data = self._aggiorna(agenda={"agenda": [riga]})
+        compiti = _carica_compiti()
+        entita = calendario.CvvDashboardCalendar.__new__(calendario.CvvDashboardCalendar)
+        entita.coordinator = type("C", (), {"data": data})()
+        eventi = []
+        with mock.patch.object(calendario, "normalizza_compiti", compiti.normalizza):
+            for tipi in (None, {"compiti"}):
+                entita._tipi = tipi
+                eventi += [e.start for e in entita._all_events()]
+        agenda = sensor.AgendaSensor(account.coordinator, "entry")._attributes()["items"]
+        per_card = compiti.per_card(compiti.normalizza([], data["agenda"]))
+        return [v["inizio"] for v in agenda + per_card], eventi
+
+    def _verifica(self, inizio, extra, intera):
+        schede, eventi = self._viste(inizio, extra)
+        atteso = self.GIORNO if intera else self.ORARIO
+        self.assertEqual(schede, [atteso] * 2)
+        tipo = date if intera else datetime
+        self.assertEqual(eventi, [tipo.fromisoformat(atteso)] * 2)
+
+    def test_true_values_give_an_all_day_event(self):
+        for valore in (True, 1, "true", " TrUe ", "1"):
+            with self.subTest(valore=valore):
+                self._verifica(self.ORARIO, {"isFullDay": valore}, True)
+
+    def test_false_missing_and_bad_values_keep_the_time(self):
+        for valore in (False, 0, "false", "FALSE", "0", None, "", "si", 2, [], {}):
+            with self.subTest(valore=valore):
+                self._verifica(self.ORARIO, {"isFullDay": valore}, False)
+        self._verifica(self.ORARIO, {}, False)
+
+    def test_a_date_only_row_is_always_all_day(self):
+        for extra in ({}, {"isFullDay": False}, {"isFullDay": "false"}):
+            with self.subTest(extra=extra):
+                self._verifica(self.GIORNO, extra, True)
+
+    def test_a_bad_flag_keeps_the_other_rows(self):
+        cattiva = {**EVENTO, "isFullDay": {"x": 1}}
+        _, data = self._aggiorna(agenda={"agenda": [cattiva, EVENTO]})
+        self.assertEqual([e["isFullDay"] for e in data["agenda"]], [False, False])
 
 
 class GradeRowTests(_Base):
