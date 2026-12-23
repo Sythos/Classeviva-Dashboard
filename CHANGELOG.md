@@ -105,6 +105,7 @@ Each section has the version number and the date of the release.
 - The guides now describe the Agenda dates of a completed school year and the separate rule for homework.
 - The guides now explain that Agenda does not contain every homework item of the family portal.
 - The Validation badge in the README now shows the daily validation run of the `main` branch.
+- The pull request checks no longer read the live badge service. The optional workflow `Badge` does this check.
 - The guides and the README now give the correct sources of the Agenda and Compiti calendars.
 - The Lovelace installation guides now list `assenze` as a value of `vista`.
 - The grade rows and all average values now come from the same read.
