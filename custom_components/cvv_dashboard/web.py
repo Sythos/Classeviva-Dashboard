@@ -328,17 +328,18 @@ def parse_eventi(eventi: list[dict]) -> list[dict]:
     fuori: list[dict] = []
     for e in eventi or []:
         tipo = (e.get("tipo") or "").lower()
-        inizio = data_agenda(e.get("start"))
+        intera = bool(e.get("allDay"))
+        inizio = data_agenda(e.get("start"), intera)
         if not inizio:
             continue
-        fine = data_agenda(e.get("end"))
+        fine = data_agenda(e.get("end"), intera)
         materia = _riga_singola(e.get("materia_desc") or "")
         autore = _riga_singola(e.get("autore_desc") or "")
 
         fuori.append({
             "evtDatetimeBegin": inizio,
             "evtDatetimeEnd": fine or inizio,
-            "isFullDay": bool(e.get("allDay")),
+            "isFullDay": intera,
             "subjectDesc": materia or autore,
             "notes": _riga_singola(e.get("title") or ""),
             "authorName": autore,
