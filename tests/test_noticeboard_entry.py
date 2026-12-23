@@ -48,13 +48,13 @@ class FakeCoordinator:
 
 
 def _regola_anno():
-    """Load the real school-year rule of the sensor module."""
-    sorgente = (_BASE / "sensor.py").read_text(encoding="utf-8")
-    inizio = sorgente.index("def _in_school_year(")
-    fine = sorgente.index("async def async_setup_entry", inizio)
+    """Load the real school-year rule of the API module."""
+    sorgente = (_BASE / "api.py").read_text(encoding="utf-8")
+    inizio = sorgente.index("def in_school_year(")
+    fine = sorgente.index("def righe_rest_anno(", inizio)
     spazio = {"date": date}
     exec(sorgente[inizio:fine], spazio)
-    return spazio["_in_school_year"]
+    return spazio["in_school_year"]
 
 
 def _carica(istanze, anni=None):

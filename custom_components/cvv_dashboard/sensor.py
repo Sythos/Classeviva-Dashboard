@@ -34,7 +34,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from datetime import date, timedelta
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from homeassistant.components.sensor import SensorEntity
@@ -42,7 +42,14 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .absences import ordina as ordina_assenze
-from .api import numero_voto, parse_anno, stato_lettura
+from .api import (
+    anno_dei_dati,
+    in_school_year as _in_school_year,
+    numero_voto,
+    parse_anno,
+    righe_rest_anno,
+    stato_lettura,
+)
 from .const import DOMAIN
 from .coordinator import CvvDashboardCoordinator
 from .download import DOWNLOAD_URL
@@ -97,17 +104,6 @@ ABSENCES_LIMIT = 60
 LESSONS_LIMIT = 60
 
 
-def _in_school_year(value, year_start: int) -> bool:
-    """True when an ISO date belongs to September 1 through August 31."""
-    if not value:
-        return False
-    try:
-        event_date = date.fromisoformat(str(value)[:10])
-    except ValueError:
-        return False
-    return date(year_start, 9, 1) <= event_date < date(year_start + 1, 9, 1)
-
-
 def _rest_grade(row: dict) -> dict:
     """One REST grade with the fields of a web grade, for rows and summaries."""
     value = numero_voto(row.get("decimalValue"))
@@ -134,8 +130,7 @@ def _grade_rows(coordinator) -> tuple[list[dict], list[dict]]:
     year_start = anno_effettivo(coordinator)
     if year_start is not None:
         web = [v for v in web if _in_school_year(v.get("data"), year_start)]
-        rest = [g for g in rest if _in_school_year(g.get("evtDate"), year_start)]
-    return web, rest
+    return web, righe_rest_anno(rest, year_start)
 
 
 def _grades(coordinator) -> list[dict]:
@@ -848,25 +843,7 @@ class LessonsSensor(_Base):
 
 def anno_effettivo(coordinator: CvvDashboardCoordinator) -> int | None:
     """Anno di inizio dei dati del coordinatore: quello scelto, o quello letto dai dati."""
-    if coordinator.anno is not None:
-        return coordinator.anno
-    data = coordinator.data or {}
-    for source in (
-        data.get("anno_dati"),
-        data.get("grades_year"),
-        data.get("compiti_anno"),
-        data.get("agenda_anno"),
-        data.get("note_anno"),
-        data.get("scrutini_anno"),
-    ):
-        if source:
-            try:
-                year_start = parse_anno(source)
-            except ValueError:
-                continue
-            if year_start is not None:
-                return year_start
-    return None
+    return anno_dei_dati(coordinator.anno, coordinator.data or {})
 
 
 def card_data(coordinator: CvvDashboardCoordinator, entry_id: str) -> dict:

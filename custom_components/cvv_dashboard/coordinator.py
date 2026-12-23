@@ -47,7 +47,9 @@ from .api import (
     CvvDashboardApiError,
     CvvDashboardAuthError,
     CvvDashboardLoginRifiutato,
+    anno_dei_dati,
     parse_anno,
+    righe_rest_anno,
 )
 from .const import (
     ATTESA_DOPO_ERRORE,
@@ -380,10 +382,13 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         Scrive anche "voti_stato", lo stato dei voti mostrati: "ok" (lettura
         attuale), "conservato" (lettura fallita, resta quella di una lettura
         riuscita) o "errore" (lettura fallita, nessun dato valido). Un elenco
-        REST vuoto senza il portale non prova che non ci siano voti.
+        REST senza righe dell'anno scolastico, senza il portale, non prova che non
+        ci siano voti.
         """
         vecchi = self.data or {}
-        letti = data.get("voti_web_stato") == "ok" or bool(data.get("grades"))
+        # the same projection as the sensors: a row of another year proves nothing
+        righe_rest = righe_rest_anno(data.get("grades"), anno_dei_dati(self.anno, data))
+        letti = data.get("voti_web_stato") == "ok" or bool(righe_rest)
         data["voti_stato"] = "ok" if letti else "errore"
         if not vecchi or data.get("voti_web_stato") == "ok":
             return
