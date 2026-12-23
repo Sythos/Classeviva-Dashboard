@@ -15,11 +15,22 @@ Each section has the version number and the date of the release.
 ### Fixed
 
 - The integration now saves the first-read dates again after a failed save. The first date of each grade does not change.
+- The Agenda card and the calendars now show an event on the same local day and time.
+  A time with an offset changes to the Home Assistant time zone. All-day events keep the written day.
+- The Agenda and homework views now find today in the Home Assistant time zone, not in the browser time zone.
+- The sensors `Media` and `Voti` have the new attribute `stato_dati`.
+  The value `conservato` shows grades from an earlier read. The value `errore` shows that no grades are available.
+- The Medie view and the Voti view now show a warning for grades from an earlier read.
+- A failed first read of the grades no longer shows as a year without grades.
 - The card now forgets an opened notice when you change the view, the student, or the school year.
   A read notice does not stay in the unread-only list after you return.
 - A late answer for an opened notice does not change a different view.
 - An invalid homework publication date no longer stops the drawing of the card. The card hides only that date.
 - An invalid end date in a REST Agenda row no longer removes the row.
+- The Agenda, the homework list, and the calendars now use one rule for all-day events.
+  A text flag such as `"false"` no longer makes an event all-day.
+  A missing flag keeps the time of the event.
+  An all-day event no longer shows the time `00:00` in the card.
 - The read service now always sends a request to the portal. A cached notice text does not mark a notice as read.
 - The read service now gives a clear error for a failed login or a timeout. The notice state does not change.
 - The card now sends the displayed school year when you open a notice of a configured year.

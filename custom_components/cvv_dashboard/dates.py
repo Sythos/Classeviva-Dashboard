@@ -18,18 +18,57 @@ _RE_AGENDA = re.compile(
 )
 
 
-def data_agenda(valore) -> str | None:
-    """Return "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM..." for a real date, else None."""
+def data_agenda(valore, giornata_intera: bool = False) -> str | None:
+    """Return "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM..." for a real date, else None.
+
+    This is the one local date rule of the Agenda for all views:
+    a timestamp with an offset changes to the Home Assistant time zone.
+    A date, a timestamp without an offset (it is already local time) and a value
+    of an all-day event keep the written day and time.
+    """
     if not isinstance(valore, str):
         return None
     testo = valore.strip().replace(" ", "T")
     if not _RE_AGENDA.fullmatch(testo):
         return None
     try:
-        datetime.fromisoformat(testo)
-    except ValueError:
+        data = datetime.fromisoformat(testo)
+        if data.tzinfo is None or giornata_intera:
+            return testo
+        # only this conversion needs Home Assistant
+        from homeassistant.util import dt as dt_util
+
+        return dt_util.as_local(data).isoformat()
+    except (ValueError, OverflowError):
         return None
-    return testo
+
+
+_FLAG_GIORNATA = {"true": True, "1": True, "false": False, "0": False}
+
+
+def flag_giornata(valore) -> bool | None:
+    """Parse an all-day flag. A missing or unsupported value gives None.
+
+    Supported: booleans, 1, 0, and the texts "true", "false", "1", "0" in any case.
+    """
+    if isinstance(valore, (bool, int, float)):
+        return bool(valore) if valore in (0, 1) else None
+    if isinstance(valore, str):
+        return _FLAG_GIORNATA.get(valore.strip().lower())
+    return None
+
+
+def orario_evento(flag, inizio: str, fine: str) -> dict:
+    """Return the time fields of an event, from dates that `data_agenda` accepts.
+
+    An event is all-day if the start has no time or the flag is true. A missing or
+    unsupported flag does not make a timed event all-day. An all-day event keeps
+    only the dates, so no view shows a midnight time.
+    """
+    intera = "T" not in inizio or flag_giornata(flag) is True
+    if intera:
+        inizio, fine = inizio[:10], fine[:10]
+    return {"evtDatetimeBegin": inizio, "evtDatetimeEnd": fine, "isFullDay": intera}
 
 
 def eventi_rest(eventi) -> list[dict]:
@@ -43,13 +82,18 @@ def eventi_rest(eventi) -> list[dict]:
     for evento in eventi:
         if not isinstance(evento, dict):
             continue
+        intera = flag_giornata(evento.get("isFullDay")) is True
         inizio = data_agenda(
-            evento.get("evtDatetimeBegin") or evento.get("evtDateBegin") or evento.get("evtDate")
+            evento.get("evtDatetimeBegin") or evento.get("evtDateBegin") or evento.get("evtDate"),
+            intera,
         )
         if not inizio:
             continue
-        fine = data_agenda(evento.get("evtDatetimeEnd") or evento.get("evtDateEnd"))
-        fuori.append({**evento, "evtDatetimeBegin": inizio, "evtDatetimeEnd": fine or inizio})
+        # A start without a time also makes an all-day event: keep the written end day.
+        fine = data_agenda(
+            evento.get("evtDatetimeEnd") or evento.get("evtDateEnd"), intera or "T" not in inizio
+        )
+        fuori.append({**evento, **orario_evento(evento.get("isFullDay"), inizio, fine or inizio)})
     if len(fuori) < len(eventi):
         _LOGGER.warning("Agenda: ignored %s invalid REST events", len(eventi) - len(fuori))
     return fuori

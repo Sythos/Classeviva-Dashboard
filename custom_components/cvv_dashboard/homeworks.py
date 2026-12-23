@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import time
 
-from .dates import data_agenda
+from .dates import data_agenda, flag_giornata, orario_evento
 
 TIPO_COMPITI = "compiti"
 
@@ -21,12 +21,13 @@ def _author(voce: dict) -> str:
     return _text(voce.get("teacherName")) or _text(voce.get("authorName"))
 
 
-def _date(value) -> str | None:
+def _date(value, giornata_intera: bool = True) -> str | None:
     """Return "YYYY-MM-DD" when the full value is a real date, else None.
 
-    This is the format of the publication date ("assignmentDate") in each homework row.
+    A due date or a publication date ("assignmentDate") is a day: it keeps the written day.
+    Each homework row has its publication date in this format.
     """
-    data = data_agenda(value)
+    data = data_agenda(value, giornata_intera)
     return data[:10] if data else None
 
 
@@ -36,11 +37,9 @@ def scadenza_valida(voce) -> str | None:
         return None
     if not any(_text(voce.get(k)) for k in ("subjectDesc", "homeworkDesc", "notes")):
         return None
-    return _date(
-        voce.get("expiryDate")
-        or voce.get("evtDatetimeBegin")
-        or voce.get("assignmentDate")
-    )
+    if not voce.get("expiryDate") and voce.get("evtDatetimeBegin"):
+        return _date(voce["evtDatetimeBegin"], flag_giornata(voce.get("isFullDay")) is True)
+    return _date(voce.get("expiryDate") or voce.get("assignmentDate"))
 
 
 def _time(value) -> str | None:
@@ -70,19 +69,36 @@ def normalizza(
         if chiave and chiave in identificativi:
             continue
 
+        intera = flag_giornata(voce.get("isFullDay")) is True
         ora = _time(voce.get("expiryTime"))
-        if not ora and isinstance(voce.get("evtDatetimeBegin"), str):
-            inizio = voce["evtDatetimeBegin"]
-            ora = _time(inizio.split("T", 1)[1]) if "T" in inizio else None
+        if ora:
+            giorno = scadenza
+            # A time with an offset belongs to the written day, not to the local day.
+            if (
+                time.fromisoformat(ora).tzinfo
+                and not voce.get("expiryDate")
+                and voce.get("evtDatetimeBegin")
+            ):
+                giorno = voce["evtDatetimeBegin"].strip()[:10]
+            # The date and the time change to local values together.
+            unito = data_agenda(f"{giorno}T{ora}")
+            # An all-day row keeps the written day.
+            if unito and not intera:
+                scadenza, ora = unito.split("T", 1)
+        elif not intera:
+            scritto = voce.get("evtDatetimeBegin")
+            inizio = data_agenda(scritto)
+            # The local day can differ from the written day: take both from one value.
+            if inizio and "T" in inizio and scadenza in (inizio[:10], scritto.strip()[:10]):
+                scadenza = inizio[:10]
+                ora = _time(inizio.split("T", 1)[1])
         inizio_compito = f"{scadenza}T{ora}" if ora else scadenza
         eventi.append(
             {
                 "evtId": identificativo,
                 "homeworkId": identificativo,
                 "evtCode": "AGHW",
-                "evtDatetimeBegin": inizio_compito,
-                "evtDatetimeEnd": inizio_compito,
-                "isFullDay": not bool(ora),
+                **orario_evento(voce.get("isFullDay"), inizio_compito, inizio_compito),
                 "subjectDesc": _text(voce.get("subjectDesc")),
                 "notes": _text(voce.get("homeworkDesc")) or _text(voce.get("notes")),
                 "authorName": _author(voce),
@@ -106,15 +122,15 @@ def normalizza(
         if chiave and chiave in identificativi:
             continue
 
-        inizio = data_agenda(voce.get("evtDatetimeBegin") or voce.get("evtDate"))
+        intera = flag_giornata(voce.get("isFullDay")) is True
+        inizio = data_agenda(voce.get("evtDatetimeBegin") or voce.get("evtDate"), intera)
         if not inizio:
             continue
         evento = dict(voce)
+        fine = data_agenda(voce.get("evtDatetimeEnd"), intera or "T" not in inizio) or inizio
         evento.update(
             {
-                "evtDatetimeBegin": inizio,
-                "evtDatetimeEnd": data_agenda(voce.get("evtDatetimeEnd")) or inizio,
-                "isFullDay": bool(voce.get("isFullDay", True)),
+                **orario_evento(voce.get("isFullDay"), inizio, fine),
                 "evtCode": "AGHW",
                 "homeworkId": identificativo,
                 "tipo": TIPO_COMPITI,
