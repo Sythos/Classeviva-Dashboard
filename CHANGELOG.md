@@ -14,6 +14,8 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- A valid grade of the current school year now keeps that year after a later error 422 for the grades.
+  The grade needs a date in that year and a numeric value or a label.
 - A notice preview now uses the text of the current answer before the saved text.
   The integration uses a saved text only for a notice with the same code, ID, date, and title.
 - The command that loads the notice texts can now replace a saved text with the portal text.

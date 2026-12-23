@@ -50,6 +50,7 @@ from .api import (
     anno_dei_dati,
     parse_anno,
     righe_rest_anno,
+    voto_prova_anno,
 )
 from .const import (
     ATTESA_DOPO_ERRORE,
@@ -328,6 +329,9 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         }
         # l'agenda REST viene chiesta solo al server dell'anno in corso
         if data.get("agenda") and data.get("agenda_fonte") == "rest":
+            anni.add(corrente)
+        # dei voti REST contano solo quelli con data e voto dell'anno in corso
+        if any(voto_prova_anno(v, corrente) for v in data.get("grades") or []):
             anni.add(corrente)
         if corrente in anni:
             # si registra anche quando l'anno e' gia' partito: un rifiuto

@@ -231,6 +231,22 @@ def _voto_valido(voce) -> bool:
     )
 
 
+def voto_prova_anno(voce, anno: int) -> bool:
+    """True if a REST grade proves that the school year has data.
+
+    The row needs a date in that school year and a grade: a number or a label.
+    A readable row without one of them is not a proof.
+    """
+    if not (_voto_valido(voce) and in_school_year(voce.get("evtDate"), anno)):
+        return False
+    mostrato = voce.get("displayValue")
+    return (
+        numero_voto(voce.get("decimalValue")) is not None
+        or numero_voto(mostrato) is not None
+        or (isinstance(mostrato, str) and bool(mostrato.strip()))
+    )
+
+
 def _voti_leggibili(body) -> bool:
     """True se la risposta dei voti e' un elenco vuoto o ha almeno una riga leggibile."""
     righe = body.get("grades") if isinstance(body, dict) else None
