@@ -113,6 +113,11 @@ def _unisci(righe: list[tuple[tuple, set[str], dict]]) -> list[dict]:
     return [riga[2] for riga in scelte]
 
 
+def _compito_agenda(voce: dict) -> bool:
+    """True for an Agenda row that is homework."""
+    return str(voce.get("tipo") or "").lower() == TIPO_COMPITI or voce.get("evtCode") == "AGHW"
+
+
 def normalizza(
     compiti: list[dict] | None,
     agenda: list[dict] | None = None,
@@ -166,10 +171,7 @@ def normalizza(
         righe.append(_riga(0, voce, evento))
 
     for voce in agenda or []:
-        if not isinstance(voce, dict):
-            continue
-        tipo = str(voce.get("tipo") or "").lower()
-        if tipo != TIPO_COMPITI and voce.get("evtCode") != "AGHW":
+        if not isinstance(voce, dict) or not _compito_agenda(voce):
             continue
 
         intera = flag_giornata(voce.get("isFullDay")) is True
@@ -190,6 +192,15 @@ def normalizza(
         righe.append(_riga(1, voce, evento))
 
     return _unisci(righe)
+
+
+def con_compiti(agenda: list[dict] | None, compiti: list[dict] | None) -> list[dict]:
+    """Return all Agenda events and the homework, each homework one time, by start."""
+    altri = [voce for voce in agenda or [] if not _compito_agenda(voce)]
+    return sorted(
+        altri + normalizza(compiti, agenda),
+        key=lambda e: e.get("evtDatetimeBegin") or e.get("evtDate") or "",
+    )
 
 
 def per_card(eventi: list[dict]) -> list[dict]:

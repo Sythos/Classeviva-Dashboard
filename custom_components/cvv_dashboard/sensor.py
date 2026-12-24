@@ -48,7 +48,11 @@ from .coordinator import CvvDashboardCoordinator, anno_effettivo, testi_da_aggio
 from .dates import in_school_year as _in_school_year
 from .download import DOWNLOAD_URL
 from .freshness import aggiornato, stato_sezione
-from .homeworks import normalizza as normalizza_compiti, per_card as compiti_per_card
+from .homeworks import (
+    con_compiti,
+    normalizza as normalizza_compiti,
+    per_card as compiti_per_card,
+)
 from .lessons import ordina as ordina_lezioni
 from .notes import chiave_nota
 from .talks import STATO_PRENOTATO, conta_prenotati, filtra_ordina, intervallo
@@ -744,16 +748,29 @@ class AgendaSensor(_Base):
     _icon = "mdi:calendar"
 
     def _agenda(self) -> list[dict]:
-        """Agenda senza le prenotazioni d'aula, che hanno un calendario dedicato."""
+        """Agenda senza le prenotazioni d'aula, che hanno un calendario dedicato.
+
+        It also has the homework of the family portal.
+        """
         return [
-            e for e in self._data.get("agenda", [])
+            e for e in con_compiti(self._data.get("agenda"), self._data.get("compiti"))
             if (e.get("tipo") or "").lower() not in TIPI_RUMOROSI
         ]
 
+    def _stato_eventi(self) -> str | None:
+        """State of the Agenda read, without the homework read."""
+        eventi = [
+            e for e in self._data.get("agenda", [])
+            if (e.get("tipo") or "").lower() not in TIPI_RUMOROSI
+        ]
+        return stato_sezione(self.coordinator, self._data.get("agenda_stato"), eventi)
+
     def _stato(self) -> str | None:
-        return stato_sezione(
-            self.coordinator, self._data.get("agenda_stato"), self._agenda()
-        )
+        """State of the rows that the Agenda shows: events and homework."""
+        stati = (self._data.get("agenda_stato"), self._data.get("compiti_stato"))
+        # A failed read of one source makes the Agenda incomplete.
+        stato = next((s for s in ("errore", "conservato") if s in stati), stati[0])
+        return stato_sezione(self.coordinator, stato, self._agenda())
 
     def _compiti(self) -> tuple[list[dict], str | None]:
         """Homework rows with their state, for the card and the revision."""
@@ -761,7 +778,7 @@ class AgendaSensor(_Base):
         compiti = normalizza_compiti(portale, self._data.get("agenda"))
         stato = stato_sezione(self.coordinator, self._data.get("compiti_stato"), portale)
         # A failed Agenda read also affects the rows that the Agenda adds or joins.
-        agenda_stato = self._stato()
+        agenda_stato = self._stato_eventi()
         if (
             agenda_stato in ("errore", "conservato")
             and (stato == "ok" or agenda_stato == "conservato")
