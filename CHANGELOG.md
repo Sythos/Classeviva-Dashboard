@@ -7,6 +7,9 @@ Each section has the version number and the date of the release.
 
 ### Changed
 
+- For retained data (`conservato`), the card now shows a neutral information message.
+  The message does not use the warning colour.
+- The Bacheca, Note, Scrutini, and Assenze views now show the `errore` warning in the warning colour.
 - The help of the services is now in English. Home Assistant shows the Italian text to Italian users.
 - The English guides use simpler sentences. The Italian guides agree with them.
 - The English guides now use the label **Show in the sidebar** of the English options form.
