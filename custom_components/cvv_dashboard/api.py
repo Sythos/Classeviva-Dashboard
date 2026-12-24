@@ -64,7 +64,7 @@ from .const import (
 )
 from .absences import normalizza as normalizza_assenze
 from .absences import valido as assenze_valide
-from .dates import eventi_rest, in_school_year
+from .dates import eventi_rest, evento_valido, in_school_year
 from .lessons import normalizza as normalizza_lezioni
 from .lessons import valido as lezioni_valide
 from .talks import RispostaNonRiconosciuta, descrivi, formato_richiesta, unisci
@@ -205,13 +205,6 @@ _TESTI_VOTO = ("evtDate", "subjectDesc", "componentDesc", "evtCode", "notesForFa
 # Much higher than each grade scale. The sum of the grades cannot become infinite.
 _LIMITE_VOTO = 1000
 _TESTI_NOTA = ("evtDate", "evtText", "evtValue", "authorName")
-# The end dates are optional: `eventi_rest` replaces an invalid end date.
-_TESTI_AGENDA = (
-    "evtDatetimeBegin", "evtDateBegin", "evtDate",
-    "subjectDesc", "notes", "authorName", "evtCode", "tipo",
-)
-
-
 def _numero_sicuro(valore) -> float | None:
     """Number of a REST value, or None if the value is not a safe number.
 
@@ -279,13 +272,6 @@ def _voti_leggibili(body) -> bool:
     """True se la risposta dei voti e' un elenco vuoto o ha almeno una riga leggibile."""
     righe = body.get("grades") if isinstance(body, dict) else None
     return isinstance(righe, list) and (not righe or any(map(_voto_valido, righe)))
-
-
-def _evento_valido(voce) -> bool:
-    """True se la riga REST dell'agenda ha una forma leggibile. Assenti o null ammessi."""
-    return isinstance(voce, dict) and all(
-        isinstance(voce.get(k), (str, type(None))) for k in _TESTI_AGENDA
-    )
 
 
 def _nota_valida(voce) -> bool:
@@ -806,7 +792,7 @@ class CvvDashboardApi:
             )
             if ag_status == 200:
                 result["agenda"] = eventi_rest(
-                    _righe_valide(ag_body, "agenda", _evento_valido)
+                    _righe_valide(ag_body, "agenda", evento_valido)
                 )
 
         return result

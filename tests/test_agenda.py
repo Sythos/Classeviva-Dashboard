@@ -68,12 +68,12 @@ def _api(risposte):
         return risposte[host]
 
     api._con_sessione = sessione
-    api._scarica_eventi = lambda host, anno: None
+    api._scarica_eventi = lambda host, anno, student_id: None
     return api
 
 
 def _esegui(api):
-    return asyncio.run(api.async_fetch_agenda(PIANI))
+    return asyncio.run(api.async_fetch_agenda(PIANI, "1"))
 
 
 class AgendaStateTests(unittest.TestCase):
@@ -149,7 +149,7 @@ def _leggi_http(stato, corpo, stato_pagina=200):
         api._logged_in = True
 
     api.login = login
-    return asyncio.run(api.async_fetch_agenda(PIANI[:1]))
+    return asyncio.run(api.async_fetch_agenda(PIANI[:1], "1"))
 
 
 class AgendaResponseTests(unittest.TestCase):
@@ -186,6 +186,81 @@ class AgendaResponseTests(unittest.TestCase):
 
     def test_failed_request_and_empty_previous_year_give_error(self):
         self.assert_failed(_esegui(_api({"web.example": None, "web25.example": []})))
+
+
+PAGINA_NUOVA = '<script type="module" src="/fe/fam/_nuxt/entry.js"></script>'
+ANNOTAZIONE = {
+    "evtId": 7, "evtCode": "AGNT", "evtDatetimeBegin": "2026-10-06T08:00:00",
+    "evtDatetimeEnd": "2026-10-06T09:00:00", "isFullDay": False,
+    "notes": "Test", "authorName": "Docente", "subjectDesc": None,
+}
+
+
+def _leggi_nuova(corpo, stato=200, redirect=None, piani=PIANI[:1]):
+    """Run the real read with the new portal page. Return the result and the addresses."""
+    api = web.CvvDashboardWebApi.__new__(web.CvvDashboardWebApi)
+    richieste = []
+
+    def get(url, **kwargs):
+        richieste.append(url)
+        if url.endswith(web.AGENDA_PATH):
+            return _Risposta(200, PAGINA_NUOVA, url)
+        testo = corpo if isinstance(corpo, str) else json.dumps(corpo)
+        return _Risposta(stato, testo, redirect or url)
+
+    api._session = types.SimpleNamespace(get=get)
+    api._logged_in = True
+    api._prev_host_attivo = None
+    api._non_disponibili = {}
+    api._headers = lambda **extra: extra
+
+    async def login():
+        api._logged_in = True
+
+    api.login = login
+    return asyncio.run(api.async_fetch_agenda(piani, "123456")), richieste
+
+
+class NewPortalAgendaTests(unittest.TestCase):
+    """The Agenda of the new portal interface."""
+
+    def test_reads_the_new_address_with_the_school_year(self):
+        risultato, richieste = _leggi_nuova({"agenda": [ANNOTAZIONE]})
+        self.assertEqual(
+            richieste[-1],
+            "https://web.example/rest/w1/students/123456/agendav2/all/20260901/20270831",
+        )
+        self.assertEqual((risultato["stato"], risultato["anno_inizio"]), ("ok", 2026))
+        # the rows keep the REST schema
+        self.assertEqual(risultato["agenda"], [ANNOTAZIONE])
+
+    def test_rows_are_in_date_order(self):
+        dopo = dict(ANNOTAZIONE, evtId=8, evtDatetimeBegin="2026-10-07T08:00:00")
+        risultato, _ = _leggi_nuova({"agenda": [dopo, ANNOTAZIONE]})
+        self.assertEqual([e["evtId"] for e in risultato["agenda"]], [7, 8])
+
+    def test_valid_empty_list_is_a_good_read(self):
+        risultato, _ = _leggi_nuova({"agenda": []})
+        self.assertEqual((risultato["stato"], risultato["agenda"]), ("ok", []))
+
+    def test_incorrect_answers_are_failed_reads(self):
+        casi = (
+            {"corpo": "not JSON"}, {"corpo": []}, {"corpo": {}}, {"corpo": {"agenda": None}},
+            {"corpo": {"agenda": [{}]}}, {"corpo": {"agenda": [1]}},
+            {"corpo": {"agenda": []}, "stato": 503},
+            {"corpo": {"agenda": []}, "stato": 401},
+            {"corpo": {"agenda": []}, "redirect": "https://web.example/fe/login"},
+        )
+        for caso in casi:
+            with self.subTest(caso=caso), self.assertLogs(web._LOGGER, "WARNING") as log:
+                risultato, _ = _leggi_nuova(**caso)
+                self.assertEqual((risultato["stato"], risultato["agenda"]), ("errore", []))
+                self.assertNotIn("123456", "\n".join(log.output))
+
+    def test_invalid_rows_are_skipped(self):
+        with self.assertLogs(web._LOGGER, "WARNING"):
+            risultato, _ = _leggi_nuova({"agenda": [dict(ANNOTAZIONE, notes=5), ANNOTAZIONE]})
+        self.assertEqual(risultato["agenda"], [ANNOTAZIONE])
 
 
 DATE_NON_VALIDE = (
