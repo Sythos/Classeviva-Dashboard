@@ -3,6 +3,19 @@
 All important changes to this project are in this file.
 Each section has the version number and the date of the release.
 
+## Unreleased
+
+### Changed
+
+- The Agenda view, the Agenda sensor, and the Agenda calendar now show the homework of the family portal.
+  Each homework appears one time.
+- A failed homework read now also marks the Agenda data as not complete or not current.
+
+### Fixed
+
+- The integration now reads the Agenda from the new ClasseViva portal interface.
+  A good read no longer shows a warning about incomplete data.
+
 ## 0.4.24 - 2026-12-24
 
 ### Changed

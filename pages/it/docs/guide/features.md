@@ -13,7 +13,7 @@ CVV Dashboard usa etichette in italiano, come nella card. I simboli restano acca
 | ◎ | Medie | Media generale e risultati dei periodi. |
 | ▤ | Voti | Media generale, risultati per materia e voti recenti. Seleziona una materia per vedere i suoi voti. |
 | ✉ | Bacheca | Comunicazioni scolastiche, testo e allegati. Usa il filtro per mostrare le comunicazioni non lette. |
-| ▦ | Agenda | Eventi e note per data, in ordine crescente di data e ora. L'[intervallo di date](#date-di-agenda-e-compiti) dipende dall'anno scolastico. |
+| ▦ | Agenda | Eventi, compiti e note per data, in ordine crescente di data e ora. L'[intervallo di date](#date-di-agenda-e-compiti) dipende dall'anno scolastico. |
 | ✎ | Annotazioni | Annotazioni dei docenti e note disciplinari. |
 | ★ | Scrutini | Pagelle e pagellini pubblicati. Puoi scaricarli dalla card. |
 | 📝 | Compiti | Compiti assegnati, per data, [da oggi in poi](#date-di-agenda-e-compiti). |
@@ -27,6 +27,7 @@ Con `errore`, le righe vengono dalla lettura attuale e possono essere incomplete
 
 Per esempio, la lettura dell'Agenda dal portale web può non riuscire mentre l'API di ClasseViva fornisce righe.
 L'Agenda mostra allora queste righe con un avviso sui dati incompleti.
+Una lettura non riuscita dei compiti ha lo stesso effetto sull'Agenda.
 
 ## Date di Agenda e Compiti
 
@@ -39,7 +40,7 @@ Le date dell'Agenda dipendono dall'anno scolastico che la card mostra. Un anno s
 
 Compiti ha una regola separata. Per ogni anno scolastico mostra solo i compiti con data di oggi o successiva. Per un anno concluso, Compiti mostra quindi **Nessun compito con scadenza da oggi in poi.**
 
-Agenda mostra solo gli eventi dell'Agenda di ClasseViva. Non contiene tutti i compiti del portale famiglia. Per trovare un compito precedente presente solo nel portale, usa il portale famiglia di ClasseViva. Per un anno concluso, Agenda mostra i compiti precedenti che l'Agenda di ClasseViva contiene.
+Agenda mostra gli eventi dell'Agenda di ClasseViva e i compiti del portale famiglia. Ogni compito compare una sola volta. Per un anno concluso, Agenda mostra anche i compiti precedenti che l'integrazione riesce a leggere.
 
 La card Agenda e i calendari di Home Assistant usano la stessa data e ora locale:
 

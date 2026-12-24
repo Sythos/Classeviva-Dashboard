@@ -28,7 +28,7 @@ più pagine. La card trova da sola le entità dell'integrazione: non serve indic
 | **Medie** | Media generale in un grafico con quadrimestri |
 | **Voti** | Cerchio con la media generale, barra per materia, ultimi voti; clic sulla materia per il dettaglio |
 | **Bacheca** | Comunicazioni con testo e allegati, filtro "solo da leggere"; il testo HTML è mostrato formattato (link in una nuova scheda, senza script) |
-| **Agenda** | Eventi e annotazioni raggruppati per giorno |
+| **Agenda** | Eventi, compiti e annotazioni raggruppati per giorno |
 | **Annotazioni** | Annotazioni dei docenti e note disciplinari |
 | **Scrutini** | Pagelle e pagellini pubblicati, scaricabili |
 | **Compiti** | Compiti assegnati, raggruppati per giorno |
@@ -358,7 +358,7 @@ grid_options:
 L'integrazione crea **cinque calendari per studente**, così nel calendario di Home
 Assistant ognuno ha il suo colore:
 
-- **Agenda**: compiti e annotazioni dell'Agenda di ClasseViva, senza i compiti presenti solo nel portale famiglia
+- **Agenda**: annotazioni dell'Agenda di ClasseViva e compiti, anche quelli del portale famiglia
 - **Compiti**: solo i compiti, del portale famiglia e dell'Agenda, con data di oggi o successiva
 - **Note dei docenti**: annotazioni, avvisi, aule virtuali
 - **Prenotazioni aula**: solo le prenotazioni d'aula
