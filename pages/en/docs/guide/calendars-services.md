@@ -6,7 +6,7 @@ CVV Dashboard adds sensors and five calendars for each configured student.
 
 | Calendar | Contents |
 |---|---|
-| Agenda | Homework and notes from the ClasseViva Agenda, except room bookings. It does not add the homework that is only in the family portal. |
+| Agenda | Homework and notes from the ClasseViva Agenda, except room bookings. It also shows the homework of the family portal. |
 | Compiti | Homework from the family portal and from the ClasseViva Agenda, dated today or later. |
 | Note dei docenti | Teacher notes, notices, and virtual classroom events. |
 | Prenotazioni aula | Room bookings. |
@@ -25,7 +25,7 @@ Enable calendars in **Calendar** in Home Assistant. You can also use their entit
 |---|---|
 | Media | General average, subject averages, term averages, and year. |
 | Voti | Mark count, marks, and the number of insufficient marks. |
-| Agenda | Events, homework, and notes from the ClasseViva Agenda. |
+| Agenda | Events, homework, and notes from the ClasseViva Agenda, and homework of the family portal. |
 | Bacheca | Unread notices, notice text, attachments, and skipped items. |
 | Note | Teacher comments and disciplinary notes. |
 | Scrutini | Published report cards and download links. |
