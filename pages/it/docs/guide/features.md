@@ -18,9 +18,9 @@ CVV Dashboard usa etichette in italiano, come nella card. I simboli restano acca
 | ★ | Scrutini | Pagelle e pagellini pubblicati. Puoi scaricarli dalla card. |
 | 📝 | Compiti | Compiti assegnati, per data, [da oggi in poi](#date-di-agenda-e-compiti). |
 | ⏱ | Assenze e Ritardi | Assenze, ritardi e uscite dell'anno, dalla più recente. Verde indica giustificata, rosso indica da giustificare. **Stato non confermato** indica che il registro non dà uno stato chiaro. La vista è in sola lettura. |
-| ☎ | Colloqui | Slot di ricevimento dei docenti per oggi e i 27 giorni dopo. La vista è in sola lettura e per gli account genitore. Un colloquio prenotato mostra lo stato **Prenotato**. Apri la riga per vedere i dettagli che il registro restituisce, come docente, materia, data, orario, luogo e modalità. Un link di riunione e i messaggi compaiono solo se il registro li restituisce. Se la lettura non riesce, le righe salvate restano visibili con un avviso e sono segnate come non aggiornate. |
+| ☎ | Colloqui | Slot di ricevimento dei docenti per oggi e i 27 giorni dopo. La vista è in sola lettura e per gli account genitore. Un colloquio prenotato mostra lo stato **Prenotato**. Apri la riga per vedere i dettagli che il registro restituisce, come docente, materia, data, orario, luogo e modalità. Un link di riunione e i messaggi compaiono solo se il registro li restituisce. Se la lettura non riesce, le righe salvate restano visibili con un messaggio e sono segnate come non aggiornate. |
 
-Se un aggiornamento non riesce, la vista tiene i dati di una lettura precedente e mostra un avviso.
+Se un aggiornamento non riesce, la vista tiene i dati di una lettura precedente e mostra un messaggio informativo neutro.
 L'attributo `stato_dati` del sensore (`stato` per Lezioni) ha allora il valore `conservato`.
 Il valore `errore` indica che l'ultima lettura non è riuscita o è incompleta, senza dati precedenti che la sostituiscono.
 Con `errore`, le righe vengono dalla lettura attuale e possono essere incomplete. Senza righe non ci sono dati utilizzabili.
@@ -53,7 +53,7 @@ Un voto del portale web può avere una data mancante o inesistente. L'integrazio
 
 - Se ci sono voti precedenti, la vista Voti li conserva.
 - Se non ci sono voti precedenti, la vista mostra i voti con una data valida.
-- In entrambi i casi, la vista mostra un avviso.
+- In entrambi i casi, la vista mostra un messaggio sui dati.
 - L'integrazione non salva date di ricezione da questa pagina.
 
 ## Data di ricezione di un voto
