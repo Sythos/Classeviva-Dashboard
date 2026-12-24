@@ -55,7 +55,7 @@ def _carica_calendario():
     sys.modules["cvv_cal_pkg"] = pacchetto
     _modulo("cvv_cal_pkg.const", DOMAIN="cvv_dashboard")
     _modulo("cvv_cal_pkg.coordinator", CvvDashboardCoordinator=object)
-    _modulo("cvv_cal_pkg.homeworks", normalizza=lambda *a: [])
+    _modulo("cvv_cal_pkg.homeworks", normalizza=lambda *a: [], con_compiti=None)
     _modulo(
         "cvv_cal_pkg.web",
         TIPI_RUMOROSI=set(), TIPO_AULA_VIRTUALE="aula", TIPO_COMPITI="compiti",
@@ -69,6 +69,13 @@ def _carica_calendario():
 
 
 calendario = _carica_calendario()
+
+
+def _con_compiti_reale(*argomenti):
+    return _carica_compiti().con_compiti(*argomenti)
+
+
+calendario.con_compiti = _con_compiti_reale
 
 INIZIO = datetime(2026, 12, 10, 0, 0, tzinfo=UTC)
 FINE = datetime(2026, 12, 20, 0, 0, tzinfo=UTC)
@@ -262,6 +269,18 @@ def _carica_compiti():
 
 
 class HomeworkCalendarTest(unittest.TestCase):
+    def test_events_and_homework_are_in_date_order_and_one_time(self):
+        nota = {"evtId": 7, "evtCode": "AGNT", "evtDatetimeBegin": "2099-10-06"}
+        compito = {"evtId": 1, "evtCode": "AGHW", "evtDatetimeBegin": "2099-10-08"}
+        riga = {"expiryDate": "2099-10-07", "homeworkDesc": "Portal"}
+        eventi = _carica_compiti().con_compiti(
+            [nota, compito], [dict(riga, evtId=1), dict(riga, evtId=2, expiryDate="2099-10-05")]
+        )
+        self.assertEqual(
+            [(e["evtId"], e["evtCode"]) for e in eventi],
+            [(2, "AGHW"), (7, "AGNT"), (1, "AGHW")],
+        )
+
     def test_invalid_portal_date_keeps_the_agenda_event(self):
         entita = calendario.CvvDashboardCalendar.__new__(calendario.CvvDashboardCalendar)
         entita._tipi = {"compiti"}

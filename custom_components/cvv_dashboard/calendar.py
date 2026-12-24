@@ -49,7 +49,7 @@ from .const import DOMAIN
 from .coordinator import CvvDashboardCoordinator
 from .dates import flag_giornata
 from .freshness import stato_sezione
-from .homeworks import normalizza as normalizza_compiti
+from .homeworks import con_compiti, normalizza as normalizza_compiti
 from .web import (
     TIPI_RUMOROSI,
     TIPO_AULA_VIRTUALE,
@@ -185,6 +185,8 @@ class CvvDashboardCalendar(CoordinatorEntity, CalendarEntity):
                 item for item in items
                 if str(item.get("evtDatetimeBegin") or "")[:10] >= oggi
             ]
+        elif self._tipi is None:
+            items = con_compiti(data.get("agenda"), data.get("compiti"))
         else:
             items = data.get("agenda", [])
         for item in items:
