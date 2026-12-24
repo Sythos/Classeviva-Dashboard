@@ -216,3 +216,73 @@ for (const [nome, [metodo, necessari, vuoto]] of Object.entries(VISTE_VOTI)) {
     }
   });
 }
+
+const TESTO_CONSERVATO = "Dati provenienti dalla memoria, potrebbero non essere aggiornati " +
+  "per indisponibilità del sito ClasseViva";
+const INFO = `<div class="info-dati" role="status">${TESTO_CONSERVATO}</div>`;
+const STILE_AVVISO = /class="avviso(-dati|-colloqui)?"/;
+
+const RIGHE = {
+  bacheca: { pub_id: "1", titolo: "Riga", letto: true, testo: "x" },
+  note: { categoria: "annotazione", testo: "Riga", letta: true },
+  scrutini: { descrizione: "Riga" },
+  assenze: { data: "2026-10-01", tipo: "Riga", giustificata: true },
+  colloqui: { data: "2099-01-01", docente: "Riga", stato: "disponibile" },
+  agenda: { inizio: "2099-01-01T08:00:00", tipo: "Compiti", note: "Riga" },
+  compiti: { inizio: "2099-01-01T08:00:00", tipo: "Compiti", note: "Riga" },
+};
+
+// the direct sensors and the WebSocket answer give the same entity shape to the views
+for (const [nome, [sezione, disegna]] of Object.entries(VISTE)) {
+  const vista = (stato_dati, state = "1") => disegna(nuovaScheda(), {
+    [sezione]: { state, attributes: { items: [RIGHE[nome]], stato_dati } },
+  });
+
+  test(`${nome}: retained rows stay with the neutral message only`, () => {
+    const html = vista("conservato");
+    assert.ok(html.includes(INFO));
+    assert.doesNotMatch(html, STILE_AVVISO);
+    // the absence row has no free text: check its element
+    assert.match(html, nome === "assenze" ? /class="assenza / : /Riga/);
+  });
+
+  test(`${nome}: a failed read has the warning style and not the neutral message`, () => {
+    const html = vista("errore");
+    assert.match(html, STILE_AVVISO);
+    assert.ok(!html.includes(TESTO_CONSERVATO));
+  });
+
+  test(`${nome}: a good read has no freshness message`, () => {
+    const html = vista("ok");
+    assert.doesNotMatch(html, STILE_AVVISO);
+    assert.doesNotMatch(html, /info-dati/);
+  });
+
+  test(`${nome}: an unavailable sensor has the warning, also after retained data`, () => {
+    const html = vista("conservato", "unavailable");
+    assert.match(html, STILE_AVVISO);
+    assert.ok(!html.includes(TESTO_CONSERVATO));
+  });
+}
+
+for (const [nome, [metodo]] of Object.entries(VISTE_VOTI)) {
+  const items = [{ materia: "Riga", voto: "8", valore: 8, data: "2026-10-05" }];
+  const per_materia = [{ materia: "Riga", media: 8, voti: 1, insufficienze: 0 }];
+  const vista = (stato_dati, state = "8") => nuovaScheda()[metodo]({
+    voti: { state: "1", attributes: { items, stato_dati } },
+    media: { state, attributes: { per_materia, stato_dati } },
+  });
+
+  test(`${nome}: each grade state has its own message and style`, () => {
+    assert.ok(vista("conservato").includes(INFO));
+    assert.match(vista("conservato"), /class="cerchio"|Riga/);
+    assert.doesNotMatch(vista("conservato"), STILE_AVVISO);
+    assert.match(vista("errore"), STILE_AVVISO);
+    assert.match(vista("conservato", "unavailable"), STILE_AVVISO);
+    assert.doesNotMatch(vista("ok"), /info-dati|avviso-dati/);
+  });
+}
+
+test("the neutral message uses the text colour of the theme", () => {
+  assert.match(CODICE, /\.info-dati \{ color: var\(--primary-text-color\); padding: 6px 0; \}/);
+});
