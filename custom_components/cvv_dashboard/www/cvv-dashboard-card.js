@@ -88,6 +88,9 @@ const ESITI_NOTA = {
   non_trovata: "Nota non trovata. Aggiorna la pagina e riprova.",
 };
 
+// Retained data is valid but possibly old: information, not a warning.
+const INFO_CONSERVATO = `<div class="info-dati" role="status">Dati provenienti dalla memoria, potrebbero non essere aggiornati per indisponibilità del sito ClasseViva</div>`;
+
 // Chiave [ora, minuti] di un evento: stessa regola di ora_ordine in absences.py.
 function oraOrdine(ora) {
   const m = /^([0-9]+)\s*(?::([0-5][0-9](?![0-9]))?.*)?$/.exec(String(ora ?? "").trim());
@@ -430,6 +433,7 @@ const STILE = `
   .riga-colloquio .tit { flex: 1; min-width: 120px; }
   .riga-colloquio .stato-colloquio { margin-left: auto; text-align: right; white-space: nowrap; }
   .avviso-colloqui, .avviso-dati { color: var(--warning-color, #b26a00); font-weight: 600; padding: 6px 0; }
+  .info-dati { color: var(--primary-text-color); padding: 6px 0; }
   .colloquio.prenotato .stato-colloquio { color: var(--success-color, #2e7d32); font-weight: 700; }
   .colloquio .dettagli { font-size: .85rem; margin-top: 6px; padding-left: 8px;
                          color: var(--secondary-text-color); }
@@ -1495,9 +1499,9 @@ class CvvDashboardCard extends HTMLElement {
   _statoSezione(entita) {
     const stato = this._attr(entita, "stato_dati", "ok");
     const errore = stato === "errore" || this._nonDisponibile(entita);
-    const avviso = errore || stato === "conservato"
-      ? `<div class="avviso">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
-      : "";
+    const avviso = errore
+      ? `<div class="avviso-dati" role="status">Aggiornamento non riuscito: questi dati possono non essere aggiornati.</div>`
+      : stato === "conservato" ? INFO_CONSERVATO : "";
     return { errore, avviso };
   }
 
@@ -1543,9 +1547,9 @@ class CvvDashboardCard extends HTMLElement {
       [ent.voti, ent.media].some((e) => e && this._nonDisponibile(e));
     const errore = fallito || necessari.some((e) => this._nonDisponibile(e));
     return {
-      avviso: fallito || stato === "conservato"
+      avviso: fallito
         ? `<div class="avviso-dati" role="status">Aggiornamento dei voti non riuscito: questi dati possono non essere aggiornati.</div>`
-        : "",
+        : stato === "conservato" ? INFO_CONSERVATO : "",
       nonDisponibile: errore
         ? `<div class="vuoto">Voti non disponibili. Verifica la connessione al portale ClasseViva.</div>`
         : "",
@@ -2181,12 +2185,18 @@ class CvvDashboardCard extends HTMLElement {
     // saved rows stay visible after a failed read, but they are not current
     const assente = this._nonDisponibile(ent.colloqui);
     const vecchi = assente || stato === "errore" || stato === "errore_dati" || stato === "conservato";
-    const causa = stato === "errore_dati" || this._attr(ent.colloqui, "causa", "") === "errore_dati"
+    const datiErrati = stato === "errore_dati" || this._attr(ent.colloqui, "causa", "") === "errore_dati";
+    const causa = datiErrati
       ? "Errore dati: la risposta dei colloqui non è riconosciuta."
       : "Aggiornamento non riuscito.";
-    const avviso = vecchi
-      ? `<div class="avviso-colloqui" role="status">${causa} Questi dati possono non essere aggiornati.</div>`
-      : "";
+    // retained rows keep the cause of an unrecognized answer, without warning style
+    const avviso = stato === "conservato" && !assente
+      ? INFO_CONSERVATO + (datiErrati
+        ? `<div class="info-dati">La risposta dei colloqui non è riconosciuta.</div>`
+        : "")
+      : vecchi
+        ? `<div class="avviso-colloqui" role="status">${causa} Questi dati possono non essere aggiornati.</div>`
+        : "";
     if (!items.length) {
       if (stato === "errore")
         return `<div class="vuoto">Colloqui non disponibili.</div>`;
@@ -2271,12 +2281,12 @@ class CvvDashboardCard extends HTMLElement {
       && (soloCompiti ? compiti : agenda).length > 0;
     const testoAvviso = incompleto
       ? "Lettura non completa: questi dati possono essere incompleti."
-      : errore || stato === "conservato"
+      : errore
         ? "Aggiornamento non riuscito: questi dati possono non essere aggiornati."
         : "";
     const avviso = testoAvviso
       ? `<div class="avviso-dati" role="status">${testoAvviso}</div>`
-      : "";
+      : stato === "conservato" ? INFO_CONSERVATO : "";
     // A start value that is not a text counts as absent.
     const inizio = (e) => (typeof e.inizio === "string" ? e.inizio : "");
     const items = soloCompiti
