@@ -1518,7 +1518,7 @@ for (const [vista, chiave, soloCompiti] of [["Agenda", "agenda", false], ["homew
     const items = [{ inizio: "2999-01-01", materia: "Materia", note: "saved row", tipo: "Compiti" }];
     const disegna = (stato_dati) =>
       card._vistaAgenda({ [chiave]: { attributes: { items, stato_dati } } }, soloCompiti);
-    assert.match(disegna("conservato"), /possono non essere aggiornati[\s\S]*saved row/);
+    assert.match(disegna("conservato"), /potrebbero non essere aggiornati[\s\S]*saved row/);
     assert.match(disegna("errore"), /possono essere incompleti[\s\S]*saved row/);
     assert.doesNotMatch(disegna("ok"), /Aggiornamento non riuscito|Lettura non completa/);
   });
@@ -1937,9 +1937,9 @@ function vistaVoti(vista, stato_dati, conRighe) {
 }
 
 for (const vista of ["_vistaVoti", "_vistaMedie"]) {
-  test(`${vista}: retained grades have a warning until a later valid read`, () => {
-    assert.match(vistaVoti(vista, "conservato", true), /possono non essere aggiornati[\s\S]*8/);
-    assert.match(vistaVoti(vista, "conservato", false), /possono non essere aggiornati[\s\S]*Nessun/);
+  test(`${vista}: retained grades have a message until a later valid read`, () => {
+    assert.match(vistaVoti(vista, "conservato", true), /potrebbero non essere aggiornati[\s\S]*8/);
+    assert.match(vistaVoti(vista, "conservato", false), /potrebbero non essere aggiornati[\s\S]*Nessun/);
     assert.doesNotMatch(vistaVoti(vista, "ok", true), /non riuscito|non disponibili/);
   });
 
