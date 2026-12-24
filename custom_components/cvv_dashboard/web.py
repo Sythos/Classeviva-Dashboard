@@ -53,6 +53,9 @@ Catena di autenticazione (ricostruita dall'HAR del browser, ago 2026):
     Agenda: POST /fml/app/default/agenda_studenti.php?ope=get_events
             (start/end come timestamp unix, piu' classe_id preso dalla pagina)
             -> JSON, la stessa sorgente che alimenta il fullCalendar del sito.
+            With the new portal interface (/_nuxt/):
+            GET /rest/w1/students/{id}/agendav2/all/{YYYYMMDD}/{YYYYMMDD}
+            -> JSON {"agenda": [...]} with the fields of the REST API.
 
 Il portale rifiuta lo User-Agent dell'app (403): serve quello di un browser.
 
@@ -81,7 +84,7 @@ from urllib.parse import urlsplit
 import aiohttp
 
 from .const import BASE_HOST, WEB_USER_AGENT, voto_in_scala
-from .dates import data_agenda, flag_giornata, orario_evento
+from .dates import data_agenda, evento_valido, eventi_rest, flag_giornata, orario_evento
 from .homeworks import scadenza_valida
 
 _LOGGER = logging.getLogger(__name__)
@@ -91,6 +94,8 @@ LOGIN_PAGE = "/home/app/default/login.php"
 MENU_PATH = "/home/app/default/menu_webinfoschool_studenti.php?custcode="
 VOTI_PATH = "/cvv/app/default/genitori_voti.php"
 AGENDA_PATH = "/fml/app/default/agenda_studenti.php"
+# The Agenda of the new portal interface.
+AGENDA_V2_PATH = "/rest/w1/students/{student_id}/agendav2/all/{inizio}/{fine}"
 HOMEWORKS_PATH = "/rest/w1/students/{student_id}/homeworks/index"
 NOTE_PATH = "/fml/app/default/gioprof_note_studente.php"
 # Lettura di una nota: registra la presa visione. La rotta viene da descrizioni
@@ -387,6 +392,10 @@ def _eventi_validi(eventi) -> bool:
     ):
         return False
     return not eventi or any(data_agenda(e.get("start")) for e in eventi)
+
+
+class _EventiRest(list):
+    """Events that already have the REST schema: `parse_eventi` must not read them."""
 
 
 def chiave_titolo(titolo: str | None) -> str:
@@ -1014,7 +1023,55 @@ class CvvDashboardWebApi:
             return risultato
         return risultato
 
-    async def _scarica_eventi(self, host: str, anno: int | None) -> list[dict] | None:
+    async def _scarica_eventi_v2(
+        self, host: str, anno: int | None, student_id: str,
+    ) -> list[dict] | None:
+        """Read the Agenda of the new portal interface for one school year.
+
+        The log messages must not contain the address: it has the student ID.
+        """
+        primo = anno or _anno_in_corso()
+        url = f"https://{host}" + AGENDA_V2_PATH.format(
+            student_id=student_id, inizio=f"{primo}0901", fine=f"{primo + 1}0831",
+        )
+        try:
+            async with self._session.get(
+                url,
+                headers=self._headers(
+                    Accept="application/json, text/plain, */*",
+                    Referer=f"https://{host}/fe/fam/agenda",
+                ),
+            ) as resp:
+                if "login" in str(resp.url).lower():
+                    return self._fallita("redirect to login")
+                if resp.status != 200:
+                    return self._fallita(
+                        f"HTTP status {resp.status}",
+                        definitiva=resp.status not in (401, 403),
+                    )
+                testo = await resp.text()
+        except aiohttp.ClientError as err:
+            _LOGGER.debug("Agenda request failed (%s)", type(err).__name__)
+            return self._fallita(f"network error ({type(err).__name__})")
+
+        try:
+            corpo = json.loads(testo)
+        except ValueError:
+            return self._fallita("agenda response is not JSON")
+        righe = corpo.get("agenda") if isinstance(corpo, dict) else None
+        if not isinstance(righe, list):
+            return self._fallita("agenda response has an invalid format")
+        eventi = eventi_rest([riga for riga in righe if evento_valido(riga)])
+        if righe and not eventi:
+            return self._fallita("agenda response has no valid rows")
+        if len(eventi) < len(righe):
+            _LOGGER.warning("Agenda: ignored %s invalid rows", len(righe) - len(eventi))
+        eventi.sort(key=lambda x: x["evtDatetimeBegin"])
+        return _EventiRest(eventi)
+
+    async def _scarica_eventi(
+        self, host: str, anno: int | None, student_id: str,
+    ) -> list[dict] | None:
         """Interroga la stessa sorgente JSON che alimenta il calendario del sito."""
         url = f"https://{host}{AGENDA_PATH}"
         try:
@@ -1039,17 +1096,10 @@ class CvvDashboardWebApi:
             classe_id = _var("classe_id_page")
             gruppo_id = _var("gruppo_id_page")
             if (not classe_id or not gruppo_id) and "/_nuxt/" in pagina:
-                # Nuova interfaccia del portale: la pagina non ha piu' questi valori
-                # e la richiesta degli eventi non puo' funzionare. Sulle pagine del
-                # vecchio portale (es. web25) la richiesta si fa come prima.
-                risorse = _elenco_indirizzi(_RE_RISORSE.findall(pagina), 2)
-                return self._fallita(
-                    "la pagina agenda non contiene classe_id e gruppo_id "
-                    f"({len(pagina)} caratteri, risorse {risorse}): il portale web "
-                    "sembra usare una nuova interfaccia e l'agenda arriva solo "
-                    "dall'API REST",
-                    url, definitiva=True,
-                )
+                # Nuova interfaccia del portale: la pagina non ha piu' questi valori.
+                # Sulle pagine del vecchio portale (es. web25) la richiesta si fa
+                # come prima.
+                return await self._scarica_eventi_v2(host, anno, student_id)
             async with self._session.post(
                 f"{url}?ope=get_events",
                 data={
@@ -1404,7 +1454,11 @@ class CvvDashboardWebApi:
             _LOGGER.debug("Download documento fallito: %s", err)
             return None, None
 
-    async def async_fetch_agenda(self, piani: list[tuple[str, int | None, bool]]) -> dict:
+    async def async_fetch_agenda(
+        self,
+        piani: list[tuple[str, int | None, bool]],
+        student_id: str,
+    ) -> dict:
         """Scarica l'agenda (compiti, annotazioni, prenotazioni) con gli stessi piani."""
         # "stato" is "ok" when a request gives events, or when all requests
         # give a valid empty list. "incompleta" is True when a request failed
@@ -1417,7 +1471,10 @@ class CvvDashboardWebApi:
 
         for host, anno, storico in piani:
             eventi = await self._con_sessione(
-                host, storico, lambda: self._scarica_eventi(host, anno), "agenda"
+                host,
+                storico,
+                lambda: self._scarica_eventi(host, anno, student_id),
+                "agenda",
             )
             if eventi is None:
                 fallita = True
@@ -1427,7 +1484,9 @@ class CvvDashboardWebApi:
                 continue
 
             risultato["stato"] = "ok"
-            risultato["agenda"] = parse_eventi(eventi)
+            risultato["agenda"] = (
+                list(eventi) if isinstance(eventi, _EventiRest) else parse_eventi(eventi)
+            )
             risultato["anno"] = f"{anno}/{anno + 1}" if anno else None
             risultato["anno_inizio"] = anno
             risultato["fonte"] = host
@@ -1439,11 +1498,15 @@ class CvvDashboardWebApi:
         return risultato
 
 
+def _anno_in_corso() -> int:
+    """Return the start year of the school year of today."""
+    oggi = datetime.now()
+    return oggi.year if oggi.month >= 9 else oggi.year - 1
+
+
 def _intervallo_anno(anno: int | None) -> tuple[int, int]:
     """Intervallo semichiuso: 1 settembre incluso, 1 settembre escluso."""
-    if not anno:
-        oggi = datetime.now()
-        anno = oggi.year if oggi.month >= 9 else oggi.year - 1
+    anno = anno or _anno_in_corso()
     return (
         int(datetime(anno, 9, 1).timestamp()),
         int(datetime(anno + 1, 9, 1).timestamp()),

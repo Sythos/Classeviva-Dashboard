@@ -283,7 +283,7 @@ class AgendaRevisionTests(unittest.TestCase):
 
         self._solo_revisione_agenda(*self._cambia(scambia))
 
-    def test_homework_revision_is_independent(self):
+    def test_portal_homework_changes_both_revisions(self):
         prima, dopo = self._cambia(lambda: self.eventi[0].update(notes="Verifica"))
         self.assertEqual(dopo["compiti_revisione"], prima["compiti_revisione"])
         self.assertNotEqual(dopo["agenda_revisione"], prima["agenda_revisione"])
@@ -297,7 +297,8 @@ class AgendaRevisionTests(unittest.TestCase):
         self.account.coordinator.web.async_fetch_compiti = leggi_compiti
         dopo = self._leggi()
         self.assertNotEqual(dopo["compiti_revisione"], prima["compiti_revisione"])
-        self.assertEqual(dopo["agenda_revisione"], prima["agenda_revisione"])
+        # the Agenda also shows the homework
+        self.assertNotEqual(dopo["agenda_revisione"], prima["agenda_revisione"])
 
 
 class LessonReadTests(unittest.TestCase):
@@ -489,6 +490,25 @@ class StaleStatusTests(unittest.TestCase):
         account.aggiorna()
         self.assertIn((OLD, "agenda"), account.portale)
         self._parziale(account)
+
+    def test_agenda_shows_the_homework_in_date_order(self):
+        account = self._account()
+        account.aggiorna()
+        attributi = self._stati(account)["agenda"]
+        self.assertEqual(attributi["stato_dati"], "ok")
+        self.assertEqual(
+            sorted((v["inizio"][:10], v["tipo"]) for v in attributi["items"]),
+            [("2026-10-06", "Verifica"), ("2026-10-07", "Compiti")],
+        )
+        self.assertEqual(self._sensore(account)["totale"], 2)
+
+    def test_failed_homework_read_marks_the_agenda(self):
+        account = self._account()
+        self.compiti = None
+        account.aggiorna()
+        self.assertEqual(account.coordinator.data["agenda_stato"], "ok")
+        self.assertEqual(self._stati(account)["agenda"]["stato_dati"], "errore")
+        self.assertEqual(self._sensore(account)["stato_dati"], "errore")
 
     def test_failed_full_refresh_marks_the_saved_rows(self):
         account = self._account()

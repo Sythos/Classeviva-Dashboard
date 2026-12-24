@@ -82,6 +82,20 @@ def orario_evento(flag, inizio: str, fine: str) -> dict:
     return {"evtDatetimeBegin": inizio, "evtDatetimeEnd": fine, "isFullDay": intera}
 
 
+# The end dates are optional: `eventi_rest` replaces an invalid end date.
+_TESTI_AGENDA = (
+    "evtDatetimeBegin", "evtDateBegin", "evtDate",
+    "subjectDesc", "notes", "authorName", "evtCode", "tipo",
+)
+
+
+def evento_valido(voce) -> bool:
+    """True se la riga REST dell'agenda ha una forma leggibile. Assenti o null ammessi."""
+    return isinstance(voce, dict) and all(
+        isinstance(voce.get(k), (str, type(None))) for k in _TESTI_AGENDA
+    )
+
+
 def eventi_rest(eventi) -> list[dict]:
     """Keep the REST Agenda events with a valid start date.
 

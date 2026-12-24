@@ -13,7 +13,7 @@ CVV Dashboard uses Italian labels because these are the labels in the card. The 
 | ◎ | Medie | General average and term results. |
 | ▤ | Voti | General average, subject results, and recent marks. Select a subject to see its marks. |
 | ✉ | Bacheca | School notices, text, and attachments. Use the unread filter to show unread notices. |
-| ▦ | Agenda | Events and notes by date, in ascending date and time order. The [date range](#agenda-and-compiti-dates) depends on the school year. |
+| ▦ | Agenda | Events, homework, and notes by date, in ascending date and time order. The [date range](#agenda-and-compiti-dates) depends on the school year. |
 | ✎ | Annotazioni | Teacher comments and disciplinary notes. |
 | ★ | Scrutini | Published report cards. Download a report card from the card. |
 | 📝 | Compiti | Homework by date, [from today](#agenda-and-compiti-dates). |
@@ -27,6 +27,7 @@ With `errore`, the rows come from the current read and can be incomplete. Withou
 
 For example, the web portal read of the Agenda can fail while the ClasseViva API gives rows.
 The Agenda then shows these rows with a warning about incomplete data.
+A failed read of the homework has the same effect on the Agenda.
 
 ## Agenda and Compiti dates
 
@@ -39,7 +40,7 @@ The Agenda dates depend on the school year that the card shows. A school year is
 
 Compiti has a separate rule. For each school year, it shows only the homework dated today or later. For a completed year, Compiti thus shows **Nessun compito con scadenza da oggi in poi.**
 
-Agenda shows only the events from the ClasseViva Agenda. It does not contain every homework item of the family portal. To find an earlier item that is only in the portal, use the ClasseViva family portal. For a completed year, Agenda shows the earlier homework that the ClasseViva Agenda contains.
+Agenda shows the events from the ClasseViva Agenda and the homework of the family portal. Each homework appears one time. For a completed year, Agenda also shows the earlier homework that the integration can read.
 
 The Agenda card and the Home Assistant calendars use the same local date and time:
 
