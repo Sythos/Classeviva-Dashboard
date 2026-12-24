@@ -938,7 +938,10 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         Se non risponde restano i dati REST, gia' nello stesso schema.
         """
         data.setdefault("agenda_fonte", "rest")
-        web = await self._chiedi_al_portale("agenda", self.web.async_fetch_agenda)
+        web = await self._chiedi_al_portale(
+            "agenda",
+            lambda piani: self.web.async_fetch_agenda(piani, self.api.student_id),
+        )
         # "errore": a portal read failed and no events came. A valid empty list is "ok".
         # The REST rows stay in the data. With "errore" they can be incomplete.
         data["agenda_stato"] = (web or {}).get("stato", "errore")
