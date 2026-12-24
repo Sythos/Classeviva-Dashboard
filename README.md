@@ -80,6 +80,7 @@ A 300 px e meno le schede mostrano le sole icone.
 - **0.4.21, voti.** L'elenco "Ultimi voti" mostra la data in cui l'integrazione legge per la prima volta un voto, nel formato `[Voto ricevuto il: gg/mm/aaaa]`. Se la data manca, il testo non compare. Non è la data di ClasseViva.
 - **0.4.22, correzioni.** La card mantiene i dati completi quando scegli un sensore e chiede al server l'anno scolastico configurato. Un errore sulle assenze non mostra più un elenco vuoto: la card tiene l'ultimo elenco valido e avvisa. I pulsanti "Carica testi" e "Aggiorna" della bacheca agiscono solo sullo studente e sull'anno scelti. I download delle pagelle usano un riferimento stabile e tipi di contenuto sicuri.
 - **0.4.23, Marketplace e dati conservati.** Serve Home Assistant 2026.11.0 o successivo. L'avviso giallo di aggiornamento legge il Marketplace di Home Assistant. Lo stato `conservato` indica dati di una lettura precedente e `errore` indica una lettura non riuscita o incompleta senza dati precedenti (le righe presenti possono essere incomplete): controlla le automazioni che leggono questi stati. La versione corregge anche voti e medie, bacheca, agenda, compiti, colloqui e scelta dell'anno scolastico.
+- **0.4.24, avvisi e correzioni.** Con lo stato `conservato` la card mostra un messaggio informativo neutro. Le viste Bacheca, Note, Scrutini e Assenze mostrano l'avviso `errore` con il colore di avviso. Nelle medie un voto numerico conta solo da 0 a 10. La versione corregge anche agenda, compiti, bacheca, colloqui, accesso, riconoscimento dei sensori e aggiornamento della card.
 
 Il dettaglio di ogni versione, in inglese, è nel [changelog](CHANGELOG.md).
 
@@ -302,7 +303,7 @@ panel_custom:
     url_path: cvv-dashboard
     sidebar_title: CVV Dashboard
     sidebar_icon: mdi:school
-    module_url: /cvv_dashboard_static/cvv-dashboard-card.js?v=0.4.23
+    module_url: /cvv_dashboard_static/cvv-dashboard-card.js?v=0.4.24
     config:
       vista: combo
       anno_scolastico: "26/27"
