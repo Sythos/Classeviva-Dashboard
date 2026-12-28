@@ -3,6 +3,13 @@
 All important changes to this project are in this file.
 Each section has the version number and the date of the release.
 
+## Unreleased
+
+### Fixed
+
+- The card now reads a school year without a local sensor again when the server cache expires.
+  If this read fails, the card keeps the data and shows that the data is not current.
+
 ## 0.4.25 - 2026-12-24
 
 ### Changed
