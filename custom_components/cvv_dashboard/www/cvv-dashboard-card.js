@@ -34,7 +34,7 @@
  *
  * Opzioni comuni:
  *   vista       medie | voti | bacheca | agenda | note | scrutini | compiti | assenze | colloqui | combo
- *   account     parte dell'entity_id, se hai piu' studenti
+ *   account     parte dell'entity_id, se hai piu' studenti; con nomi uguali, l'ID del dispositivo
  *   anno_scolastico  anno selezionato, per esempio "26/27"; senza valore usa il più recente
  *   titolo      testo dell'intestazione ("" per nasconderla)
  *   animazioni  true | false                                (default: true)
@@ -212,14 +212,58 @@ function studenteDaId(id) {
   return letto ? letto.studente : null;
 }
 
-/** Vero se il sensore appartiene esattamente all'account indicato (nessun filtro: sempre vero). */
-function stessoStudente(id, account) {
-  const filtro = String(account || "").toLowerCase();
-  return !filtro || studenteDaId(id) === filtro;
+/** Account key of a CVV Dashboard device: its identifier without the school year. */
+function chiaveDispositivo(dispositivo) {
+  const voce = ((dispositivo && dispositivo.identifiers) || []).find((x) => x && x[0] === "cvv_dashboard");
+  return voce ? String(voce[1]).split("_")[0] : null;
 }
 
-/** Vero se i due sensori sono di studenti diversi. Con un id rinominato decide il dispositivo. */
+/** Account key of a sensor, from its device. null when Home Assistant gives no device link. */
+function accountDi(hass, id) {
+  const voce = ((hass && hass.entities) || {})[id];
+  return voce && voce.device_id ? chiaveDispositivo((hass.devices || {})[voce.device_id]) : null;
+}
+
+/**
+ * Account key for the value of the `account` option: an account key, a device ID or
+ * the student part of an entity ID. Two accounts can have the same student part. Then
+ * the value selects one: first the account with the Voti sensor without a school year.
+ */
+function chiaveAccount(hass, account) {
+  const filtro = String(account || "").toLowerCase();
+  if (!filtro || !hass) return null;
+  for (const [id, dispositivo] of Object.entries(hass.devices || {})) {
+    const chiave = chiaveDispositivo(dispositivo);
+    if (chiave && (chiave.toLowerCase() === filtro || id.toLowerCase() === filtro)) return chiave;
+  }
+  const base = `sensor.cvv_dashboard_${filtro}_voti`;
+  const ordine = (id) => (id === base ? 0 : leggiId(id).tipo === "voti" ? 1 : 2);
+  const primo = Object.keys(hass.states || {})
+    .filter((id) => studenteDaId(id) === filtro && accountDi(hass, id))
+    .sort()
+    .sort((a, b) => ordine(a) - ordine(b))[0];
+  return primo ? accountDi(hass, primo) : null;
+}
+
+/**
+ * Test for the sensors of one account (no value: every sensor). The device decides.
+ * Without a device link, the student part of the entity ID must match exactly.
+ */
+function filtroStudente(hass, account) {
+  const filtro = String(account || "").toLowerCase();
+  if (!filtro) return () => true;
+  const chiave = chiaveAccount(hass, filtro);
+  return (id) => {
+    const altra = chiave && accountDi(hass, id);
+    return altra ? altra === chiave : studenteDaId(id) === filtro;
+  };
+}
+
+/** Vero se i due sensori sono di studenti diversi. Il dispositivo decide per primo. */
 function studentiDiversi(hass, idA, idB) {
+  const contoA = accountDi(hass, idA);
+  const contoB = accountDi(hass, idB);
+  if (contoA && contoB) return contoA !== contoB;
   const a = studenteDaId(idA);
   const b = studenteDaId(idB);
   if (a && b) return a !== b;
@@ -239,9 +283,10 @@ function anniCard(hass, account, voti) {
     // Senza un filtro studente non possiamo attribuire altri anni allo stesso account.
     if (!account) return [...anni.entries()].map(([year, etichetta]) => ({ anno: year, etichetta }));
   }
+  const mio = filtroStudente(hass, account);
   Object.entries(hass.states).forEach(([id, ent]) => {
     if (!sensoreDiTipo(id, "voti")) return;
-    if (!stessoStudente(id, account)) return;
+    if (!mio(id)) return;
     const anno = annoInizio(ent.attributes && ent.attributes.anno);
     if (anno !== null) anni.set(anno, annoEtichetta(anno));
   });
@@ -970,10 +1015,10 @@ class CvvDashboardCard extends HTMLElement {
 
   _improntaStati(selezionata) {
     const config = this._config || {};
-    const filtro = String(config.account || config.studente || "").toLowerCase();
+    const mio = filtroStudente(this._hass, config.account || config.studente);
     const stati = this._hass.states;
     const rilevanti = new Map(Object.entries(stati)
-      .filter(([id]) => id.startsWith("sensor.") && id.includes("cvv_dashboard") && stessoStudente(id, filtro))
+      .filter(([id]) => id.startsWith("sensor.") && id.includes("cvv_dashboard") && mio(id))
     );
     if (selezionata) rilevanti.set(selezionata.entity_id, selezionata);
     for (const chiave of Object.keys(this._entita())) {
@@ -1055,9 +1100,10 @@ class CvvDashboardCard extends HTMLElement {
     if (!remoto) {
       entity = config.voti && annoSensore(stati[config.voti]) === anno ? stati[config.voti] : null;
       if (!entity && (!config.voti || filtro)) {
+        const mio = filtroStudente(this._hass, filtro);
         const id = Object.keys(stati).find((chiave) =>
           sensoreDiTipo(chiave, "voti") &&
-          stessoStudente(chiave, filtro) && annoSensore(stati[chiave]) === anno);
+          mio(chiave) && annoSensore(stati[chiave]) === anno);
         entity = id ? stati[id] : null;
       }
     } else {
@@ -1073,9 +1119,8 @@ class CvvDashboardCard extends HTMLElement {
     const stati = this._hass.states;
     if (config.voti && stati[config.voti]) return stati[config.voti];
     if (this._sensoreElenco && stati[this._sensoreElenco]) return stati[this._sensoreElenco];
-    const filtro = String(config.account || config.studente || "").toLowerCase();
-    const id = Object.keys(stati).find((chiave) =>
-      sensoreDiTipo(chiave, "voti") && stessoStudente(chiave, filtro));
+    const mio = filtroStudente(this._hass, config.account || config.studente);
+    const id = Object.keys(stati).find((chiave) => sensoreDiTipo(chiave, "voti") && mio(chiave));
     return id ? stati[id] : null;
   }
 
@@ -1135,13 +1180,13 @@ class CvvDashboardCard extends HTMLElement {
   _entita() {
     const cfg = this._config || {};
     const stati = (this._hass && this._hass.states) || {};
-    const filtro = String(cfg.account || cfg.studente || "").toLowerCase();
+    const mio = filtroStudente(this._hass, cfg.account || cfg.studente);
 
     const cerca = (tipo, esplicita) => {
       if (esplicita) return stati[esplicita];
       for (const id of Object.keys(stati)) {
         if (!sensoreDiTipo(id, tipo)) continue;
-        if (!stessoStudente(id, filtro)) continue;
+        if (!mio(id)) continue;
         return stati[id];
       }
       return undefined;
@@ -2631,7 +2676,9 @@ class CvvDashboardCardPanel extends HTMLElement {
     this._narrow = false;
     this._card = null;
     this._studenti = [];
+    this._vociStudenti = "";
     this._nomi = {};
+    this._etichette = new Map();
     this._scelto = null;
     this._chiaveCard = null;
   }
@@ -2705,6 +2752,7 @@ class CvvDashboardCardPanel extends HTMLElement {
     this._panel = panel;
     this._chiaveCard = null;
     this._studenti = [];
+    this._vociStudenti = "";
     this._aggiorna();
   }
 
@@ -2717,34 +2765,79 @@ class CvvDashboardCardPanel extends HTMLElement {
     return (this._panel && this._panel.config) || {};
   }
 
-  /** Studenti ricavati dai sensori Voti; `studenti` nel config restringe e ordina l'elenco. */
+  /**
+   * Studenti ricavati dai sensori Voti; `studenti` nel config restringe e ordina l'elenco.
+   * One entry for each account. Its value is the name from the entity ID when that name
+   * selects this account, otherwise the account key from the device.
+   */
   _elencaStudenti() {
-    const trovati = new Set();
-    for (const id of Object.keys(this._hass.states)) {
+    const hass = this._hass;
+    const gruppi = new Map();
+    for (const id of Object.keys(hass.states)) {
       const letto = leggiId(id);
-      if (letto && letto.tipo === "voti" && letto.studente) trovati.add(letto.studente);
+      if (!letto || letto.tipo !== "voti") continue;
+      const chiave = accountDi(hass, id);
+      // without a device link, a suffixed ID has no safe owner
+      if (!chiave && !letto.studente) continue;
+      const nomeGruppo = chiave || letto.studente;
+      const gruppo = gruppi.get(nomeGruppo) || { chiave, slug: new Set(), dispositivo: null };
+      if (letto.studente) gruppo.slug.add(letto.studente);
+      if (chiave) gruppo.dispositivo = hass.devices[hass.entities[id].device_id];
+      gruppi.set(nomeGruppo, gruppo);
     }
+    const voci = [...gruppi.values()].map((g) => {
+      const slug = [...g.slug].sort().find((x) => !g.chiave || chiaveAccount(hass, x) === g.chiave);
+      return { chiave: g.chiave, dispositivo: g.dispositivo, slug, valore: slug || g.chiave };
+    });
+    // the account that keeps the name comes first, so it also keeps the plain label
+    voci.sort((a, b) => Number(!a.slug) - Number(!b.slug) || (a.valore < b.valore ? -1 : 1));
+    const usate = new Map();
+    for (const v of voci) {
+      const etichetta = v.slug ? this._titoloDaSlug(v.slug) : this._nomeDispositivo(v.dispositivo) || v.chiave;
+      const numero = (usate.get(etichetta) || 0) + 1;
+      usate.set(etichetta, numero);
+      v.etichetta = numero > 1 ? `${etichetta} ${numero}` : etichetta;
+      v.ordine = v.slug || v.etichetta.toLowerCase();
+    }
+    voci.sort((a, b) => (a.ordine < b.ordine ? -1 : a.ordine > b.ordine ? 1 : 0));
+    this._etichette = new Map(voci.map((v) => [v.valore, v.etichetta]));
+
     const scelti = this._config.studenti;
     this._nomi = {};
     if (Array.isArray(scelti) && scelti.length) {
-      const voluti = scelti.map((s) => (s && typeof s === "object"
-        ? { account: String(s.account || "").toLowerCase(), nome: s.nome }
-        : { account: String(s).toLowerCase() }));
+      const voluti = scelti.map((s) => {
+        const oggetto = s && typeof s === "object";
+        const account = String((oggetto ? s.account : s) || "").toLowerCase();
+        const chiave = chiaveAccount(hass, account);
+        const voce = chiave && voci.find((v) => v.chiave === chiave);
+        return { account: voce ? voce.valore : account, nome: oggetto ? s.nome : undefined };
+      });
       for (const v of voluti) if (v.nome) this._nomi[v.account] = String(v.nome);
-      return voluti.map((v) => v.account).filter((a) => trovati.has(a));
+      return [...new Set(voluti.map((v) => v.account))].filter((a) => this._etichette.has(a));
     }
-    return [...trovati].sort();
+    return voci.map((v) => v.valore);
   }
 
-  _etichetta(slug) {
-    if (this._nomi[slug]) return this._nomi[slug];
+  /** Device name without the integration name and the school year. */
+  _nomeDispositivo(dispositivo) {
+    const nome = String((dispositivo && (dispositivo.name_by_user || dispositivo.name)) || "");
+    return nome.replace(/^CVV Dashboard /i, "").replace(/ \d{2}\/\d{2}$/, "").trim();
+  }
+
+  _titoloDaSlug(slug) {
     return slug.split("_").map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join(" ");
+  }
+
+  _etichetta(valore) {
+    return this._nomi[valore] || this._etichette.get(valore) || this._titoloDaSlug(valore);
   }
 
   _aggiorna() {
     if (!this._card || !this._hass) return;
     const elenco = this._elencaStudenti();
-    if (elenco.join("|") !== this._studenti.join("|")) {
+    const voci = elenco.map((valore) => `${valore}:${this._etichetta(valore)}`).join("|");
+    if (voci !== this._vociStudenti) {
+      this._vociStudenti = voci;
       this._studenti = elenco;
       this._disegnaStudenti();
     }
