@@ -65,6 +65,7 @@ from .const import (
 from .absences import normalizza as normalizza_assenze
 from .absences import valido as assenze_valide
 from .dates import eventi_rest, evento_valido, in_school_year
+from .homeworks import compiti_scartati
 from .lessons import normalizza as normalizza_lezioni
 from .lessons import valido as lezioni_valide
 from .talks import RispostaNonRiconosciuta, descrivi, formato_richiesta, unisci
@@ -783,6 +784,9 @@ class CvvDashboardApi:
         # dell'anno attivo sul server interrogato, quindi vale solo per l'anno in
         # corso. Per gli anni conclusi ci pensa il portale web (vedi web.py).
         result["agenda"] = []
+        # True when the reader removes rows: the Agenda is then not complete
+        result["agenda_incompleta"] = False
+        result["agenda_compiti_incompleti"] = False
         host, anno, _storico = self.piani_anno()[0]
         if anno:
             ag_status, ag_body = await self._get(
@@ -794,6 +798,12 @@ class CvvDashboardApi:
                 result["agenda"] = eventi_rest(
                     _righe_valide(ag_body, "agenda", evento_valido)
                 )
+                righe = ag_body.get("agenda") if isinstance(ag_body, dict) else None
+                if isinstance(righe, list):
+                    result["agenda_incompleta"] = len(result["agenda"]) < len(righe)
+                    result["agenda_compiti_incompleti"] = compiti_scartati(
+                        righe, result["agenda"]
+                    )
 
         return result
 
