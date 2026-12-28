@@ -11,11 +11,20 @@ Each section has the version number and the date of the release.
   If this read fails, the card keeps the data and shows that the data is not current.
 - An open card now shows the new date in Agenda and Compiti after local midnight.
   A sensor update is not necessary.
+- The school year now changes at midnight of 1 September in the Home Assistant time zone.
+  The time zone of the host process has no effect on the setup list or on the Agenda dates.
+- When the card data command is not available, the card now uses only sensors of the selected account and year.
+  A section without the year attribute, such as Bacheca or Colloqui, shows as not available.
 - Agenda and Compiti now show a warning when the integration removes an invalid row.
   The valid rows stay visible.
 - The release workflow now publishes the archive only after all validation checks pass for the tag commit.
 - The guides now state that the **Aggiorna** button is only in the Bacheca view.
   For other views, they explain the `cvv_dashboard.aggiorna` action.
+- The portal server is now part of the account identity and of the grade history.
+  Equal student numbers on the `.eu` and `.sm` servers no longer collide.
+- An existing `.sm` configuration moves to the new identity one time. It keeps its entities and first-read dates.
+- A server change in **Configure** now creates new entities and a separate grade history.
+  The old entities stay, but they get no data.
 
 ## 0.4.25 - 2026-12-24
 

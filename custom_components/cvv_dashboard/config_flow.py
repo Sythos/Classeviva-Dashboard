@@ -25,8 +25,6 @@
 """Config flow (interfaccia grafica) per ClasseViva."""
 from __future__ import annotations
 
-from datetime import date
-
 import voluptuous as vol
 
 from homeassistant import config_entries
@@ -42,6 +40,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.util import dt as dt_util
 
 from .api import CvvDashboardApi, CvvDashboardAuthError, CvvDashboardApiError, parse_anno
 from .const import (
@@ -54,7 +53,9 @@ from .const import (
     CONF_USERNAME,
     DOMAIN,
     SERVERS,
+    radice_unica,
 )
+from .dates import anno_scolastico
 
 # Quanti anni scolastici passati proporre nella tendina.
 ANNI_PROPOSTI = 5
@@ -66,8 +67,7 @@ def _anni_disponibili() -> list[str]:
     L'anno scolastico che inizia a settembre: prima di settembre l'anno "in
     corso" è ancora quello iniziato l'anno solare precedente.
     """
-    oggi = date.today()
-    inizio = oggi.year if oggi.month >= 9 else oggi.year - 1
+    inizio = anno_scolastico(dt_util.now().date())
     return [ANNO_ULTIMO] + [
         f"{a % 100:02d}/{(a + 1) % 100:02d}"
         for a in range(inizio, inizio - ANNI_PROPOSTI, -1)
@@ -105,13 +105,13 @@ def _schema(valori: dict | None = None) -> vol.Schema:
     )
 
 
-def _radice(student_id, anno: int | None) -> str:
-    """Radice degli unique_id di un'istanza: lo studente, piu' l'anno se e' fissato.
+def _radice(student_id, anno: int | None, server: str) -> str:
+    """Radice degli unique_id di un'istanza: studente, anno fissato e server.
 
     Deve restare uguale a CvvDashboardCoordinator.id_unico e all'unique_id
     che la configurazione guidata assegna alla config entry.
     """
-    return f"{student_id}_{anno}" if anno is not None else str(student_id)
+    return radice_unica(student_id, anno, server)
 
 
 def _etichetta_anno(anno: int | None) -> str:
@@ -148,13 +148,16 @@ def _sposta_registri(hass: HomeAssistant, entry, vecchia: str, nuova: str) -> No
     suffisso = f"_{vecchia}"
     for entita in er.async_entries_for_config_entry(registro_entita, entry.entry_id):
         if entita.unique_id.endswith(suffisso):
-            registro_entita.async_update_entity(
-                entita.entity_id,
-                new_unique_id=entita.unique_id[: -len(vecchia)] + nuova,
-            )
+            unico = entita.unique_id[: -len(vecchia)] + nuova
+            # an entity that stays from an earlier server change keeps its id
+            if registro_entita.async_get_entity_id(entita.domain, DOMAIN, unico):
+                continue
+            registro_entita.async_update_entity(entita.entity_id, new_unique_id=unico)
     registro_dispositivi = dr.async_get(hass)
     for dispositivo in dr.async_entries_for_config_entry(registro_dispositivi, entry.entry_id):
         if (DOMAIN, vecchia) in dispositivo.identifiers:
+            if registro_dispositivi.async_get_device(identifiers={(DOMAIN, nuova)}):
+                continue
             identificativi = (set(dispositivo.identifiers) - {(DOMAIN, vecchia)}) | {(DOMAIN, nuova)}
             registro_dispositivi.async_update_device(
                 dispositivo.id, new_identifiers=identificativi
@@ -165,6 +168,8 @@ class CvvDashboardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Setup guidato: chiede credenziali e anno scolastico, poi verifica il login."""
 
     VERSION = 2
+    # 2: the identity keys of a non-default server have a server marker
+    MINOR_VERSION = 2
 
     async def async_step_user(self, user_input=None):
         errors: dict[str, str] = {}
@@ -194,10 +199,8 @@ class CvvDashboardConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if not errors:
                     # Lo stesso studente può essere aggiunto più volte, purché su
                     # anni scolastici diversi: l'anno entra quindi nell'unique_id.
-                    unico = api.student_id
-                    if anno is not None:
-                        unico = f"{unico}_{anno}"
-                    await self.async_set_unique_id(unico)
+                    # Anche il server entra: i due portali sono account diversi.
+                    await self.async_set_unique_id(_radice(api.student_id, anno, server))
                     self._abort_if_unique_id_configured()
 
                     etichetta = (
@@ -301,7 +304,7 @@ class CvvDashboardOptionsFlow(config_entries.OptionsFlow):
                     return self.async_create_entry(data=opzioni)
 
                 studente = _studente_della_entry(entry)
-                nuova = _radice(studente, anno)
+                nuova = _radice(studente, anno, server)
                 altre = self.hass.config_entries.async_entries(DOMAIN)
                 if any(e.entry_id != entry.entry_id and e.unique_id == nuova for e in altre):
                     errors[CONF_ANNO] = "already_configured"
@@ -318,9 +321,14 @@ class CvvDashboardOptionsFlow(config_entries.OptionsFlow):
                         # quando il portfolio non risponde.
                         errors[CONF_ANNO] = "anno_non_disponibile"
                     else:
-                        if anno != anno_attuale:
+                        # On a server change the old entities do not move: no
+                        # data proves that the two portals have the same account.
+                        if anno != anno_attuale and server == server_attuale:
                             _sposta_registri(
-                                self.hass, entry, _radice(studente, anno_attuale), nuova
+                                self.hass,
+                                entry,
+                                _radice(studente, anno_attuale, server),
+                                nuova,
                             )
                         self.hass.config_entries.async_update_entry(
                             entry,

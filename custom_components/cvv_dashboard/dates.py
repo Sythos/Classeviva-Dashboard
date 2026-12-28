@@ -18,6 +18,19 @@ _RE_AGENDA = re.compile(
 )
 
 
+def ora_locale() -> datetime:
+    """Return the current time in the Home Assistant time zone."""
+    # the import is here so that the other date rules do not need Home Assistant
+    from homeassistant.util import dt as dt_util
+
+    return dt_util.now()
+
+
+def anno_scolastico(giorno: date) -> int:
+    """Return the start year of the school year of a day. It starts on September 1."""
+    return giorno.year if giorno.month >= 9 else giorno.year - 1
+
+
 def in_school_year(value, year_start: int) -> bool:
     """True when an ISO date belongs to September 1 through August 31."""
     if not value:

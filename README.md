@@ -176,8 +176,11 @@ istanza crea un dispositivo distinto).
   mostra una notifica *Riautenticazione*. Inserisci la password nuova: l'integrazione la prova,
   verifica che l'account sia lo stesso studente e la salva, senza ricreare niente.
 - **Cambiare password, anno o server di un'istanza esistente:** *Impostazioni → Dispositivi e servizi →
-  CVV Dashboard → Configura*. Lascia la password vuota per tenere quella attuale. Cambiando anno o server,
+  CVV Dashboard → Configura*. Lascia la password vuota per tenere quella attuale. Cambiando solo l'anno,
   entità e dispositivo mantengono gli stessi id, quindi dashboard e automazioni continuano a funzionare.
+- **Cambiando server** l'integrazione crea entità nuove e uno storico separato delle date di prima lettura:
+  niente dimostra che i due portali abbiano lo stesso account. Le entità vecchie restano senza dati.
+  Eliminale, poi controlla gli id usati da dashboard e automazioni.
 - La password viene provata sul server scelto prima di essere salvata. L'integrazione rifiuta un account
   di un altro studente e un anno già usato da un'altra istanza.
 

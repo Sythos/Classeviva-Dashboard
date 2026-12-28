@@ -7,10 +7,13 @@ import asyncio
 import importlib.util
 import itertools
 import json
+import os
 import pathlib
 import sys
+import time
 import types
 import unittest
+from datetime import datetime
 from unittest import mock
 from zoneinfo import ZoneInfo
 
@@ -38,12 +41,16 @@ web = _carica_web()
 dates = sys.modules["cvv_agenda_pkg.dates"]
 homeworks = sys.modules["cvv_agenda_pkg.homeworks"]
 
-def _fuso_locale():
-    """Stub of `homeassistant.util.dt` with Europe/Rome as the Home Assistant time zone."""
+def _fuso_locale(adesso=datetime(2026, 12, 11, 12, 0)):
+    """Stub of `homeassistant.util.dt` with Europe/Rome as the Home Assistant time zone.
+
+    `adesso` is the current local time of Home Assistant.
+    """
     fuso = ZoneInfo("Europe/Rome")
     dt = types.ModuleType("homeassistant.util.dt")
     # the same result as Home Assistant for a timestamp with an offset
     dt.as_local = lambda valore: valore.astimezone(fuso)
+    dt.now = lambda: adesso.replace(tzinfo=fuso)
     util = types.ModuleType("homeassistant.util")
     util.dt = dt
     return mock.patch.dict(sys.modules, {
@@ -149,7 +156,8 @@ def _leggi_http(stato, corpo, stato_pagina=200):
         api._logged_in = True
 
     api.login = login
-    return asyncio.run(api.async_fetch_agenda(PIANI[:1], "1"))
+    with _fuso_locale():
+        return asyncio.run(api.async_fetch_agenda(PIANI[:1], "1"))
 
 
 class AgendaResponseTests(unittest.TestCase):
@@ -218,7 +226,8 @@ def _leggi_nuova(corpo, stato=200, redirect=None, piani=PIANI[:1]):
         api._logged_in = True
 
     api.login = login
-    return asyncio.run(api.async_fetch_agenda(piani, "123456")), richieste
+    with _fuso_locale():
+        return asyncio.run(api.async_fetch_agenda(piani, "123456")), richieste
 
 
 class NewPortalAgendaTests(unittest.TestCase):
@@ -602,6 +611,82 @@ class HomeworkRowTests(unittest.TestCase):
         risultato = _leggi_compiti({"items": [RIGA]})
         self.assertEqual((risultato["stato"], risultato["compiti"]), ("ok", [RIGA]))
 
+
+
+def _indirizzo_v2(anno=None):
+    """Run the real read of the new portal interface and return the address."""
+    api = web.CvvDashboardWebApi.__new__(web.CvvDashboardWebApi)
+    indirizzi = []
+
+    def get(url, **kwargs):
+        indirizzi.append(url)
+        return _Risposta(200, json.dumps({"agenda": []}), url)
+
+    api._session = types.SimpleNamespace(get=get)
+    api._headers = lambda **extra: extra
+    asyncio.run(api._scarica_eventi_v2("web.example", anno, "1"))
+    return indirizzi[0]
+
+
+def _dati_get_events(anno):
+    """Run the real read of the old portal interface and return the sent data."""
+    api = web.CvvDashboardWebApi.__new__(web.CvvDashboardWebApi)
+    inviati = []
+    pagina = "var classe_id_page = '1'; var gruppo_id_page = '2';"
+    url = "https://web.example/agenda"
+
+    def post(indirizzo, **kwargs):
+        inviati.append(kwargs["data"])
+        risposta = _Risposta(200, "[]", url)
+        risposta.headers = {}
+        return risposta
+
+    api._session = types.SimpleNamespace(
+        get=lambda indirizzo, **kwargs: _Risposta(200, pagina, url), post=post,
+    )
+    api._headers = lambda **extra: extra
+    asyncio.run(api._scarica_eventi("web.example", anno, "1"))
+    return inviati[0]
+
+
+@unittest.skipUnless(hasattr(time, "tzset"), "the host time zone cannot change")
+class SchoolYearTimeZoneTests(unittest.TestCase):
+    """The host process uses UTC and Home Assistant uses Europe/Rome."""
+
+    # 00:30 in Rome on 1 September is 22:30 UTC on 31 August, and so on
+    CASI = (
+        (datetime(2026, 9, 1, 0, 30), 2026),
+        (datetime(2026, 8, 31, 23, 30), 2025),
+    )
+
+    def setUp(self):
+        self.addCleanup(time.tzset)
+        ambiente = mock.patch.dict(os.environ, {"TZ": "UTC"})
+        ambiente.start()
+        self.addCleanup(ambiente.stop)
+        time.tzset()
+
+    def test_current_year_follows_the_home_assistant_date(self):
+        for adesso, anno in self.CASI:
+            with self.subTest(adesso=adesso), _fuso_locale(adesso):
+                self.assertEqual(web._anno_in_corso(), anno)
+                self.assertEqual(web._intervallo_anno(None), web._intervallo_anno(anno))
+
+    def test_new_portal_dates_follow_the_home_assistant_date(self):
+        for adesso, anno in self.CASI:
+            with self.subTest(adesso=adesso), _fuso_locale(adesso):
+                self.assertTrue(
+                    _indirizzo_v2().endswith(f"/all/{anno}0901/{anno + 1}0831")
+                )
+
+    def test_historical_interval_uses_local_midnights(self):
+        # 2024-09-01 00:00 and 2025-09-01 00:00 in Rome, both with offset +02:00
+        inizio = int(datetime.fromisoformat("2024-08-31T22:00:00+00:00").timestamp())
+        fine = int(datetime.fromisoformat("2025-08-31T22:00:00+00:00").timestamp())
+        with _fuso_locale():
+            self.assertEqual(web._intervallo_anno(2024), (inizio, fine))
+            dati = _dati_get_events(2024)
+        self.assertEqual((dati["start"], dati["end"]), (inizio, fine))
 
 if __name__ == "__main__":
     unittest.main()

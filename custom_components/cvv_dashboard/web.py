@@ -84,7 +84,15 @@ from urllib.parse import urlsplit
 import aiohttp
 
 from .const import BASE_HOST, WEB_USER_AGENT, voto_in_scala
-from .dates import data_agenda, evento_valido, eventi_rest, flag_giornata, orario_evento
+from .dates import (
+    anno_scolastico,
+    data_agenda,
+    evento_valido,
+    eventi_rest,
+    flag_giornata,
+    ora_locale,
+    orario_evento,
+)
 from .homeworks import compiti_scartati, scadenza_valida
 
 _LOGGER = logging.getLogger(__name__)
@@ -1518,15 +1526,15 @@ class CvvDashboardWebApi:
 
 
 def _anno_in_corso() -> int:
-    """Return the start year of the school year of today."""
-    oggi = datetime.now()
-    return oggi.year if oggi.month >= 9 else oggi.year - 1
+    """Return the start year of the school year of today in Home Assistant."""
+    return anno_scolastico(ora_locale().date())
 
 
 def _intervallo_anno(anno: int | None) -> tuple[int, int]:
     """Intervallo semichiuso: 1 settembre incluso, 1 settembre escluso."""
     anno = anno or _anno_in_corso()
+    fuso = ora_locale().tzinfo
     return (
-        int(datetime(anno, 9, 1).timestamp()),
-        int(datetime(anno + 1, 9, 1).timestamp()),
+        int(datetime(anno, 9, 1, tzinfo=fuso).timestamp()),
+        int(datetime(anno + 1, 9, 1, tzinfo=fuso).timestamp()),
     )
