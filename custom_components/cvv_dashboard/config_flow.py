@@ -25,8 +25,6 @@
 """Config flow (interfaccia grafica) per ClasseViva."""
 from __future__ import annotations
 
-from datetime import date
-
 import voluptuous as vol
 
 from homeassistant import config_entries
@@ -42,6 +40,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.util import dt as dt_util
 
 from .api import CvvDashboardApi, CvvDashboardAuthError, CvvDashboardApiError, parse_anno
 from .const import (
@@ -55,6 +54,7 @@ from .const import (
     DOMAIN,
     SERVERS,
 )
+from .dates import anno_scolastico
 
 # Quanti anni scolastici passati proporre nella tendina.
 ANNI_PROPOSTI = 5
@@ -66,8 +66,7 @@ def _anni_disponibili() -> list[str]:
     L'anno scolastico che inizia a settembre: prima di settembre l'anno "in
     corso" è ancora quello iniziato l'anno solare precedente.
     """
-    oggi = date.today()
-    inizio = oggi.year if oggi.month >= 9 else oggi.year - 1
+    inizio = anno_scolastico(dt_util.now().date())
     return [ANNO_ULTIMO] + [
         f"{a % 100:02d}/{(a + 1) % 100:02d}"
         for a in range(inizio, inizio - ANNI_PROPOSTI, -1)
