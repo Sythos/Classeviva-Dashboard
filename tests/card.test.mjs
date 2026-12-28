@@ -1261,6 +1261,146 @@ for (const ordine of [["giovanna", "anna"], ["anna", "giovanna"]]) {
   });
 }
 
+// Two synthetic accounts with the same first name. Home Assistant adds _2 to the entity IDs
+// of the second account. With different configured years the IDs differ only by the year.
+function hassOmonimi(anni) {
+  const states = {};
+  const entities = {};
+  const devices = {};
+  for (const [conto, elenco] of Object.entries(anni)) {
+    for (const anno of elenco) {
+      const dispositivo = `disp_${conto}_${anno || "auto"}`;
+      const etichetta = anno ? `${anno % 100}/${(anno + 1) % 100}` : "";
+      devices[dispositivo] = {
+        identifiers: [["cvv_dashboard", anno ? `${conto}_${anno}` : conto]],
+        name: `CVV Dashboard Luca${etichetta ? ` ${etichetta}` : ""}`,
+      };
+      for (const tipo of Object.values(TIPI_CARD)) {
+        const base = `sensor.cvv_dashboard_luca${etichetta ? `_${etichetta.replace("/", "_")}` : ""}_${tipo}`;
+        const id = states[base] ? `${base}_2` : base;
+        states[id] = {
+          entity_id: id, state: "7", last_updated: "2026-10-01T10:00:00Z",
+          attributes: { anno: etichetta || "26/27", conto },
+        };
+        entities[id] = { device_id: dispositivo };
+      }
+    }
+  }
+  return { states, entities, devices, callWS: () => Promise.resolve(RISPOSTA) };
+}
+
+/** Checks that all sensors and actions of a card belong to one account. */
+function verificaConto(card, conto) {
+  for (const [chiave, ent] of Object.entries(card._entita())) {
+    assert.ok(ent, `${conto} ${chiave}`);
+    assert.equal(ent.attributes.conto, conto, `${conto} ${chiave}`);
+  }
+  assert.equal(card._selezionaAnno().entity.attributes.conto, conto);
+  assert.equal(card._sensoreVoti().attributes.conto, conto);
+}
+
+for (const [caso, anni] of [
+  ["one school year", { 111: [null], 222: [null] }],
+  ["different configured years", { 111: [null], 222: [2025] }],
+  ["two configured years", { 111: [2026], 222: [2025] }],
+]) {
+  test(`the panel keeps two accounts with the same name apart (${caso})`, () => {
+    const { contesto, definiti } = nuovoContesto();
+    carica(contesto);
+    const pannello = nuovoPannello(definiti, []);
+    pannello._hass = hassOmonimi(anni);
+    const elenco = [...pannello._elencaStudenti()];
+    assert.equal(elenco.length, 2);
+    assert.equal(new Set(elenco.map((v) => pannello._etichetta(v))).size, 2);
+    const visti = [];
+    for (const valore of [...elenco, elenco[0]]) {
+      pannello._scegli(valore);
+      pannello._aggiorna();
+      const conto = pannello._card._entita().voti.attributes.conto;
+      verificaConto(pannello._card, conto);
+      visti.push(conto);
+    }
+    assert.deepEqual(visti.slice(0, 2).sort(), ["111", "222"]);
+    assert.equal(visti[2], visti[0]);
+  });
+}
+
+test("the panel keeps equal student numbers of two portal servers apart", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const pannello = nuovoPannello(definiti, []);
+  pannello._hass = hassOmonimi({ 111: [2025], "111_sm": [2025] });
+  // the integration puts the school year before the server marker
+  for (const dispositivo of Object.values(pannello._hass.devices)) {
+    const identificativo = dispositivo.identifiers[0];
+    identificativo[1] = identificativo[1].replace(/^(111)_sm_(\d{4})$/, "$1_$2_sm");
+  }
+  const elenco = [...pannello._elencaStudenti()];
+  assert.equal(elenco.length, 2);
+  const visti = elenco.map((valore) => {
+    pannello._scegli(valore);
+    pannello._aggiorna();
+    const conto = pannello._card._entita().voti.attributes.conto;
+    verificaConto(pannello._card, conto);
+    return conto;
+  });
+  assert.deepEqual(visti.sort(), ["111", "111_sm"]);
+});
+
+test("the fallback does not join two accounts with the same name", async () => {
+  // one school year in both accounts, and different entity IDs without a "_2" suffix
+  const hass = hassOmonimi({ 111: [null], 222: [2026] });
+  for (const stati of [hass.states, Object.fromEntries(Object.entries(hass.states).reverse())]) {
+    const { contesto, definiti } = nuovoContesto();
+    carica(contesto);
+    const card = new (definiti.get("cvv-dashboard-card"))();
+    card.setConfig({ account: "disp_111_auto" });
+    card.hass = { ...hass, states: stati, callWS: () => Promise.reject({ code: "unknown_command" }) };
+    await new Promise((r) => setImmediate(r));
+    const conti = Object.values(card._datiEntita).filter(Boolean).map((e) => e.attributes.conto);
+    assert.ok(conti.length);
+    assert.deepEqual([...new Set(conti)], ["111"]);
+  }
+});
+
+test("the account option accepts a device ID and each account keeps its own years", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const hass = hassOmonimi({ 111: [null, 2025], 222: [2024] });
+  const chiavi = [];
+  for (const [dispositivo, conto, anni] of [
+    ["disp_111_auto", "111", [2026, 2025]],
+    ["disp_222_2024", "222", [2024]],
+  ]) {
+    const card = new (definiti.get("cvv-dashboard-card"))();
+    card._hass = hass;
+    card.setConfig({ account: dispositivo, chiave_anno: "pannello" });
+    assert.deepEqual([...card._elencoAnni().map((x) => x.anno)], anni);
+    assert.equal(card._selezionaAnno().entity.attributes.conto, conto);
+    chiavi.push(card._chiaveAnno());
+  }
+  assert.notEqual(chiavi[0], chiavi[1]);
+});
+
+test("the panel configuration selects the second account with the same name", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const pannello = new (definiti.get("cvv-dashboard-card-panel"))();
+  pannello._hass = hassOmonimi({ 111: [null], 222: [null] });
+  pannello._panel = { config: { studenti: [{ account: "disp_222_auto", nome: "Second" }, "luca"] } };
+  assert.deepEqual([...pannello._elencaStudenti()], ["222", "luca"]);
+  assert.equal(pannello._etichetta("222"), "Second");
+});
+
+test("the school years of one account stay one student in the panel", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const pannello = new (definiti.get("cvv-dashboard-card-panel"))();
+  pannello._hass = hassOmonimi({ 111: [null, 2025] });
+  pannello._panel = { config: {} };
+  assert.deepEqual([...pannello._elencaStudenti()], ["luca"]);
+});
+
 test("an account that is only a part of another name has no sensors", () => {
   const { contesto, definiti } = nuovoContesto();
   carica(contesto);

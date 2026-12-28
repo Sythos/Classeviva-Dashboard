@@ -10,6 +10,17 @@ L'opzione `account` usa la parte studente nell'ID di un'entità CVV Dashboard. L
 2. Trova un sensore che inizia con `sensor.cvv_dashboard_`.
 3. Usa come valore di `account` la parte studente mostrata nell'ID.
 
+### Studenti con lo stesso nome
+
+Home Assistant aggiunge un suffisso come `_2` agli ID delle entità del secondo studente. Non usare questo suffisso come valore di `account`. Usa l'ID del dispositivo:
+
+1. Apri **Impostazioni > Dispositivi e servizi > Dispositivi**.
+2. Apri il dispositivo dello studente.
+3. Copia l'ultima parte dell'indirizzo della pagina, dopo `/config/devices/device/`.
+4. Usa questo ID come valore di `account`.
+
+L'ID del dispositivo seleziona tutti gli anni scolastici di quello studente. Il solo nome seleziona uno solo dei due studenti.
+
 L'editor visuale della card può proporre gli anni scolastici dei sensori Voti configurati. Non seleziona l'account. Imposta il valore dell'account in YAML.
 
 ## Mostra gli studenti in una dashboard Lovelace
@@ -60,7 +71,9 @@ panel_custom:
           nome: Studente Due
 ~~~
 
-Sostituisci i valori degli account con quelli negli ID delle entità. Dopo un aggiornamento, cambia `v=0.4.25` con la versione installata, così il browser carica il file aggiornato.
+Sostituisci i valori degli account con quelli negli ID delle entità o con gli ID dei dispositivi.
+
+Il pannello mostra tutti gli studenti con lo stesso nome. Aggiunge un numero a un nome ripetuto, per esempio **Luca 2**. Per un'etichetta diversa, usa `nome` o rinomina il dispositivo del secondo studente. Dopo un aggiornamento, cambia `v=0.4.25` con la versione installata, così il browser carica il file aggiornato.
 
 Se ometti `studenti`, il pannello mostra tutti gli account configurati in ordine alfabetico. Non usare sia l'opzione automatica del menu laterale sia un pannello manuale con lo stesso percorso.
 
