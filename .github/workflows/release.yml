@@ -91,10 +91,21 @@ jobs:
         with:
           path: .pages-build/site
 
+  # A local workflow path uses the commit of this run, which is the tag commit.
+  # A check of a different run or commit cannot replace this job.
+  validate:
+    name: Validate the release commit
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/validate.yml
+
   release:
     name: Build, attest, and publish the release
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: build-pages
+    # Do not add a status function to the condition, for example "always()".
+    # The job must not start when a needed job does not succeed.
+    needs: [build-pages, validate]
     runs-on: ubuntu-latest
     permissions:
       contents: write
