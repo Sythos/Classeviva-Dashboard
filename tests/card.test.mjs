@@ -2884,6 +2884,8 @@ function cartaConSchede({ config = {}, attributi = {} } = {}) {
   let html = "";
   let schede = [];
   const fuochi = [];
+  // tab row of 200 pixels with tabs of 50 pixels: not all tabs are in view
+  let riga = null;
   Object.defineProperty(radice, "innerHTML", {
     get: () => html,
     set(valore) {
@@ -2899,9 +2901,16 @@ function cartaConSchede({ config = {}, attributi = {} } = {}) {
           fuochi.push({ vista, opzioni });
         },
       }));
+      riga = schede.length ? { scrollLeft: 0, clientWidth: 200 } : null;
     },
   });
   radice.querySelectorAll = (s) => (s === ".tab" ? schede : []);
+  radice.querySelector = (s) => {
+    if (s === ".tabs") return riga;
+    if (s !== ".tab.attivo") return null;
+    const posto = schede.findIndex((b) => b.dataset.vista === card._vista);
+    return posto < 0 ? null : { offsetLeft: posto * 50, offsetWidth: 50 };
+  };
   const ent = {
     bacheca: { state: "3", attributes: { items: [] } },
     note: { state: "2", attributes: { da_leggere: 2, items: [] } },
@@ -2926,7 +2935,7 @@ function cartaConSchede({ config = {}, attributi = {} } = {}) {
     scheda(vista).ascolti.keydown(evento);
     return evento;
   };
-  return { card, contesto, radice, ent, scheda, pulsanti, premi, fuochi, html: () => html };
+  return { card, contesto, radice, ent, scheda, pulsanti, premi, fuochi, riga: () => riga, html: () => html };
 }
 
 const NOMI_SCHEDE = [
@@ -3012,11 +3021,52 @@ test("arrow keys, Home and End select a tab and move the focus to it", () => {
     vista = arrivo;
     assert.equal(c.card._vista, vista);
     assert.equal(c.radice.activeElement, c.scheda(vista));
-    // the last focus call can scroll the tab row to the tab
-    assert.equal(c.fuochi.at(-1).opzioni, undefined);
+    // the focus does not scroll the page
+    assert.equal(c.fuochi.at(-1).opzioni.preventScroll, true);
   }
   assert.equal(c.premi("medie", "ArrowRight", { altKey: true }).fermato, false);
   assert.equal(c.card._vista, "medie");
+});
+
+test("the tab row scrolls to the tab that the keyboard selects", () => {
+  const c = cartaConSchede();
+  c.scheda("medie").focus();
+  c.premi("medie", "End");
+  assert.equal(c.riga().scrollLeft, 250);
+  c.premi("colloqui", "ArrowLeft");
+  assert.equal(c.riga().scrollLeft, 250);
+  c.premi("assenze", "Home");
+  assert.equal(c.riga().scrollLeft, 0);
+});
+
+test("Home on the first tab scrolls the tab row back to it", () => {
+  const c = cartaConSchede();
+  c.scheda("medie").focus();
+  c.riga().scrollLeft = 250;
+  c.premi("medie", "Home");
+  assert.equal(c.riga().scrollLeft, 0);
+});
+
+test("the tab row keeps the selected tab in view after a click", () => {
+  const c = cartaConSchede();
+  c.riga().scrollLeft = 250;
+  c.scheda("colloqui").ascolti.click();
+  assert.equal(c.riga().scrollLeft, 250);
+});
+
+test("new data does not move the tab row", () => {
+  const c = cartaConSchede();
+  c.riga().scrollLeft = 120;
+  c.card._disegna(c.ent);
+  assert.equal(c.riga().scrollLeft, 120);
+});
+
+test("the tab row shows the selected tab after a loading message", () => {
+  const c = cartaConSchede();
+  c.scheda("colloqui").ascolti.click();
+  c.card._mostraMessaggio("Caricamento…");
+  c.card._disegna(c.ent);
+  assert.equal(c.riga().scrollLeft, 250);
 });
 
 test("a redraw keeps the focus on the tab and does not scroll the page", () => {

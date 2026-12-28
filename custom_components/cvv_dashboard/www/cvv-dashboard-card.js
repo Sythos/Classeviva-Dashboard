@@ -715,6 +715,8 @@ class CvvDashboardCard extends HTMLElement {
     this._anniMenu = [];
     // tab that had the keyboard focus when a message replaced the tabs
     this._schedaSospesa = null;
+    // selected view of the last draw
+    this._vistaDisegnata = null;
     // day of the last draw: an open card draws again when the date changes
     this._giorno = null;
     this._timerGiorno = null;
@@ -1290,6 +1292,18 @@ class CvvDashboardCard extends HTMLElement {
     return this._config.animazioni !== false;
   }
 
+  /** Scrolls only the tab row, so that the selected tab is in view. The page does not move. */
+  _scorriAllaScheda() {
+    const riga = this.shadowRoot.querySelector(".tabs");
+    const scheda = this.shadowRoot.querySelector(".tab.attivo");
+    if (!riga || !scheda) return;
+    // .tabs has position: relative, thus offsetLeft starts at the edge of the row
+    const inizio = scheda.offsetLeft;
+    const fine = inizio + scheda.offsetWidth;
+    if (inizio < riga.scrollLeft) riga.scrollLeft = inizio;
+    else if (fine > riga.scrollLeft + riga.clientWidth) riga.scrollLeft = fine - riga.clientWidth;
+  }
+
   _disegna(ent) {
     this._giorno = this._oggi();
     const singola = this._config.vista && this._config.vista !== "combo";
@@ -1320,6 +1334,11 @@ class CvvDashboardCard extends HTMLElement {
     // the new markup removes the focused tab: find it before and focus it again after
     const aFuoco = this._schedaAFuoco() || (this._fuocoLibero() ? this._schedaSospesa : null);
     this._schedaSospesa = null;
+    // the new markup also sets the scroll position of the tab row to zero
+    const riga = this.shadowRoot.querySelector(".tabs");
+    const scorrimento = riga ? riga.scrollLeft : 0;
+    const mostraScelta = !riga || this._vista !== this._vistaDisegnata;
+    this._vistaDisegnata = this._vista;
 
     this.shadowRoot.innerHTML = `
       <style>${STILE}</style>
@@ -1382,15 +1401,18 @@ class CvvDashboardCard extends HTMLElement {
         evento.preventDefault();
         const id = viste[(arrivo + viste.length) % viste.length].id;
         mostraVista(id);
-        // without preventScroll: the tab row scrolls to a tab that is out of view
-        const nuova = scheda(id);
-        if (nuova) nuova.focus();
+        // without a new draw (Home on the first tab) the selected tab can be out of view
+        this._scorriAllaScheda();
       });
       b.addEventListener("click", () => mostraVista(b.dataset.vista));
     });
     // a redraw with new data must not scroll the page
     const daFocalizzare = aFuoco && scheda(this._vista);
     if (daFocalizzare) daFocalizzare.focus({ preventScroll: true });
+    const nuovaRiga = this.shadowRoot.querySelector(".tabs");
+    if (nuovaRiga) nuovaRiga.scrollLeft = scorrimento;
+    // new data for the same view keeps the position that the user selected
+    if (mostraScelta) this._scorriAllaScheda();
     this.shadowRoot.querySelectorAll("[data-espandi]").forEach((b) =>
       b.addEventListener("click", () => {
         // espansione in place: ridisegnare tutto farebbe ripartire le animazioni
