@@ -666,6 +666,9 @@ class CvvDashboardCard extends HTMLElement {
     this._anniServer = [];
     this._anniConfermati = false;
     this._anniMenu = [];
+    // day of the last draw: an open card draws again when the date changes
+    this._giorno = null;
+    this._timerGiorno = null;
   }
 
   setConfig(config) {
@@ -708,12 +711,51 @@ class CvvDashboardCard extends HTMLElement {
     avvisoAggiornamento.ascoltatori.add(this._aggiornaAvviso);
     this._sincronizzaAvviso();
     this._programmaRiprova();
+    this._avviaOrologio();
+    this._controllaGiorno();
   }
 
   disconnectedCallback() {
     if (this._aggiornaAvviso) avvisoAggiornamento.ascoltatori.delete(this._aggiornaAvviso);
     this._fermaRiprova();
+    this._fermaOrologio();
     this._aperteOra.clear();
+  }
+
+  /**
+   * One timer for each connected card finds a new day. A check each minute needs no
+   * calculation of the next midnight, also across a daylight-saving change. A hidden
+   * page can delay the timer, so the card also checks when the page is visible again.
+   */
+  _avviaOrologio() {
+    this._fermaOrologio();
+    if (!this._alControllo) this._alControllo = () => this._controllaGiorno();
+    document.addEventListener("visibilitychange", this._alControllo);
+    this._timerGiorno = setInterval(this._alControllo, 60000);
+  }
+
+  _fermaOrologio() {
+    if (this._timerGiorno !== null) clearInterval(this._timerGiorno);
+    this._timerGiorno = null;
+    if (this._alControllo) document.removeEventListener("visibilitychange", this._alControllo);
+  }
+
+  _controllaGiorno() {
+    if (this._hass && this._giorno !== null && this._giorno !== this._oggi()) this.hass = this._hass;
+  }
+
+  /** Draws the data of the card again on a new day, also when no sensor changed. */
+  _ridisegnaNuovoGiorno() {
+    const prima = this._giorno;
+    const oggi = this._oggi();
+    if (prima === null || prima === oggi) return;
+    this._giorno = oggi;
+    if (!this._datiEntita) return;
+    // Only these views and the school year marks depend on the date. Another view stays
+    // as it is, so an open window does not close.
+    if (this._vista !== "agenda" && this._vista !== "compiti" && annoDelGiorno(prima) === annoDelGiorno(oggi)) return;
+    this._direzione = 0;
+    this._disegna(this._datiEntita);
   }
 
   /** Forgets the opened notices and the expanded rows when the card leaves their context. */
@@ -773,6 +815,12 @@ class CvvDashboardCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     avvisoAggiornamento.aggiorna(hass);
+    this._leggiStati(hass);
+    this._ridisegnaNuovoGiorno();
+  }
+
+  /** Selects the school year, then draws or requests the data when something changed. */
+  _leggiStati(hass) {
     const scelto = this._selezionaAnno();
     const annoContesto = scelto ? scelto.anno : null;
     if (annoContesto !== this._annoContesto) {
@@ -1073,6 +1121,7 @@ class CvvDashboardCard extends HTMLElement {
   }
 
   _mostraMessaggio(testo, conSelettore = false) {
+    this._giorno = this._oggi();
     const selettore = conSelettore ? this._htmlSelettore() : "";
     const testa = selettore
       ? `<div class="testa"><h2 class="titolo">${this._esc(this._config.titolo !== undefined ? this._config.titolo : this._nome)}</h2>${selettore}</div>`
@@ -1115,6 +1164,7 @@ class CvvDashboardCard extends HTMLElement {
   }
 
   _disegna(ent) {
+    this._giorno = this._oggi();
     const singola = this._config.vista && this._config.vista !== "combo";
     const viste = singola ? VISTE.filter((v) => v.id === this._config.vista) : VISTE;
     if (!this._vista || !viste.some((v) => v.id === this._vista)) this._vista = viste[0].id;
