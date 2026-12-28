@@ -193,7 +193,7 @@ Opzioni comuni:
 | Opzione | Valori | Default |
 |---|---|---|
 | `vista` | `medie`, `voti`, `bacheca`, `agenda`, `note`, `scrutini`, `compiti`, `assenze`, `colloqui`, `combo` | `combo` |
-| `account` | parte studente dell'entity_id, se hai più studenti; la card usa solo i sensori con esattamente questa parte | — |
+| `account` | parte studente dell'entity_id, se hai più studenti; la card usa solo i sensori con esattamente questa parte. Se due studenti hanno lo stesso nome, usa l'ID del dispositivo | — |
 | `anno_scolastico` | anno configurato, ad esempio `"26/27"` | `Automatico` (anno di oggi se nel menu, altrimenti il più recente); con `selettore_anno: false`, l'ultimo anno dei sensori Voti |
 | `titolo` | testo dell'intestazione (`""` per nasconderla) | nome dello studente |
 | `animazioni` | `true` / `false` | `true` |
@@ -321,6 +321,10 @@ studenti:
   - account: luca
     nome: Lu
 ```
+
+Due studenti con lo stesso nome compaiono entrambi; il pannello aggiunge un numero al nome
+ripetuto. In `account` puoi indicare l'ID del dispositivo, l'ultima parte dell'indirizzo della
+pagina del dispositivo (`/config/devices/device/…`).
 
 Senza `studenti` compaiono tutti, in ordine alfabetico. Dopo un aggiornamento cambia il
 numero dopo `?v=` e riavvia, altrimenti il browser può usare la versione in cache.

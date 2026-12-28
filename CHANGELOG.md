@@ -9,6 +9,9 @@ Each section has the version number and the date of the release.
 
 - An open card now shows the new date in Agenda and Compiti after local midnight.
   A sensor update is not necessary.
+- The student panel now shows two students with the same first name.
+  The card uses the device to keep the data of each account apart.
+- The `account` option of the card also accepts a device ID.
 
 ## 0.4.25 - 2026-12-24
 
