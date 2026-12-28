@@ -9,6 +9,8 @@ Each section has the version number and the date of the release.
 
 - An open card now shows the new date in Agenda and Compiti after local midnight.
   A sensor update is not necessary.
+- When the card data command is not available, the card now uses only sensors of the selected account and year.
+  A section without the year attribute, such as Bacheca or Colloqui, shows as not available.
 
 ## 0.4.25 - 2026-12-24
 
