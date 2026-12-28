@@ -153,8 +153,9 @@ istanza crea un dispositivo distinto).
 - Il token resta solo in memoria. In Home Assistant si salvano soltanto utente e password.
 - Se la password è cambiata sul registro, il login non riesce più: parte la riautenticazione descritta qui sotto.
 - A volte il registro risponde 422 al login anche con la password giusta. Durante gli **aggiornamenti dei dati**
-  (quello al caricamento dell'istanza, quelli periodici e **Aggiorna**) l'integrazione riprova e chiede la
-  password al primo aggiornamento in cui il 422 dura da almeno 3 ore.
+  (quello al caricamento dell'istanza, quelli periodici e quelli richiesti con `cvv_dashboard.aggiorna` o con
+  il pulsante **Aggiorna** della vista Bacheca) l'integrazione riprova e chiede la password al primo
+  aggiornamento in cui il 422 dura da almeno 3 ore.
 - Il primo 422 avvia la tolleranza di 3 ore. Finché è attiva, passano almeno 25 minuti tra un 422 e il login
   automatico successivo, anche nei tentativi di avvio di Home Assistant: tanti login ravvicinati possono far
   bloccare l'indirizzo IP.

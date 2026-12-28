@@ -18,7 +18,7 @@ Apri **Impostazioni > Marketplace** e cerca **CVV Dashboard**. Poi segui [Instal
 - Controlla il server selezionato. Usa **web.spaggiari.sm** solo per una scuola di San Marino, altrimenti **web.spaggiari.eu**. Puoi cambiarlo in **Configura**.
 - Se la password è cambiata, apri la richiesta di riautenticazione di Home Assistant e inserisci quella nuova.
 - ClasseViva può rispondere 422 al login anche se la password è corretta.
-- Durante gli aggiornamenti dei dati l'integrazione riprova. Gli aggiornamenti avvengono al caricamento dell'istanza, a intervalli regolari e quando selezioni **Aggiorna**.
+- Durante gli aggiornamenti dei dati l'integrazione riprova. Gli aggiornamenti avvengono al caricamento dell'istanza, a intervalli regolari e quando richiedi nuovi dati. Leggi [Una vista della card è vuota](#una-vista-della-card-e-vuota).
 - L'integrazione chiede la password al primo aggiornamento dei dati dopo 3 ore di errore 422.
 - La prima risposta 422 avvia la tolleranza di 3 ore. Finché è attiva, l'integrazione aspetta almeno 25 minuti dopo una risposta 422 prima del login automatico successivo. Vale anche per i tentativi durante l'avvio di Home Assistant. Molti login in poco tempo possono far bloccare l'indirizzo IP.
 - Scadute le 3 ore, l'aggiornamento successivo dei dati può tentare il login, anche prima di 25 minuti dall'ultima risposta 422. Se la risposta è ancora 422, l'integrazione chiede la password.
@@ -40,7 +40,12 @@ Se usi una voce manuale `panel_custom`, aggiorna il valore della versione in `mo
 - Verifica che lo studente selezionato abbia dati per l'anno scelto.
 - All'inizio di un anno scolastico, seleziona l'anno precedente nel menu. Leggi [Anno scolastico](school-year.md).
 - Imposta il valore corretto di `account` se hai configurato più studenti.
-- Seleziona **Aggiorna** per richiedere nuovi dati.
+- Richiedi nuovi dati:
+    - Nella vista Bacheca, seleziona **Aggiorna**. Anche una card combinata ha questa vista.
+    - Nelle altre viste, o senza questo pulsante, esegui l'azione `cvv_dashboard.aggiorna`. Leggi [Servizi](calendars-services.md#servizi).
+    - Per aggiornare una sola voce, indica il suo `entry_id`. Senza `entry_id`, l'azione aggiorna tutte le voci che puoi leggere.
+    - Per un anno diverso dall'anno della voce, indica `entry_id` e `anno`. Poi ricarica la pagina del browser.
+    - Leggi [I campi `entry_id` e `anno`](calendars-services.md#i-campi-entry_id-e-anno).
 - Alcuni dati appaiono solo dopo che la scuola li pubblica.
 
 ## Controlla il pulsante di lettura di una nota

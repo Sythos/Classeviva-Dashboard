@@ -18,7 +18,7 @@ Open **Settings > Marketplace** and search for **CVV Dashboard**. Then follow [I
 - Check the selected server. Use **web.spaggiari.sm** only for a school in San Marino. For all other schools, use **web.spaggiari.eu**. You can change the server in **Configure**.
 - If the password changed, open the Home Assistant re-authentication prompt and enter the new password.
 - ClasseViva can answer a login with error 422 although the password is correct.
-- During data updates, the integration tries again. Data updates occur when an entry loads, at regular intervals and when you select **Aggiorna**.
+- During data updates, the integration tries again. Data updates occur when an entry loads, at regular intervals and when you request new data. Read [A card view is empty](#a-card-view-is-empty).
 - The integration asks for the password at the first data update after 3 hours of error 422.
 - The first 422 answer starts the 3-hour tolerance. While it is active, the integration waits at least 25 minutes after a 422 answer before the next automatic login. This also applies to the retries during the start of Home Assistant. Many logins in a short time can block the IP address.
 - After the 3 hours, the next data update can try the login, also less than 25 minutes after the last 422 answer. If the answer is still 422, the integration asks for the password.
@@ -40,7 +40,12 @@ If you use a manual `panel_custom` entry, update the version value in `module_ur
 - Confirm that the selected student has data for the selected year.
 - At the start of a school year, select the previous year in the menu. Read [School year](school-year.md).
 - Set the correct `account` value when you configure more than one student.
-- Select **Aggiorna** to request new data.
+- Request new data:
+    - In the Bacheca view, select **Aggiorna**. A combined card also has this view.
+    - In other views, or without this button, run the `cvv_dashboard.aggiorna` action. Read [Services](calendars-services.md#services).
+    - To refresh only one entry, give its `entry_id`. Without `entry_id`, the action refreshes all the entries that you can read.
+    - For a year that differs from the year of the entry, give `entry_id` and `anno`. Then reload the browser page.
+    - Read [The `entry_id` and `anno` fields](calendars-services.md#the-entry_id-and-anno-fields).
 - Some data appears only after the school publishes it.
 
 ## Check the read button of a note
