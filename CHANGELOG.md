@@ -11,6 +11,9 @@ Each section has the version number and the date of the release.
   A sensor update is not necessary.
 - Agenda and Compiti now show a warning when the integration removes an invalid row.
   The valid rows stay visible.
+- Each tab of the card now has a clear name for screen readers at every width.
+- The tabs now show the selected view to assistive technology.
+- The arrow keys, Home, and End now move between the tabs. The focus stays on the selected tab.
 
 ## 0.4.25 - 2026-12-24
 
