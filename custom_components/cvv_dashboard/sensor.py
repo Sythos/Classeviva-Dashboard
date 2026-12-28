@@ -776,12 +776,20 @@ class AgendaSensor(_Base):
         """Homework rows with their state, for the card and the revision."""
         portale = self._data.get("compiti")
         compiti = normalizza_compiti(portale, self._data.get("agenda"))
-        stato = stato_sezione(self.coordinator, self._data.get("compiti_stato"), portale)
+        letto = self._data.get("compiti_stato")
+        # The Agenda reader removed a row that can be homework.
+        scartati = self._data.get("agenda_compiti_incompleti")
+        if scartati and letto == "ok":
+            letto = "errore"
+        stato = stato_sezione(self.coordinator, letto, portale)
         # A failed Agenda read also affects the rows that the Agenda adds or joins.
         agenda_stato = self._stato_eventi()
         if (
             agenda_stato in ("errore", "conservato")
-            and (stato == "ok" or agenda_stato == "conservato")
+            # old Agenda rows do not hide an incomplete current read
+            and (stato == "ok" or (
+                agenda_stato == "conservato" and not portale and not scartati
+            ))
             and compiti != normalizza_compiti(portale)
         ):
             stato = agenda_stato

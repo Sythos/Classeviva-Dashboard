@@ -215,7 +215,8 @@ function studenteDaId(id) {
 /** Account key of a CVV Dashboard device: its identifier without the school year. */
 function chiaveDispositivo(dispositivo) {
   const voce = ((dispositivo && dispositivo.identifiers) || []).find((x) => x && x[0] === "cvv_dashboard");
-  return voce ? String(voce[1]).split("_")[0] : null;
+  // The portal server marker stays: two servers can use the same student number.
+  return voce ? String(voce[1]).replace(/^([^_]+)_\d{4}(?=_|$)/, "$1") : null;
 }
 
 /** Account key of a sensor, from its device. null when Home Assistant gives no device link. */
@@ -828,7 +829,14 @@ class CvvDashboardCard extends HTMLElement {
     this._riprovaAlle = null;
   }
 
-  /** Dopo la pausa del server richiede di nuovo i dati: un anno su richiesta non ha sensori. */
+  /** New request after the retry pause or the cache expiry that the server gives, in seconds. */
+  _richiediTra(secondi) {
+    // one second more: the server time must be over
+    this._riprovaAlle = Date.now() + (secondi + 1) * 1000;
+    this._programmaRiprova();
+  }
+
+  /** Starts the timer of the next request: an on-demand year has no sensors. */
   _programmaRiprova() {
     this._fermaRiprova();
     if (this._riprovaAlle === null || this.isConnected === false) return;
@@ -871,6 +879,8 @@ class CvvDashboardCard extends HTMLElement {
     if (annoContesto !== this._annoContesto) {
       this._annoContesto = annoContesto;
       this._azzeraAperte();
+      // the data on screen belongs to the other year
+      this._ripresa = false;
     }
     if (!scelto) {
       this._annullaRichiesta();
@@ -907,15 +917,17 @@ class CvvDashboardCard extends HTMLElement {
     this._entitaCard = scelto.entity.entity_id;
     // year of the displayed data, sent with the link request when it is not the configured one
     this._annoLink = scelto.remoto ? scelto.anno : null;
-    const impronta = scelto.daConfermare
-      ? `conferma:${scelto.entity.entity_id}:${scelto.anno}`
-      : `${scelto.entity.entity_id}:${scelto.anno}:${scelto.remoto ? "r" : "i"}:${this._improntaStati(scelto.entity)}`;
+    // The states are also part of a confirmation: the fallback draws them.
+    const modo = scelto.daConfermare ? "c" : scelto.remoto ? "r" : "i";
+    const impronta = `${scelto.entity.entity_id}:${scelto.anno}:${modo}:${this._improntaStati(scelto.entity)}`;
     if (impronta === this._impronta || impronta === this._richiesta) return;
     this._impronta = impronta;
     this._richiesta = impronta;
     const idRichiesta = ++this._idRichiesta;
     this._fermaRiprova();
     this._riprovaAlle = null;
+    // a refresh of the data on screen: they stay also when the request fails
+    const rinnovo = this._ripresa && this._datiEntita !== null;
     if (!this._ripresa) {
       this._aggiornamento = null;
       this._datiEntita = null;
@@ -955,11 +967,9 @@ class CvvDashboardCard extends HTMLElement {
       }
       this._aggiornamento = risposta.aggiornamento || null;
       const attesa = this._aggiornamento && this._aggiornamento.riprova_tra;
-      if (attesa > 0) {
-        // un secondo in piu': la pausa del server deve essere finita
-        this._riprovaAlle = Date.now() + (attesa + 1) * 1000;
-        this._programmaRiprova();
-      }
+      // after a failure the retry pause, after a success the cache expiry of an on-demand year
+      const prossima = attesa > 0 ? attesa : this._aggiornamento && this._aggiornamento.scade_tra;
+      if (Number.isFinite(prossima)) this._richiediTra(prossima);
       this._datiEntita = { ...(risposta.entita || {}) };
       const esplicite = this._entita();
       for (const chiave of Object.keys(esplicite)) {
@@ -982,10 +992,11 @@ class CvvDashboardCard extends HTMLElement {
     }).catch((err) => {
       if (idRichiesta !== this._idRichiesta) return;
       this._richiesta = null;
+      const precedente = this._aggiornamento;
       this._aggiornamento = null;
       if (err && err.code === "unknown_command") {
         if (!this._config.anno_scolastico) {
-          this._datiEntita = this._entita();
+          this._datiEntita = this._entitaAnno(scelto.anno, scelto.entity);
           this._disegna(this._datiEntita);
         } else {
           this._mostraMessaggio("La selezione dell'anno scolastico richiede l'integrazione CVV Dashboard.");
@@ -998,12 +1009,19 @@ class CvvDashboardCard extends HTMLElement {
         this._mostraMessaggio(err.message || "Anno scolastico non disponibile.", true);
         return;
       }
+      const pausa = Number(err && err.translation_placeholders && err.translation_placeholders.riprova_tra);
+      if (rinnovo) {
+        // l'impronta resta: a richiedere e' il timer
+        console.error("cvv-dashboard-card: impossibile aggiornare i dati dell'anno", err);
+        this._aggiornamento = { stato: "errore", ultimo: precedente && precedente.ultimo };
+        this._richiediTra(pausa >= 0 ? pausa : 300);
+        this._disegna(this._datiEntita);
+        return;
+      }
       if (err && err.code === "anno_errore_temporaneo") {
         // l'impronta resta: a richiedere e' il timer, alla fine della pausa del server
         this._datiEntita = null;
-        const attesa = Number(err.translation_placeholders && err.translation_placeholders.riprova_tra);
-        this._riprovaAlle = Date.now() + ((attesa >= 0 ? attesa : 300) + 1) * 1000;
-        this._programmaRiprova();
+        this._richiediTra(pausa >= 0 ? pausa : 300);
         this._mostraMessaggio(err.message || "Dati dell'anno non disponibili.", true);
         return;
       }
@@ -1192,6 +1210,54 @@ class CvvDashboardCard extends HTMLElement {
       return undefined;
     };
 
+    return {
+      media: cerca("media", cfg.media),
+      voti: cerca("voti", cfg.voti),
+      bacheca: cerca("bacheca", cfg.bacheca),
+      agenda: cerca("agenda", cfg.agenda),
+      note: cerca("note", cfg.note),
+      scrutini: cerca("scrutini", cfg.scrutini),
+      colloqui: cerca("colloqui", cfg.colloqui),
+      assenze: cerca("assenze_e_ritardi", cfg.assenze),
+    };
+  }
+
+  /**
+   * Sensors of the fallback without the card data command. Only the year attribute
+   * proves the school year. A sensor without this proof, or of another account, stays out.
+   */
+  _entitaAnno(anno, riferimento) {
+    const cfg = this._config || {};
+    const stati = (this._hass && this._hass.states) || {};
+    const filtro = String(cfg.account || cfg.studente || "").toLowerCase();
+    const idRif = riferimento.entity_id;
+    const account = studenteDaId(idRif) || filtro;
+    const dispositivo = (id) => (((this._hass && this._hass.entities) || {})[id] || {}).device_id;
+    const stessoAccount = (id) => {
+      if (id === idRif) return true;
+      // The device decides first: two accounts can have the same student name.
+      const conto = accountDi(this._hass, id);
+      const contoRif = accountDi(this._hass, idRif);
+      if (conto && contoRif) return conto === contoRif;
+      const studente = studenteDaId(id);
+      if (studente && account) return studente === account;
+      const disp = dispositivo(id);
+      return Boolean(disp) && disp === dispositivo(idRif);
+    };
+    // Sorted ids: the order of the states does not change the result.
+    const ids = Object.keys(stati).sort();
+    // Without a configured account, more than one account makes the selection uncertain.
+    const incerto = !filtro && !cfg.voti &&
+      ids.some((id) => sensoreDiTipo(id, "voti") && !stessoAccount(id));
+    const valido = (id) => Boolean(stati[id]) && stessoAccount(id) &&
+      annoInizio(stati[id].attributes && stati[id].attributes.anno) === anno;
+    const cerca = (tipo, esplicita) => {
+      if (incerto) return undefined;
+      const id = esplicita
+        ? [esplicita].find(valido)
+        : ids.find((chiave) => sensoreDiTipo(chiave, tipo) && valido(chiave));
+      return id ? stati[id] : undefined;
+    };
     return {
       media: cerca("media", cfg.media),
       voti: cerca("voti", cfg.voti),

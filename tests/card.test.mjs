@@ -1325,6 +1325,44 @@ for (const [caso, anni] of [
   });
 }
 
+test("the panel keeps equal student numbers of two portal servers apart", () => {
+  const { contesto, definiti } = nuovoContesto();
+  carica(contesto);
+  const pannello = nuovoPannello(definiti, []);
+  pannello._hass = hassOmonimi({ 111: [2025], "111_sm": [2025] });
+  // the integration puts the school year before the server marker
+  for (const dispositivo of Object.values(pannello._hass.devices)) {
+    const identificativo = dispositivo.identifiers[0];
+    identificativo[1] = identificativo[1].replace(/^(111)_sm_(\d{4})$/, "$1_$2_sm");
+  }
+  const elenco = [...pannello._elencaStudenti()];
+  assert.equal(elenco.length, 2);
+  const visti = elenco.map((valore) => {
+    pannello._scegli(valore);
+    pannello._aggiorna();
+    const conto = pannello._card._entita().voti.attributes.conto;
+    verificaConto(pannello._card, conto);
+    return conto;
+  });
+  assert.deepEqual(visti.sort(), ["111", "111_sm"]);
+});
+
+test("the fallback does not join two accounts with the same name", async () => {
+  // one school year in both accounts, and different entity IDs without a "_2" suffix
+  const hass = hassOmonimi({ 111: [null], 222: [2026] });
+  for (const stati of [hass.states, Object.fromEntries(Object.entries(hass.states).reverse())]) {
+    const { contesto, definiti } = nuovoContesto();
+    carica(contesto);
+    const card = new (definiti.get("cvv-dashboard-card"))();
+    card.setConfig({ account: "disp_111_auto" });
+    card.hass = { ...hass, states: stati, callWS: () => Promise.reject({ code: "unknown_command" }) };
+    await new Promise((r) => setImmediate(r));
+    const conti = Object.values(card._datiEntita).filter(Boolean).map((e) => e.attributes.conto);
+    assert.ok(conti.length);
+    assert.deepEqual([...new Set(conti)], ["111"]);
+  }
+});
+
 test("the account option accepts a device ID and each account keeps its own years", () => {
   const { contesto, definiti } = nuovoContesto();
   carica(contesto);
@@ -1523,6 +1561,102 @@ test("an explicit sensor gives the data when the WebSocket command is not availa
   };
   await new Promise((r) => setImmediate(r));
   assert.equal(card._datiEntita.voti, sensore);
+});
+
+const TIPI_RIPIEGO = {
+  media: "media", voti: "voti", bacheca: "bacheca", agenda: "agenda", note: "note",
+  scrutini: "scrutini", colloqui: "colloqui", assenze: "assenze_e_ritardi",
+};
+
+/** Sensors of two years. Bacheca and Colloqui have no year attribute, as in the integration. */
+function statiDueAnni(studente = "mario") {
+  const stati = {};
+  for (const [suffisso, anno] of [["", "26/27"], ["_25_26", "25/26"]]) {
+    for (const tipo of Object.values(TIPI_RIPIEGO)) {
+      const id = `sensor.cvv_dashboard_${studente}${suffisso}_${tipo}`;
+      const senzaAnno = tipo === "bacheca" || tipo === "colloqui";
+      stati[id] = {
+        entity_id: id, state: "0", last_updated: "2026-10-01T10:00:00Z",
+        attributes: senzaAnno ? {} : { anno },
+      };
+    }
+  }
+  return stati;
+}
+
+const invertiti = (stati) => Object.fromEntries(Object.entries(stati).reverse());
+
+async function ripiego({ config = {}, salvato = null, stati }) {
+  const { contesto, definiti } = nuovoContesto();
+  contesto.localStorage.getItem = () => salvato;
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig(config);
+  const callWS = () => Promise.reject({ code: "unknown_command" });
+  card.hass = { states: stati, callWS };
+  await new Promise((r) => setImmediate(r));
+  return { card, callWS };
+}
+
+function idRipiego(card) {
+  return Object.fromEntries(Object.keys(TIPI_RIPIEGO)
+    .map((chiave) => [chiave, (card._datiEntita[chiave] || {}).entity_id]));
+}
+
+function idAttesi(suffisso, studente = "mario") {
+  return Object.fromEntries(Object.entries(TIPI_RIPIEGO).map(([chiave, tipo]) => [
+    chiave,
+    tipo === "bacheca" || tipo === "colloqui"
+      ? undefined : `sensor.cvv_dashboard_${studente}${suffisso}_${tipo}`,
+  ]));
+}
+
+test("the fallback uses the saved year, in each order of the sensors", async () => {
+  for (const stati of [statiDueAnni(), invertiti(statiDueAnni())]) {
+    const { card } = await ripiego({ salvato: "2025", stati });
+    assert.deepEqual(idRipiego(card), idAttesi("_25_26"));
+  }
+});
+
+test("the fallback uses the year that the user selects in the menu", async () => {
+  for (const stati of [statiDueAnni(), invertiti(statiDueAnni())]) {
+    const { card, callWS } = await ripiego({ stati });
+    assert.deepEqual(idRipiego(card), idAttesi(""));
+    card._annoUtente = 2025;
+    card.hass = { states: stati, callWS };
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(idRipiego(card), idAttesi("_25_26"));
+  }
+});
+
+test("the fallback shows no sensor for a selected year without a sensor", async () => {
+  const { card } = await ripiego({ salvato: "2023", stati: statiDueAnni() });
+  assert.deepEqual(Object.values(idRipiego(card)).filter(Boolean), []);
+});
+
+test("the fallback leaves a section empty when its year is not certain", async () => {
+  const stati = statiDueAnni();
+  delete stati["sensor.cvv_dashboard_mario_25_26_note"];
+  stati["sensor.cvv_dashboard_mario_25_26_media"].state = "unavailable";
+  stati["sensor.cvv_dashboard_mario_25_26_media"].attributes = {};
+  const { card } = await ripiego({
+    config: { scrutini: "sensor.cvv_dashboard_mario_scrutini" }, salvato: "2025", stati,
+  });
+  const trovati = idRipiego(card);
+  assert.equal(trovati.note, undefined);
+  assert.equal(trovati.media, undefined);
+  assert.equal(trovati.scrutini, undefined);
+  assert.equal(trovati.voti, "sensor.cvv_dashboard_mario_25_26_voti");
+});
+
+test("the fallback does not join two accounts", async () => {
+  const tutti = { ...statiDueAnni("anna"), ...statiDueAnni() };
+  for (const stati of [tutti, invertiti(tutti)]) {
+    const { card } = await ripiego({ config: { account: "mario" }, salvato: "2025", stati });
+    assert.deepEqual(idRipiego(card), idAttesi("_25_26"));
+    const senzaAccount = await ripiego({ salvato: "2025", stati });
+    assert.deepEqual(Object.values(idRipiego(senzaAccount.card)).filter(Boolean), []);
+  }
 });
 
 /** DOMParser minimo per i testi di prova: tag ben formati, attributi tra virgolette. */
@@ -1840,6 +1974,120 @@ test("a card that leaves the page stops the retry and starts it again on return"
   assert.equal(timer.size, 0);
   card.connectedCallback();
   assert.equal(timer.size, 1);
+});
+
+/** Card of a year on demand with a fake clock. Each answer is a status or an error. */
+async function cardConCache(risposte) {
+  const { contesto, definiti } = nuovoContesto();
+  const timer = new Map();
+  let id = 0;
+  let ora = 1_000_000;
+  contesto.Date = class extends Date { static now() { return ora; } };
+  contesto.setTimeout = (funzione, ms) => { timer.set(++id, { funzione, alle: ora + ms }); return id; };
+  contesto.clearTimeout = (n) => timer.delete(n);
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const richieste = [];
+  const hass = hassCon((msg) => {
+    const risposta = risposte[Math.min(richieste.push(msg), risposte.length) - 1];
+    return risposta instanceof Error ? Promise.reject(risposta) : Promise.resolve({
+      nome: "Mario", anno: msg.anno, anni: [2026, 2025, 2024], entita: {}, aggiornamento: risposta,
+    });
+  });
+  const attendi = () => new Promise((r) => setImmediate(r));
+  const avanza = async (secondi) => {
+    ora += secondi * 1000;
+    for (const [n, t] of [...timer]) {
+      if (t.alle <= ora) { timer.delete(n); t.funzione(); }
+    }
+    await attendi();
+  };
+  card.setConfig({ anno_scolastico: "25/26" });
+  card.hass = hass;
+  await attendi();
+  return { card, hass, timer, richieste, avanza, attendi };
+}
+
+const FRESCO = { stato: "ok", ultimo: "2026-12-22T09:05:00+01:00", riprova_tra: 0, scade_tra: 1800 };
+const NON_ATTUALI = /non sono aggiornati\. Ultimo aggiornamento riuscito: 22\/12\/2026 alle 09:05/;
+
+test("a year on demand is requested again when its cache expires", async () => {
+  const { card, hass, timer, richieste, avanza } = await cardConCache([FRESCO]);
+  card.hass = { ...hass };
+  assert.equal(timer.size, 1);
+  await avanza(1800);
+  assert.equal(richieste.length, 1);
+  await avanza(1);
+  assert.equal(richieste.length, 2);
+  assert.equal(richieste[1].anno, 2025);
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /Caricamento anno|non sono aggiornati/);
+  assert.equal(timer.size, 1);
+});
+
+test("a cache near its expiry is requested again after the remaining time", async () => {
+  for (const resto of [5, 0]) {
+    const { richieste, avanza } = await cardConCache([{ ...FRESCO, scade_tra: resto }, FRESCO]);
+    await avanza(resto);
+    assert.equal(richieste.length, 1);
+    await avanza(1);
+    assert.equal(richieste.length, 2);
+  }
+});
+
+test("a failed request at cache expiry keeps the data and uses the pause", async () => {
+  const temporaneo = Object.assign(new Error("Riprova."), {
+    code: "anno_errore_temporaneo",
+    translation_placeholders: { riprova_tra: "120" },
+  });
+  const rete = new Error("connection lost");
+  for (const [errore, pausa] of [[temporaneo, 120], [rete, 300]]) {
+    const { card, hass, timer, richieste, avanza } =
+      await cardConCache([FRESCO, errore, errore, FRESCO]);
+    await avanza(1801);
+    assert.match(card.shadowRoot.innerHTML, NON_ATTUALI);
+    assert.doesNotMatch(card.shadowRoot.innerHTML, /Caricamento anno|Dati dell'anno non disponibili/);
+    card.hass = { ...hass };
+    await avanza(pausa);
+    assert.equal(richieste.length, 2);
+    assert.equal(timer.size, 1);
+    await avanza(1);
+    assert.equal(richieste.length, 3);
+    assert.match(card.shadowRoot.innerHTML, NON_ATTUALI);
+    await avanza(pausa + 1);
+    assert.equal(richieste.length, 4);
+    assert.doesNotMatch(card.shadowRoot.innerHTML, /non sono aggiornati/);
+  }
+});
+
+test("a change of year or account replaces the cache timer", async () => {
+  const anno = await cardConCache([FRESCO, { ...FRESCO, scade_tra: 3000 }]);
+  anno.card._annoUtente = 2024;
+  anno.card._impronta = null;
+  anno.card.hass = { ...anno.hass };
+  await anno.attendi();
+  assert.equal(anno.timer.size, 1);
+  await anno.avanza(1801);
+  assert.equal(anno.richieste.length, 2);
+  await anno.avanza(1200);
+  assert.equal(anno.richieste[2].anno, 2024);
+
+  const account = await cardConCache([FRESCO, { stato: "ok", riprova_tra: 0 }]);
+  account.card.setConfig({ anno_scolastico: "25/26", account: "mario" });
+  await account.attendi();
+  assert.equal(account.richieste.length, 2);
+  assert.equal(account.timer.size, 0);
+});
+
+test("a card that returns to the page requests an expired cache again", async () => {
+  const { card, timer, richieste, avanza } = await cardConCache([FRESCO]);
+  card.disconnectedCallback();
+  assert.equal(timer.size, 0);
+  await avanza(4000);
+  assert.equal(richieste.length, 1);
+  card.connectedCallback();
+  assert.equal(timer.size, 1);
+  await avanza(0);
+  assert.equal(richieste.length, 2);
 });
 
 /** Fixed-year card without a local sensor of that year. The first request fails. */

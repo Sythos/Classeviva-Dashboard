@@ -24,6 +24,8 @@ You can also use the [My Home Assistant link](https://my.home-assistant.io/redir
 5. Keep the year set to **Ultimo** to use the latest school year that ClasseViva lists. The integration reads the grades to find if that year has started. If ClasseViva rejects this request, the integration can use the previous year. **Ultimo** is an integration setting. It is different from **Automatico** in the card menu. **Automatico** selects the year of today's date, or the latest year in the menu. See [Choose a school year](../guide/school-year.md). You can change the year later.
 6. Keep the server set to **web.spaggiari.eu**. For a school in San Marino, select **web.spaggiari.sm**. No test with a real account confirms the `.sm` server. You can change the server later.
 
+    If you change the server, the integration creates new entities and a separate grade history. The old entities stay without data. Delete them. Then check the entity IDs in your dashboards and automations.
+
     Each configuration uses only one server. It does not read the data of the `.eu` portal and the `.sm` portal together. The selected server gives the data of that portal only. The selection does not change with the student. The portals do not merge.
 
     If the students use different portals, add the integration one time for each portal. Use the account of that portal and select the correct server in each configuration.

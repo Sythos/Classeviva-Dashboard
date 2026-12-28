@@ -61,6 +61,20 @@ BASE_HOST = "web.spaggiari.eu"
 # L'elenco e' chiuso: utente e password non vanno mai a un indirizzo scritto a mano.
 SERVERS = (BASE_HOST, "web.spaggiari.sm")
 
+
+def suffisso_server(server: str) -> str:
+    """Marker of the portal server in the identity keys.
+
+    The default server has no marker: its saved keys do not change.
+    """
+    return "" if server == BASE_HOST else f"_{server.rsplit('.', 1)[-1]}"
+
+
+def radice_unica(student_id, anno: int | None, server: str) -> str:
+    """Root of the unique_id: student, fixed year and portal server."""
+    radice = f"{student_id}_{anno}" if anno is not None else str(student_id)
+    return radice + suffisso_server(server)
+
 # Il portale WEB legacy (voti) rifiuta gli header dell'app: serve un UA da browser.
 WEB_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:154.0) Gecko/20100101 Firefox/154.0"

@@ -59,6 +59,7 @@ class _Coordinatore:
 
     def __init__(self, nome):
         self.nome = nome
+        self.id_unico = "1" if nome.startswith("A") else "2"
         self.data = {
             "noticeboard": [{"pubId": "7", "evtCode": "CF", "cntTitle": nome,
                              "pubDT": "2026-11-01", "attachments": []}],
@@ -144,7 +145,7 @@ def _carica():
         async_response=lambda funzione: funzione,
         async_register_command=lambda hass, funzione: None,
     )
-    for nome in ("coordinator", "sensor", "talks"):
+    for nome in ("coordinator", "migration", "sensor", "talks"):
         stub[f"{_PKG}.{nome}"] = mock.MagicMock()
     stub[f"{_PKG}.coordinator"].CvvDashboardCoordinator = _Coordinatore
     moduli = {}
@@ -409,6 +410,11 @@ class ReadNoteCommandTests(unittest.TestCase):
     def test_unknown_entity_is_refused(self):
         self.assertEqual(self._chiama("admin", "sensor.altro"), "entity_not_found")
 
+    def test_an_entity_of_an_earlier_server_gets_no_data(self):
+        self.hass.coord_a.id_unico = "1_sm"
+        self.assertEqual(self._chiama("admin", "sensor.a_note"), "entity_not_found")
+        self.hass.coord_a.async_leggi_nota.assert_not_called()
+
 
 class _RegistroCard(_Registro):
     """Entity registry with every sensor that the card data command checks."""
@@ -504,6 +510,25 @@ class CardDataYearTests(unittest.TestCase):
             connessione.send_error.call_args.kwargs["translation_placeholders"],
             {"riprova_tra": "120"},
         )
+
+    def test_only_a_year_on_demand_gets_the_cache_expiry(self):
+        self.hass.coord_b_anno.successo_a = 1000
+        connessione = mock.Mock()
+        connessione.user = self.utenti["lettore_b"]
+        connessione.user.id = "lettore_b"
+        for anno, atteso in ((2025, 1700), (2026, None)):
+            with self.subTest(anno=anno), \
+                 mock.patch.object(self.modulo.er, "async_get", lambda hass: self.registro), \
+                 mock.patch.object(self.modulo, "anno_effettivo", lambda c: 2026), \
+                 mock.patch.object(self.modulo, "CACHE_ANNO_SECONDI", 1800), \
+                 mock.patch.object(self.modulo.time, "monotonic", return_value=1100), \
+                 mock.patch.object(
+                     self.modulo, "card_data", lambda c, chiave: {"aggiornamento": {}}
+                 ):
+                messaggio = {"id": 1, "entity_id": "sensor.b_voti", "anno": anno}
+                _run(self.modulo._ws_dati_card(self.hass, connessione, messaggio))
+                risposta = connessione.send_result.call_args.args[1]
+                self.assertEqual(risposta["aggiornamento"].get("scade_tra"), atteso)
 
 
 class ServiceTests(unittest.TestCase):

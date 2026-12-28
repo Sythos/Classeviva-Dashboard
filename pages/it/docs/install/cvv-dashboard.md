@@ -24,6 +24,8 @@ Puoi anche usare il [collegamento My Home Assistant](https://my.home-assistant.i
 5. Lascia l'anno su **Ultimo** per usare l'ultimo anno scolastico che ClasseViva elenca. L'integrazione legge i voti per capire se quell'anno è iniziato. Se ClasseViva rifiuta questa richiesta, l'integrazione può usare l'anno precedente. **Ultimo** è un'impostazione dell'integrazione. È diversa da **Automatico** nel menu della card. **Automatico** seleziona l'anno della data di oggi, oppure l'ultimo anno del menu. Vedi [Scegli l'anno scolastico](../guide/school-year.md). Potrai cambiare l'anno dopo.
 6. Lascia il server su **web.spaggiari.eu**. Per una scuola di San Marino, seleziona **web.spaggiari.sm**. Il server `.sm` non è ancora stato provato con un account reale. Potrai cambiare il server dopo.
 
+    Se cambi il server, l'integrazione crea entità nuove e uno storico separato dei voti. Le entità vecchie restano senza dati. Eliminale. Poi controlla gli ID delle entità nelle dashboard e nelle automazioni.
+
     Ogni configurazione usa un solo server. Non legge insieme i dati del portale `.eu` e del portale `.sm`. Il server scelto rende disponibili solo i dati di quel portale. La scelta non cambia in base allo studente. I portali non si uniscono.
 
     Se gli studenti usano portali diversi, aggiungi l'integrazione una volta per ogni portale. Usa l'account di quel portale e scegli il server giusto in ogni configurazione.

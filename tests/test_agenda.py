@@ -261,6 +261,14 @@ class NewPortalAgendaTests(unittest.TestCase):
         with self.assertLogs(web._LOGGER, "WARNING"):
             risultato, _ = _leggi_nuova({"agenda": [dict(ANNOTAZIONE, notes=5), ANNOTAZIONE]})
         self.assertEqual(risultato["agenda"], [ANNOTAZIONE])
+        self.assertEqual(risultato["stato"], "errore")
+        self.assertFalse(risultato["compiti_scartati"])
+
+    def test_invalid_homework_row_is_reported(self):
+        compito = dict(ANNOTAZIONE, evtCode="AGHW", evtDatetimeBegin="abc", evtDate=None)
+        with self.assertLogs(web._LOGGER, "WARNING"):
+            risultato, _ = _leggi_nuova({"agenda": [compito, ANNOTAZIONE]})
+        self.assertTrue(risultato["compiti_scartati"])
 
 
 DATE_NON_VALIDE = (
@@ -371,7 +379,8 @@ class AgendaDateTests(unittest.TestCase):
         righe += [dict(EVENTO, id="a", start=5), dict(EVENTO, id="b", end="2026-02-30")]
         with self.assertLogs(web._LOGGER, "WARNING"):
             risultato = _leggi_http(200, righe)
-        self.assertEqual(risultato["stato"], "ok")
+        self.assertEqual(risultato["stato"], "errore")
+        self.assertFalse(risultato["compiti_scartati"])
         self.assertEqual([e["evtId"] for e in risultato["agenda"]], ["b"])
         self.assertEqual(risultato["agenda"][0]["evtDatetimeEnd"], EVENTO["start"][:10])
 
@@ -587,6 +596,10 @@ class HomeworkRowTests(unittest.TestCase):
     def test_mixed_response_keeps_the_valid_rows(self):
         with self.assertLogs(web._LOGGER, "WARNING"):
             risultato = _leggi_compiti({"items": [*RIGHE_NON_VALIDE, RIGA]})
+        self.assertEqual((risultato["stato"], risultato["compiti"]), ("errore", [RIGA]))
+
+    def test_complete_response_is_ok(self):
+        risultato = _leggi_compiti({"items": [RIGA]})
         self.assertEqual((risultato["stato"], risultato["compiti"]), ("ok", [RIGA]))
 
 
