@@ -1741,7 +1741,7 @@ test("a card that leaves the page stops the retry and starts it again on return"
 });
 
 /** Card of a year on demand with a fake clock. Each answer is a status or an error. */
-async function cardConOrologio(risposte) {
+async function cardConCache(risposte) {
   const { contesto, definiti } = nuovoContesto();
   const timer = new Map();
   let id = 0;
@@ -1776,7 +1776,7 @@ const FRESCO = { stato: "ok", ultimo: "2026-12-22T09:05:00+01:00", riprova_tra: 
 const NON_ATTUALI = /non sono aggiornati\. Ultimo aggiornamento riuscito: 22\/12\/2026 alle 09:05/;
 
 test("a year on demand is requested again when its cache expires", async () => {
-  const { card, hass, timer, richieste, avanza } = await cardConOrologio([FRESCO]);
+  const { card, hass, timer, richieste, avanza } = await cardConCache([FRESCO]);
   card.hass = { ...hass };
   assert.equal(timer.size, 1);
   await avanza(1800);
@@ -1790,7 +1790,7 @@ test("a year on demand is requested again when its cache expires", async () => {
 
 test("a cache near its expiry is requested again after the remaining time", async () => {
   for (const resto of [5, 0]) {
-    const { richieste, avanza } = await cardConOrologio([{ ...FRESCO, scade_tra: resto }, FRESCO]);
+    const { richieste, avanza } = await cardConCache([{ ...FRESCO, scade_tra: resto }, FRESCO]);
     await avanza(resto);
     assert.equal(richieste.length, 1);
     await avanza(1);
@@ -1806,7 +1806,7 @@ test("a failed request at cache expiry keeps the data and uses the pause", async
   const rete = new Error("connection lost");
   for (const [errore, pausa] of [[temporaneo, 120], [rete, 300]]) {
     const { card, hass, timer, richieste, avanza } =
-      await cardConOrologio([FRESCO, errore, errore, FRESCO]);
+      await cardConCache([FRESCO, errore, errore, FRESCO]);
     await avanza(1801);
     assert.match(card.shadowRoot.innerHTML, NON_ATTUALI);
     assert.doesNotMatch(card.shadowRoot.innerHTML, /Caricamento anno|Dati dell'anno non disponibili/);
@@ -1824,7 +1824,7 @@ test("a failed request at cache expiry keeps the data and uses the pause", async
 });
 
 test("a change of year or account replaces the cache timer", async () => {
-  const anno = await cardConOrologio([FRESCO, { ...FRESCO, scade_tra: 3000 }]);
+  const anno = await cardConCache([FRESCO, { ...FRESCO, scade_tra: 3000 }]);
   anno.card._annoUtente = 2024;
   anno.card._impronta = null;
   anno.card.hass = { ...anno.hass };
@@ -1835,7 +1835,7 @@ test("a change of year or account replaces the cache timer", async () => {
   await anno.avanza(1200);
   assert.equal(anno.richieste[2].anno, 2024);
 
-  const account = await cardConOrologio([FRESCO, { stato: "ok", riprova_tra: 0 }]);
+  const account = await cardConCache([FRESCO, { stato: "ok", riprova_tra: 0 }]);
   account.card.setConfig({ anno_scolastico: "25/26", account: "mario" });
   await account.attendi();
   assert.equal(account.richieste.length, 2);
@@ -1843,7 +1843,7 @@ test("a change of year or account replaces the cache timer", async () => {
 });
 
 test("a card that returns to the page requests an expired cache again", async () => {
-  const { card, timer, richieste, avanza } = await cardConOrologio([FRESCO]);
+  const { card, timer, richieste, avanza } = await cardConCache([FRESCO]);
   card.disconnectedCallback();
   assert.equal(timer.size, 0);
   await avanza(4000);
