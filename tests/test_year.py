@@ -495,6 +495,33 @@ class StaleStatusTests(unittest.TestCase):
         account.aggiorna()
         self._verifica_stati(account, "ok", "ok")
 
+    def test_failed_agenda_read_keeps_the_homework_warning(self):
+        account = self._account()
+        compito = dict(self.EVENTO, id=2, start="abc", tipo="compiti")
+        account.pagine[(NOW, "agenda")] = [self.EVENTO, compito]
+        with self.assertLogs(level="WARNING"):
+            account.aggiorna()
+        del account.pagine[(NOW, "agenda")]
+        for _ in range(2):
+            account.aggiorna()
+            self.assertEqual(len(account.coordinator.data["agenda"]), 1)
+            self._verifica_stati(account, "conservato", "errore")
+        account.pagine[(NOW, "agenda")] = [self.EVENTO]
+        account.aggiorna()
+        self._verifica_stati(account, "ok", "ok")
+
+    def test_failed_read_keeps_the_homework_warning_without_rows(self):
+        account = self._account()
+        account.risposte[(NOW, "agenda")] = (200, {"agenda": [None]})
+        account.pagine[(NOW, "agenda")] = []
+        account.pagine[(OLD, "agenda")] = []
+        with self.assertLogs(level="WARNING"):
+            account.aggiorna()
+        account.risposte[(NOW, "agenda")] = (500, {})
+        del account.pagine[(NOW, "agenda")]
+        account.aggiorna()
+        self._verifica_stati(account, "errore", "errore")
+
     def test_partial_rest_rows_with_an_empty_web_read(self):
         buona = {"evtCode": "AGNT", "evtDatetimeBegin": "2026-10-09T08:00:00"}
         for righe in ([buona, None], [None]):

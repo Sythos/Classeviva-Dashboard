@@ -607,6 +607,12 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         errori = ("errore", "errore_dati")
         # i dati di un altro anno scolastico non si portano in quello nuovo
         altro_anno = vecchi.get("anno_dati") not in (None, data.get("anno_dati"))
+        # A removed homework row stays a problem until a complete Agenda read.
+        if not altro_anno and data.get("agenda_stato") == "errore":
+            data["agenda_compiti_incompleti"] = bool(
+                data.get("agenda_compiti_incompleti")
+                or vecchi.get("agenda_compiti_incompleti")
+            )
         for chiave in self._SEZIONI:
             if chiave == "lezioni":
                 # le lezioni hanno un anno proprio, che puo' differire da anno_dati
