@@ -14,6 +14,8 @@ Each section has the version number and the date of the release.
 - The student panel now shows two students with the same first name.
   The card uses the device to keep the data of each account apart.
 - The `account` option of the card also accepts a device ID.
+- The school year now changes at midnight of 1 September in the Home Assistant time zone.
+  The time zone of the host process has no effect on the setup list or on the Agenda dates.
 - When the card data command is not available, the card now uses only sensors of the selected account and year.
   A section without the year attribute, such as Bacheca or Colloqui, shows as not available.
 - Agenda and Compiti now show a warning when the integration removes an invalid row.

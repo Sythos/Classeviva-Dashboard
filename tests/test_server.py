@@ -6,6 +6,7 @@
 # The real code runs. Home Assistant, voluptuous and aiohttp are replaced by small stubs.
 # Run: python -m unittest discover -s tests
 import asyncio
+import datetime
 import importlib.util
 import json
 import pathlib
@@ -71,7 +72,10 @@ def _carica():
     config_entries = _modulo(
         "homeassistant.config_entries", ConfigFlow=_ConfigFlow, OptionsFlow=_OptionsFlow
     )
+    dt = _modulo("homeassistant.util.dt", now=lambda: datetime.datetime(2026, 12, 11))
     stub = {
+        "homeassistant.util": _modulo("homeassistant.util", dt=dt),
+        "homeassistant.util.dt": dt,
         "aiohttp": _modulo("aiohttp", ClientError=OSError, ClientSession=object),
         "voluptuous": _modulo(
             "voluptuous",
@@ -226,6 +230,15 @@ class FlowTests(unittest.TestCase):
         selettore = schema[(const.CONF_SERVER, EU)]
         self.assertEqual(selettore.config["options"], [EU, SM])
         self.assertNotIn("custom_value", selettore.config)
+
+    def test_year_list_follows_the_home_assistant_date(self):
+        for adesso, primo in (
+            (datetime.datetime(2026, 9, 1, 0, 30), "26/27"),
+            (datetime.datetime(2026, 8, 31, 23, 30), "25/26"),
+        ):
+            orologio = types.SimpleNamespace(now=lambda adesso=adesso: adesso)
+            with self.subTest(adesso=adesso), mock.patch.object(flusso, "dt_util", orologio):
+                self.assertEqual(flusso._anni_disponibili()[1], primo)
 
     def test_setup_stores_the_selected_server(self):
         self.assertEqual(self._setup()["data"][const.CONF_SERVER], EU)
