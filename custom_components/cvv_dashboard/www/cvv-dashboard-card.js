@@ -871,9 +871,9 @@ class CvvDashboardCard extends HTMLElement {
     this._entitaCard = scelto.entity.entity_id;
     // year of the displayed data, sent with the link request when it is not the configured one
     this._annoLink = scelto.remoto ? scelto.anno : null;
-    const impronta = scelto.daConfermare
-      ? `conferma:${scelto.entity.entity_id}:${scelto.anno}`
-      : `${scelto.entity.entity_id}:${scelto.anno}:${scelto.remoto ? "r" : "i"}:${this._improntaStati(scelto.entity)}`;
+    // The states are also part of a confirmation: the fallback draws them.
+    const modo = scelto.daConfermare ? "c" : scelto.remoto ? "r" : "i";
+    const impronta = `${scelto.entity.entity_id}:${scelto.anno}:${modo}:${this._improntaStati(scelto.entity)}`;
     if (impronta === this._impronta || impronta === this._richiesta) return;
     this._impronta = impronta;
     this._richiesta = impronta;
@@ -950,7 +950,7 @@ class CvvDashboardCard extends HTMLElement {
       this._aggiornamento = null;
       if (err && err.code === "unknown_command") {
         if (!this._config.anno_scolastico) {
-          this._datiEntita = this._entita();
+          this._datiEntita = this._entitaAnno(scelto.anno, scelto.entity);
           this._disegna(this._datiEntita);
         } else {
           this._mostraMessaggio("La selezione dell'anno scolastico richiede l'integrazione CVV Dashboard.");
@@ -1164,6 +1164,50 @@ class CvvDashboardCard extends HTMLElement {
       return undefined;
     };
 
+    return {
+      media: cerca("media", cfg.media),
+      voti: cerca("voti", cfg.voti),
+      bacheca: cerca("bacheca", cfg.bacheca),
+      agenda: cerca("agenda", cfg.agenda),
+      note: cerca("note", cfg.note),
+      scrutini: cerca("scrutini", cfg.scrutini),
+      colloqui: cerca("colloqui", cfg.colloqui),
+      assenze: cerca("assenze_e_ritardi", cfg.assenze),
+    };
+  }
+
+  /**
+   * Sensors of the fallback without the card data command. Only the year attribute
+   * proves the school year. A sensor without this proof, or of another account, stays out.
+   */
+  _entitaAnno(anno, riferimento) {
+    const cfg = this._config || {};
+    const stati = (this._hass && this._hass.states) || {};
+    const filtro = String(cfg.account || cfg.studente || "").toLowerCase();
+    const idRif = riferimento.entity_id;
+    const account = studenteDaId(idRif) || filtro;
+    const dispositivo = (id) => (((this._hass && this._hass.entities) || {})[id] || {}).device_id;
+    const stessoAccount = (id) => {
+      if (id === idRif) return true;
+      const studente = studenteDaId(id);
+      if (studente && account) return studente === account;
+      const disp = dispositivo(id);
+      return Boolean(disp) && disp === dispositivo(idRif);
+    };
+    // Sorted ids: the order of the states does not change the result.
+    const ids = Object.keys(stati).sort();
+    // Without a configured account, more than one account makes the selection uncertain.
+    const incerto = !filtro && !cfg.voti &&
+      ids.some((id) => sensoreDiTipo(id, "voti") && !stessoAccount(id));
+    const valido = (id) => Boolean(stati[id]) && stessoAccount(id) &&
+      annoInizio(stati[id].attributes && stati[id].attributes.anno) === anno;
+    const cerca = (tipo, esplicita) => {
+      if (incerto) return undefined;
+      const id = esplicita
+        ? [esplicita].find(valido)
+        : ids.find((chiave) => sensoreDiTipo(chiave, tipo) && valido(chiave));
+      return id ? stati[id] : undefined;
+    };
     return {
       media: cerca("media", cfg.media),
       voti: cerca("voti", cfg.voti),
