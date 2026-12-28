@@ -11,6 +11,7 @@ Each section has the version number and the date of the release.
   A sensor update is not necessary.
 - Agenda and Compiti now show a warning when the integration removes an invalid row.
   The valid rows stay visible.
+- The release workflow now publishes the archive only after all validation checks pass for the tag commit.
 
 ## 0.4.25 - 2026-12-24
 
