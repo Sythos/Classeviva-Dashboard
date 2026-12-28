@@ -118,6 +118,17 @@ def _compito_agenda(voce: dict) -> bool:
     return str(voce.get("tipo") or "").lower() == TIPO_COMPITI or voce.get("evtCode") == "AGHW"
 
 
+def compiti_scartati(lette: list, usate: list) -> bool:
+    """True if a reader removed an Agenda row that can be homework.
+
+    The type of a row that is not an object is not known: it can be homework.
+    """
+    def conta(righe):
+        return sum(not isinstance(v, dict) or _compito_agenda(v) for v in righe)
+
+    return conta(lette) > conta(usate)
+
+
 def normalizza(
     compiti: list[dict] | None,
     agenda: list[dict] | None = None,

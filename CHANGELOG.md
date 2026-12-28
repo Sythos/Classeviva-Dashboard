@@ -11,6 +11,8 @@ Each section has the version number and the date of the release.
   A sensor update is not necessary.
 - The school year now changes at midnight of 1 September in the Home Assistant time zone.
   The time zone of the host process has no effect on the setup list or on the Agenda dates.
+- Agenda and Compiti now show a warning when the integration removes an invalid row.
+  The valid rows stay visible.
 
 ## 0.4.25 - 2026-12-24
 
