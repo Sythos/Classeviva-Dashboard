@@ -42,6 +42,8 @@ Compiti ha una regola separata. Per ogni anno scolastico mostra solo i compiti c
 
 Agenda mostra gli eventi dell'Agenda di ClasseViva e i compiti del portale famiglia. Ogni compito compare una sola volta. Per un anno concluso, Agenda mostra anche i compiti precedenti che l'integrazione riesce a leggere.
 
+Una card aperta mostra la nuova data dopo la mezzanotte nel fuso orario di Home Assistant. Può servire un minuto. Non è necessario un aggiornamento dei sensori.
+
 La card Agenda e i calendari di Home Assistant usano la stessa data e ora locale:
 
 - Un orario con un offset di fuso orario passa al fuso orario di Home Assistant.

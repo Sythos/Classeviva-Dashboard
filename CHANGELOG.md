@@ -3,6 +3,13 @@
 All important changes to this project are in this file.
 Each section has the version number and the date of the release.
 
+## Unreleased
+
+### Fixed
+
+- An open card now shows the new date in Agenda and Compiti after local midnight.
+  A sensor update is not necessary.
+
 ## 0.4.25 - 2026-12-24
 
 ### Changed

@@ -42,6 +42,8 @@ Compiti has a separate rule. For each school year, it shows only the homework da
 
 Agenda shows the events from the ClasseViva Agenda and the homework of the family portal. Each homework appears one time. For a completed year, Agenda also shows the earlier homework that the integration can read.
 
+An open card shows the new date after midnight in the time zone of Home Assistant. This can take one minute. A sensor update is not necessary.
+
 The Agenda card and the Home Assistant calendars use the same local date and time:
 
 - A time with a time zone offset changes to the time zone of Home Assistant.
