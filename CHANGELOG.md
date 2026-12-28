@@ -5,13 +5,16 @@ Each section has the version number and the date of the release.
 
 ## Unreleased
 
+### Changed
+
+- Each tab of the card now has a clear name for screen readers at every width.
+- The tabs now show the selected view to assistive technology.
+- The arrow keys, Home, and End now move between the tabs. The focus stays on the selected tab.
+
 ### Fixed
 
 - An open card now shows the new date in Agenda and Compiti after local midnight.
   A sensor update is not necessary.
-- Each tab of the card now has a clear name for screen readers at every width.
-- The tabs now show the selected view to assistive technology.
-- The arrow keys, Home, and End now move between the tabs. The focus stays on the selected tab.
 - Agenda and Compiti now show a warning when the integration removes an invalid row.
   The valid rows stay visible.
 
