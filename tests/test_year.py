@@ -603,6 +603,30 @@ class SharedFirstReadTests(unittest.TestCase):
         self.assertIsNot(base, self._tracker(self._coordinator(hass), 2025))
         self.assertIsNot(base, self._tracker(self._coordinator(hass, "2"), 2026))
 
+    def test_equal_student_numbers_on_two_servers_use_separate_stores(self):
+        hass = types.SimpleNamespace(data={})
+        nomi = []
+
+        def archivio(hass, versione, nome):
+            nomi.append(nome)
+            return mock.AsyncMock()
+
+        identita = []
+        with mock.patch.object(_MODULI["coordinator"], "Store", archivio):
+            for server in ("web.spaggiari.eu", "web.spaggiari.sm"):
+                c = self._coordinator(hass)
+                c.api.server = server
+                identita.append(c.id_unico)
+                asyncio.run(c._segna_prima_lettura(
+                    {"voti": [{"evento_id": "1"}], "voti_fonte": "web", "grades_year": 2026}
+                ))
+        ambito = _MODULI["first_read"].chiave_ambito("1", 2026)
+        self.assertEqual(identita, ["1", "1_sm"])
+        self.assertEqual(
+            nomi,
+            [f"cvv_dashboard.first_read_{ambito}", f"cvv_dashboard.first_read_{ambito}_sm"],
+        )
+
 
 class Login422Tests(unittest.TestCase):
     def setUp(self):

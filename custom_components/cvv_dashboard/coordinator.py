@@ -62,6 +62,8 @@ from .const import (
     PAUSA_422,
     TOLLERANZA_422,
     UPDATE_MINUTES,
+    radice_unica,
+    suffisso_server,
 )
 from .dates import in_school_year
 from .first_read import STORE_VERSION, PrimaLettura, chiave_ambito
@@ -218,8 +220,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
     @property
     def id_unico(self) -> str:
         """Radice degli unique_id: distingue le istanze con anni diversi."""
-        base = self.api.student_id or "unknown"
-        return f"{base}_{self.anno}" if self.anno is not None else base
+        return radice_unica(self.api.student_id or "unknown", self.anno, self.api.server)
 
     def attesa_riprova(self) -> int:
         """Secondi di pausa che restano dopo un aggiornamento fallito."""
@@ -912,20 +913,23 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             await prima.async_aggiorna(data["voti"], dt_util.now().date().isoformat())
 
     def _prima_lettura(self, anno: int | None) -> PrimaLettura | None:
-        """Return the first-read tracker of the student and the school year."""
+        """Return the first-read tracker of the server, student and school year."""
         studente = self.api.student_id
         if anno is None or not studente:
             return None
         ambito = chiave_ambito(str(studente), anno)
+        # The server marker is only in the name of the store: the grade keys
+        # inside the store do not change.
+        nome = ambito + suffisso_server(self.api.server)
         # One tracker for each scope in hass.data: every coordinator of the
         # scope shares it, so no coordinator keeps a stale copy of the store.
         registro: dict[str, PrimaLettura] = self.hass.data.setdefault(
             f"{DOMAIN}_prima_lettura", {}
         )
-        prima = registro.get(ambito)
+        prima = registro.get(nome)
         if prima is None:
-            archivio = Store(self.hass, STORE_VERSION, f"{DOMAIN}.first_read_{ambito}")
-            prima = registro[ambito] = PrimaLettura(archivio, ambito)
+            archivio = Store(self.hass, STORE_VERSION, f"{DOMAIN}.first_read_{nome}")
+            prima = registro[nome] = PrimaLettura(archivio, ambito)
         return prima
 
     async def _aggiungi_agenda_web(self, data: dict) -> None:

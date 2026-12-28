@@ -59,6 +59,7 @@ class _Coordinatore:
 
     def __init__(self, nome):
         self.nome = nome
+        self.id_unico = "1" if nome.startswith("A") else "2"
         self.data = {
             "noticeboard": [{"pubId": "7", "evtCode": "CF", "cntTitle": nome,
                              "pubDT": "2026-11-01", "attachments": []}],
@@ -144,7 +145,7 @@ def _carica():
         async_response=lambda funzione: funzione,
         async_register_command=lambda hass, funzione: None,
     )
-    for nome in ("coordinator", "sensor", "talks"):
+    for nome in ("coordinator", "migration", "sensor", "talks"):
         stub[f"{_PKG}.{nome}"] = mock.MagicMock()
     stub[f"{_PKG}.coordinator"].CvvDashboardCoordinator = _Coordinatore
     moduli = {}
@@ -408,6 +409,11 @@ class ReadNoteCommandTests(unittest.TestCase):
 
     def test_unknown_entity_is_refused(self):
         self.assertEqual(self._chiama("admin", "sensor.altro"), "entity_not_found")
+
+    def test_an_entity_of_an_earlier_server_gets_no_data(self):
+        self.hass.coord_a.id_unico = "1_sm"
+        self.assertEqual(self._chiama("admin", "sensor.a_note"), "entity_not_found")
+        self.hass.coord_a.async_leggi_nota.assert_not_called()
 
 
 class _RegistroCard(_Registro):

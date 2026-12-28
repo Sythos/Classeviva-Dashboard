@@ -58,6 +58,7 @@ from .const import (
 )
 from .coordinator import CvvDashboardCoordinator, _rimuovi_timer_422
 from .download import CvvDashboardDownloadView
+from .migration import async_migra_server
 from .sensor import _in_school_year, anno_effettivo, card_data
 from .talks import link_prenotato, messaggi_prenotato
 
@@ -234,6 +235,11 @@ def _coordinatori(hass: HomeAssistant) -> dict[str, CvvDashboardCoordinator]:
     }
 
 
+def _entita_attuale(entity, coordinator: CvvDashboardCoordinator) -> bool:
+    """False for an entity that stays from an earlier portal server."""
+    return entity.unique_id.endswith(f"_{coordinator.id_unico}")
+
+
 @websocket_api.websocket_command(
     {
         vol.Required("type"): WS_CARD_DATA,
@@ -291,6 +297,9 @@ async def _ws_dati_card(hass: HomeAssistant, connection, msg: dict) -> None:
     coordinator = _coordinatori(hass).get(entity.config_entry_id)
     if coordinator is None or coordinator.data is None:
         connection.send_error(msg["id"], "entry_not_loaded", "Dati ClasseViva non disponibili.")
+        return
+    if not _entita_attuale(entity, coordinator):
+        connection.send_error(msg["id"], "entity_not_found", "Entita ClasseViva non trovata.")
         return
 
     anno = msg.get("anno")
@@ -361,6 +370,9 @@ async def _ws_link_colloquio(hass: HomeAssistant, connection, msg: dict) -> None
     coordinator = _coordinatori(hass).get(entity.config_entry_id)
     if coordinator is None or coordinator.data is None:
         connection.send_error(msg["id"], "entry_not_loaded", "Dati ClasseViva non disponibili.")
+        return
+    if not _entita_attuale(entity, coordinator):
+        connection.send_error(msg["id"], "entity_not_found", "Entita ClasseViva non trovata.")
         return
     dati = coordinator.data
     anno = msg.get("anno")
@@ -492,6 +504,9 @@ async def _ws_leggi_nota(hass: HomeAssistant, connection, msg: dict) -> None:
     coordinator = _coordinatori(hass).get(entity.config_entry_id)
     if coordinator is None or coordinator.data is None:
         connection.send_error(msg["id"], "entry_not_loaded", "Dati ClasseViva non disponibili.")
+        return
+    if not _entita_attuale(entity, coordinator):
+        connection.send_error(msg["id"], "entity_not_found", "Entita ClasseViva non trovata.")
         return
     anno = msg.get("anno")
     if anno is not None and anno != anno_effettivo(coordinator):
@@ -696,6 +711,8 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         }
         hass.config_entries.async_update_entry(entry, data=nuovi, version=2)
         _LOGGER.debug("Config entry %s migrata alla versione 2", entry.entry_id)
+    if entry.version == 2 and entry.minor_version < 2:
+        return await async_migra_server(hass, entry)
     return True
 
 
