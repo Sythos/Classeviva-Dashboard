@@ -783,7 +783,14 @@ class CvvDashboardCard extends HTMLElement {
     this._riprovaAlle = null;
   }
 
-  /** Dopo la pausa del server richiede di nuovo i dati: un anno su richiesta non ha sensori. */
+  /** New request after the retry pause or the cache expiry that the server gives, in seconds. */
+  _richiediTra(secondi) {
+    // one second more: the server time must be over
+    this._riprovaAlle = Date.now() + (secondi + 1) * 1000;
+    this._programmaRiprova();
+  }
+
+  /** Starts the timer of the next request: an on-demand year has no sensors. */
   _programmaRiprova() {
     this._fermaRiprova();
     if (this._riprovaAlle === null || this.isConnected === false) return;
@@ -826,6 +833,8 @@ class CvvDashboardCard extends HTMLElement {
     if (annoContesto !== this._annoContesto) {
       this._annoContesto = annoContesto;
       this._azzeraAperte();
+      // the data on screen belongs to the other year
+      this._ripresa = false;
     }
     if (!scelto) {
       this._annullaRichiesta();
@@ -871,6 +880,8 @@ class CvvDashboardCard extends HTMLElement {
     const idRichiesta = ++this._idRichiesta;
     this._fermaRiprova();
     this._riprovaAlle = null;
+    // a refresh of the data on screen: they stay also when the request fails
+    const rinnovo = this._ripresa && this._datiEntita !== null;
     if (!this._ripresa) {
       this._aggiornamento = null;
       this._datiEntita = null;
@@ -910,11 +921,9 @@ class CvvDashboardCard extends HTMLElement {
       }
       this._aggiornamento = risposta.aggiornamento || null;
       const attesa = this._aggiornamento && this._aggiornamento.riprova_tra;
-      if (attesa > 0) {
-        // un secondo in piu': la pausa del server deve essere finita
-        this._riprovaAlle = Date.now() + (attesa + 1) * 1000;
-        this._programmaRiprova();
-      }
+      // after a failure the retry pause, after a success the cache expiry of an on-demand year
+      const prossima = attesa > 0 ? attesa : this._aggiornamento && this._aggiornamento.scade_tra;
+      if (Number.isFinite(prossima)) this._richiediTra(prossima);
       this._datiEntita = { ...(risposta.entita || {}) };
       const esplicite = this._entita();
       for (const chiave of Object.keys(esplicite)) {
@@ -937,6 +946,7 @@ class CvvDashboardCard extends HTMLElement {
     }).catch((err) => {
       if (idRichiesta !== this._idRichiesta) return;
       this._richiesta = null;
+      const precedente = this._aggiornamento;
       this._aggiornamento = null;
       if (err && err.code === "unknown_command") {
         if (!this._config.anno_scolastico) {
@@ -953,12 +963,19 @@ class CvvDashboardCard extends HTMLElement {
         this._mostraMessaggio(err.message || "Anno scolastico non disponibile.", true);
         return;
       }
+      const pausa = Number(err && err.translation_placeholders && err.translation_placeholders.riprova_tra);
+      if (rinnovo) {
+        // l'impronta resta: a richiedere e' il timer
+        console.error("cvv-dashboard-card: impossibile aggiornare i dati dell'anno", err);
+        this._aggiornamento = { stato: "errore", ultimo: precedente && precedente.ultimo };
+        this._richiediTra(pausa >= 0 ? pausa : 300);
+        this._disegna(this._datiEntita);
+        return;
+      }
       if (err && err.code === "anno_errore_temporaneo") {
         // l'impronta resta: a richiedere e' il timer, alla fine della pausa del server
         this._datiEntita = null;
-        const attesa = Number(err.translation_placeholders && err.translation_placeholders.riprova_tra);
-        this._riprovaAlle = Date.now() + ((attesa >= 0 ? attesa : 300) + 1) * 1000;
-        this._programmaRiprova();
+        this._richiediTra(pausa >= 0 ? pausa : 300);
         this._mostraMessaggio(err.message || "Dati dell'anno non disponibili.", true);
         return;
       }
