@@ -1423,6 +1423,102 @@ test("an explicit sensor gives the data when the WebSocket command is not availa
   assert.equal(card._datiEntita.voti, sensore);
 });
 
+const TIPI_RIPIEGO = {
+  media: "media", voti: "voti", bacheca: "bacheca", agenda: "agenda", note: "note",
+  scrutini: "scrutini", colloqui: "colloqui", assenze: "assenze_e_ritardi",
+};
+
+/** Sensors of two years. Bacheca and Colloqui have no year attribute, as in the integration. */
+function statiDueAnni(studente = "mario") {
+  const stati = {};
+  for (const [suffisso, anno] of [["", "26/27"], ["_25_26", "25/26"]]) {
+    for (const tipo of Object.values(TIPI_RIPIEGO)) {
+      const id = `sensor.cvv_dashboard_${studente}${suffisso}_${tipo}`;
+      const senzaAnno = tipo === "bacheca" || tipo === "colloqui";
+      stati[id] = {
+        entity_id: id, state: "0", last_updated: "2026-10-01T10:00:00Z",
+        attributes: senzaAnno ? {} : { anno },
+      };
+    }
+  }
+  return stati;
+}
+
+const invertiti = (stati) => Object.fromEntries(Object.entries(stati).reverse());
+
+async function ripiego({ config = {}, salvato = null, stati }) {
+  const { contesto, definiti } = nuovoContesto();
+  contesto.localStorage.getItem = () => salvato;
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  card.setConfig(config);
+  const callWS = () => Promise.reject({ code: "unknown_command" });
+  card.hass = { states: stati, callWS };
+  await new Promise((r) => setImmediate(r));
+  return { card, callWS };
+}
+
+function idRipiego(card) {
+  return Object.fromEntries(Object.keys(TIPI_RIPIEGO)
+    .map((chiave) => [chiave, (card._datiEntita[chiave] || {}).entity_id]));
+}
+
+function idAttesi(suffisso, studente = "mario") {
+  return Object.fromEntries(Object.entries(TIPI_RIPIEGO).map(([chiave, tipo]) => [
+    chiave,
+    tipo === "bacheca" || tipo === "colloqui"
+      ? undefined : `sensor.cvv_dashboard_${studente}${suffisso}_${tipo}`,
+  ]));
+}
+
+test("the fallback uses the saved year, in each order of the sensors", async () => {
+  for (const stati of [statiDueAnni(), invertiti(statiDueAnni())]) {
+    const { card } = await ripiego({ salvato: "2025", stati });
+    assert.deepEqual(idRipiego(card), idAttesi("_25_26"));
+  }
+});
+
+test("the fallback uses the year that the user selects in the menu", async () => {
+  for (const stati of [statiDueAnni(), invertiti(statiDueAnni())]) {
+    const { card, callWS } = await ripiego({ stati });
+    assert.deepEqual(idRipiego(card), idAttesi(""));
+    card._annoUtente = 2025;
+    card.hass = { states: stati, callWS };
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(idRipiego(card), idAttesi("_25_26"));
+  }
+});
+
+test("the fallback shows no sensor for a selected year without a sensor", async () => {
+  const { card } = await ripiego({ salvato: "2023", stati: statiDueAnni() });
+  assert.deepEqual(Object.values(idRipiego(card)).filter(Boolean), []);
+});
+
+test("the fallback leaves a section empty when its year is not certain", async () => {
+  const stati = statiDueAnni();
+  delete stati["sensor.cvv_dashboard_mario_25_26_note"];
+  stati["sensor.cvv_dashboard_mario_25_26_media"].state = "unavailable";
+  stati["sensor.cvv_dashboard_mario_25_26_media"].attributes = {};
+  const { card } = await ripiego({
+    config: { scrutini: "sensor.cvv_dashboard_mario_scrutini" }, salvato: "2025", stati,
+  });
+  const trovati = idRipiego(card);
+  assert.equal(trovati.note, undefined);
+  assert.equal(trovati.media, undefined);
+  assert.equal(trovati.scrutini, undefined);
+  assert.equal(trovati.voti, "sensor.cvv_dashboard_mario_25_26_voti");
+});
+
+test("the fallback does not join two accounts", async () => {
+  const tutti = { ...statiDueAnni("anna"), ...statiDueAnni() };
+  for (const stati of [tutti, invertiti(tutti)]) {
+    const { card } = await ripiego({ config: { account: "mario" }, salvato: "2025", stati });
+    assert.deepEqual(idRipiego(card), idAttesi("_25_26"));
+    const senzaAccount = await ripiego({ salvato: "2025", stati });
+    assert.deepEqual(Object.values(idRipiego(senzaAccount.card)).filter(Boolean), []);
+  }
+});
+
 /** DOMParser minimo per i testi di prova: tag ben formati, attributi tra virgolette. */
 class ParserDiProva {
   parseFromString(sorgente) {
