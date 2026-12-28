@@ -1963,7 +1963,7 @@ async function cartaConAvviso({ anno = 2026 } = {}) {
   const card = new (definiti.get("cvv-dashboard-card"))();
   const bottone = (dataset) => ({
     dataset, textContent: "", closest: () => null,
-    addEventListener(tipo, funzione) { this.clic = funzione; },
+    addEventListener(tipo, funzione) { if (tipo === "click") this.clic = funzione; },
   });
   const filtro = bottone({ filtro: "nonlette" });
   const apri = bottone({});
@@ -2520,4 +2520,179 @@ test("a page that becomes visible again draws the new day", async () => {
   for (const funzione of c.pagina) funzione();
   assert.deepEqual(c.righe(), TRE_GIORNI.slice(2));
   assert.equal(c.richieste(), 1);
+});
+
+/** A card with tabs. Each draw makes new tab buttons and removes the focus, as a browser does. */
+function cartaConSchede({ config = {}, attributi = {} } = {}) {
+  const { contesto, definiti } = nuovoContesto();
+  const body = {};
+  contesto.document.body = body;
+  contesto.document.activeElement = body;
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const radice = card.shadowRoot;
+  let html = "";
+  let schede = [];
+  const fuochi = [];
+  Object.defineProperty(radice, "innerHTML", {
+    get: () => html,
+    set(valore) {
+      html = valore;
+      radice.activeElement = null;
+      contesto.document.activeElement = body;
+      schede = [...valore.matchAll(/<button type="button" class="tab [^>]*?data-vista="(\w+)"/g)].map(([, vista]) => ({
+        dataset: { vista },
+        ascolti: {},
+        addEventListener(tipo, funzione) { this.ascolti[tipo] = funzione; },
+        focus(opzioni) {
+          radice.activeElement = this;
+          fuochi.push({ vista, opzioni });
+        },
+      }));
+    },
+  });
+  radice.querySelectorAll = (s) => (s === ".tab" ? schede : []);
+  const ent = {
+    bacheca: { state: "3", attributes: { items: [] } },
+    note: { state: "2", attributes: { da_leggere: 2, items: [] } },
+    assenze: { state: "1", attributes: { da_giustificare: 1, items: [] } },
+    ...attributi,
+  };
+  card.setConfig(config);
+  card._datiEntita = ent;
+  card._disegna(ent);
+  const scheda = (vista) => schede.find((b) => b.dataset.vista === vista);
+  /** The tab buttons of the markup: view, name, state and content. */
+  const pulsanti = () => [...html.matchAll(/<button type="button" class="tab ([\s\S]*?)<\/button>/g)]
+    .map(([, testo]) => ({
+      testo,
+      vista: testo.match(/data-vista="(\w+)"/)[1],
+      nome: testo.match(/aria-label="([^"]*)"/)[1],
+      scelta: testo.match(/aria-selected="(\w+)"/)[1],
+      tab: testo.match(/tabindex="(-?\d)"/)[1],
+    }));
+  const premi = (vista, key, altri = {}) => {
+    const evento = { key, fermato: false, preventDefault() { this.fermato = true; }, ...altri };
+    scheda(vista).ascolti.keydown(evento);
+    return evento;
+  };
+  return { card, contesto, radice, ent, scheda, pulsanti, premi, fuochi, html: () => html };
+}
+
+const NOMI_SCHEDE = [
+  "Medie", "Voti", "Bacheca, 3 da leggere", "Agenda", "Annotazioni, 2 da leggere",
+  "Scrutini", "Compiti", "Assenze e Ritardi, 1 da giustificare", "Colloqui",
+];
+
+/** Tells if the style rules hide the label of a tab at a card width. */
+function etichettaNascosta(html, larghezza, attiva) {
+  let nascosta = false;
+  for (const [, massimo, regole] of html.matchAll(/@container \(max-width: (\d+)px\) \{([\s\S]*?)\n  \}/g)) {
+    if (larghezza > Number(massimo)) continue;
+    if (/\n    \.tab \.etichetta \{ display: none; \}/.test(regole)) nascosta = true;
+    const scelta = regole.match(/\.tab\.attivo \.etichetta \{ display: (\w+); \}/);
+    if (attiva && scelta) nascosta = scelta[1] === "none";
+  }
+  return nascosta;
+}
+
+for (const [larghezza, altreNascoste, attivaNascosta] of [[300, true, true], [460, true, false], [461, false, false]]) {
+  test(`each tab keeps its name at a width of ${larghezza} pixels`, () => {
+    const c = cartaConSchede();
+    assert.equal(etichettaNascosta(c.html(), larghezza, false), altreNascoste);
+    assert.equal(etichettaNascosta(c.html(), larghezza, true), attivaNascosta);
+    // the name is an attribute of the button: a hidden label does not change it
+    assert.deepEqual(c.pulsanti().map((p) => p.nome), NOMI_SCHEDE);
+    for (const p of c.pulsanti()) assert.match(p.testo, /<span class="glifo" aria-hidden="true">/);
+  });
+}
+
+test("a tab without a count has only the view name", () => {
+  const c = cartaConSchede({
+    attributi: { bacheca: { state: "unavailable", attributes: {} }, note: undefined, assenze: undefined },
+  });
+  const nomi = c.pulsanti().map((p) => p.nome);
+  assert.deepEqual([nomi[2], nomi[4], nomi[7]], ["Bacheca", "Annotazioni", "Assenze e Ritardi"]);
+});
+
+test("the tabs use the tablist pattern and expose the selected view", () => {
+  const c = cartaConSchede();
+  const controlla = (vista) => {
+    assert.match(c.html(), /<div class="tabs" role="tablist" aria-label="Viste">/);
+    for (const p of c.pulsanti()) {
+      assert.match(p.testo, /role="tab"/);
+      assert.match(p.testo, new RegExp(`id="scheda-${p.vista}" aria-controls="pannello-vista"`));
+      assert.equal(p.scelta, String(p.vista === vista));
+      assert.equal(p.tab, p.vista === vista ? "0" : "-1");
+    }
+    assert.match(c.html(),
+      new RegExp(`role="tabpanel" id="pannello-vista" aria-labelledby="scheda-${vista}" tabindex="0"`));
+  };
+  controlla("medie");
+  c.scheda("agenda").ascolti.click();
+  controlla("agenda");
+});
+
+test("a card with one view has no tab roles", () => {
+  const c = cartaConSchede({ config: { vista: "voti" } });
+  assert.doesNotMatch(c.html(), /role="tab(list|panel)?"/);
+});
+
+test("Enter and Space click a tab and the focus stays on that tab", () => {
+  const c = cartaConSchede();
+  c.scheda("voti").focus();
+  // the browser turns Enter and Space on a button into a click: the key handler must not stop them
+  for (const tasto of ["Enter", " ", "Tab"]) assert.equal(c.premi("voti", tasto).fermato, false);
+  const prima = c.scheda("voti");
+  prima.ascolti.click();
+  assert.equal(c.card._vista, "voti");
+  assert.notEqual(c.radice.activeElement, prima);
+  assert.equal(c.radice.activeElement, c.scheda("voti"));
+});
+
+test("arrow keys, Home and End select a tab and move the focus to it", () => {
+  const c = cartaConSchede();
+  c.scheda("medie").focus();
+  let vista = "medie";
+  for (const [tasto, arrivo] of [
+    ["ArrowRight", "voti"], ["ArrowLeft", "medie"], ["ArrowLeft", "colloqui"],
+    ["ArrowRight", "medie"], ["End", "colloqui"], ["Home", "medie"],
+  ]) {
+    assert.equal(c.premi(vista, tasto).fermato, true);
+    vista = arrivo;
+    assert.equal(c.card._vista, vista);
+    assert.equal(c.radice.activeElement, c.scheda(vista));
+    // the last focus call can scroll the tab row to the tab
+    assert.equal(c.fuochi.at(-1).opzioni, undefined);
+  }
+  assert.equal(c.premi("medie", "ArrowRight", { altKey: true }).fermato, false);
+  assert.equal(c.card._vista, "medie");
+});
+
+test("a redraw keeps the focus on the tab and does not scroll the page", () => {
+  const c = cartaConSchede();
+  c.scheda("medie").focus();
+  c.card._disegna(c.ent);
+  assert.equal(c.radice.activeElement, c.scheda("medie"));
+  assert.equal(c.fuochi.at(-1).opzioni.preventScroll, true);
+});
+
+test("the focus returns to the tab after a loading message", () => {
+  const c = cartaConSchede();
+  c.scheda("medie").focus();
+  c.card._mostraMessaggio("Caricamento…");
+  c.card._mostraMessaggio("Caricamento…");
+  c.card._disegna(c.ent);
+  assert.equal(c.radice.activeElement, c.scheda("medie"));
+});
+
+test("a redraw does not take the focus from another element", () => {
+  const c = cartaConSchede();
+  c.card._disegna(c.ent);
+  assert.equal(c.fuochi.length, 0);
+  c.scheda("medie").focus();
+  c.card._mostraMessaggio("Caricamento…");
+  c.contesto.document.activeElement = {};
+  c.card._disegna(c.ent);
+  assert.equal(c.radice.activeElement, null);
 });
