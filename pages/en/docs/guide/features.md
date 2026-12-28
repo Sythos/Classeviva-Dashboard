@@ -105,7 +105,7 @@ The `vista` value `combo` shows all available views. The value `note` opens **An
 |---|---|
 | **Solo da leggere** | Show unread notices in Bacheca. |
 | **Carica testi** | Load missing notice text and check saved text. This does not mark the notices as read. |
-| **Aggiorna** | Request a data refresh. |
+| **Aggiorna** | Request a data refresh. This button is only in the Bacheca view. For other views, read [A card view is empty](troubleshooting.md#a-card-view-is-empty). |
 | **Automatico** | Select the school year of today's date. If the year menu does not have it, select the latest year in the menu. |
 | **Show in the sidebar** | Add the CVV Dashboard panel to the Home Assistant sidebar. |
 

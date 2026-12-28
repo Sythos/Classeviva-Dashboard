@@ -178,6 +178,43 @@ class SelectorRuleTests(unittest.TestCase):
                 self.assertIn(in_readme, readme)
 
 
+class RefreshRuleTests(unittest.TestCase):
+    def test_guides_name_the_refresh_control_of_each_view(self):
+        rules = {
+            "en": (
+                "In the Bacheca view, select **Aggiorna**",
+                "run the `cvv_dashboard.aggiorna` action",
+                "Without `entry_id`, the action refreshes all the entries",
+                "give `entry_id` and `anno`",
+                "This button is only in the Bacheca view",
+            ),
+            "it": (
+                "Nella vista Bacheca, seleziona **Aggiorna**",
+                "esegui l'azione `cvv_dashboard.aggiorna`",
+                "Senza `entry_id`, l'azione aggiorna tutte le voci",
+                "indica `entry_id` e `anno`",
+                "Questo pulsante è solo nella vista Bacheca",
+            ),
+        }
+        for language, texts in rules.items():
+            guides = _flat(
+                _read(language, "guide/troubleshooting.md")
+                + _read(language, "guide/features.md")
+            )
+            for text in texts:
+                with self.subTest(language=language, rule=text):
+                    self.assertIn(text, guides)
+
+    def test_only_the_bacheca_view_has_the_refresh_button(self):
+        card = (_COMPONENT / "www" / "cvv-dashboard-card.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertEqual(card.count('data-azione="aggiorna"'), 1)
+        bacheca = card.split("\n  _vistaBacheca(ent) {")[1]
+        bacheca = bacheca.split("\n  _vistaNote(ent) {")[0]
+        self.assertIn('data-azione="aggiorna"', bacheca)
+
+
 class ReadmeLanguageTests(unittest.TestCase):
     def test_readme_has_no_english_sentence(self):
         text = (_ROOT / "README.md").read_text(encoding="utf-8")

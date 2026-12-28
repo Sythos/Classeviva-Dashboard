@@ -24,6 +24,8 @@ Each section has the version number and the date of the release.
 - Agenda and Compiti now show a warning when the integration removes an invalid row.
   The valid rows stay visible.
 - The release workflow now publishes the archive only after all validation checks pass for the tag commit.
+- The guides now state that the **Aggiorna** button is only in the Bacheca view.
+  For other views, they explain the `cvv_dashboard.aggiorna` action.
 - The portal server is now part of the account identity and of the grade history.
   Equal student numbers on the `.eu` and `.sm` servers no longer collide.
 - An existing `.sm` configuration moves to the new identity one time. It keeps its entities and first-read dates.
