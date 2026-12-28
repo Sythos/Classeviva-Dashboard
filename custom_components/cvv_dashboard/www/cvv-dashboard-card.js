@@ -312,6 +312,7 @@ const STILE = `
          transition: color .22s ease, background .22s ease; }
   .tab:hover { color: var(--primary-text-color); background: var(--secondary-background-color); }
   .tab.attivo { color: var(--primary-color); font-weight: 500; }
+  .tab:focus-visible, .corpo:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
   .tab .glifo { font-size: 1rem; line-height: 1; }
   /* La linea di selezione è ancorata al pulsante stesso (::after) invece di
      essere un elemento posizionato a mano: così non può disallinearsi, qualunque
@@ -666,6 +667,8 @@ class CvvDashboardCard extends HTMLElement {
     this._anniServer = [];
     this._anniConfermati = false;
     this._anniMenu = [];
+    // tab that had the keyboard focus when a message replaced the tabs
+    this._schedaSospesa = null;
     // day of the last draw: an open card draws again when the date changes
     this._giorno = null;
     this._timerGiorno = null;
@@ -1137,7 +1140,20 @@ class CvvDashboardCard extends HTMLElement {
     });
   }
 
+  /** View of the tab that has the keyboard focus, or null. */
+  _schedaAFuoco() {
+    const attivo = this.shadowRoot.activeElement;
+    return (attivo && attivo.dataset && attivo.dataset.vista) || null;
+  }
+
+  /** True when the user did not move the focus to another element. */
+  _fuocoLibero() {
+    return !this.shadowRoot.activeElement &&
+      (!document.activeElement || document.activeElement === document.body);
+  }
+
   _mostraMessaggio(testo, conSelettore = false) {
+    this._schedaSospesa = this._schedaAFuoco() || this._schedaSospesa;
     this._giorno = this._oggi();
     const selettore = conSelettore ? this._htmlSelettore() : "";
     const testa = selettore
@@ -1251,6 +1267,9 @@ class CvvDashboardCard extends HTMLElement {
     };
     const verso =
       this._direzione > 0 ? "da-destra" : this._direzione < 0 ? "da-sinistra" : "";
+    // the new markup removes the focused tab: find it before and focus it again after
+    const aFuoco = this._schedaAFuoco() || (this._fuocoLibero() ? this._schedaSospesa : null);
+    this._schedaSospesa = null;
 
     this.shadowRoot.innerHTML = `
       <style>${STILE}</style>
@@ -1265,35 +1284,63 @@ class CvvDashboardCard extends HTMLElement {
         }
         ${
           viste.length > 1
-            ? `<div class="tabs">${viste
-                .map(
-                  (v) =>
-                    `<button class="tab ${v.id === this._vista ? "attivo" : ""}" data-vista="${v.id}">
-                       <span class="glifo">${v.icona}</span><span class="etichetta">${v.nome}</span>${this._contatore(v.id, ent)}
-                     </button>`
-                )
+            ? `<div class="tabs" role="tablist" aria-label="Viste">${viste
+                .map((v) => {
+                  const attiva = v.id === this._vista;
+                  return `<button type="button" class="tab ${attiva ? "attivo" : ""}" data-vista="${v.id}"
+                       role="tab" id="scheda-${v.id}" aria-controls="pannello-vista"
+                       aria-selected="${attiva}" tabindex="${attiva ? 0 : -1}"
+                       aria-label="${this._nomeScheda(v, ent)}">
+                       <span class="glifo" aria-hidden="true">${v.icona}</span><span class="etichetta">${v.nome}</span>${this._contatore(v.id, ent)}
+                     </button>`;
+                })
                 .join("")}</div>`
             : ""
         }
         ${this._htmlAggiornamento()}
-        <div class="corpo ${verso}">${corpi[this._vista]()}</div>
+        <div class="corpo ${verso}"${
+          viste.length > 1
+            ? ` role="tabpanel" id="pannello-vista" aria-labelledby="scheda-${this._vista}" tabindex="0"`
+            : ""
+        }>${corpi[this._vista]()}</div>
         ${this._config.versione ? `<div class="versione">card v${VERSIONE}</div>` : ""}
       </div>
       <dialog class="dettaglio"></dialog>`;
 
     this._sincronizzaAvviso();
     this._agganciaSelettore();
-    this.shadowRoot.querySelectorAll(".tab").forEach((b) =>
-      b.addEventListener("click", () => {
-        if (b.dataset.vista === this._vista) return;  // già qui: niente da rifare
-        const prima = viste.findIndex((v) => v.id === this._vista);
-        const dopo = viste.findIndex((v) => v.id === b.dataset.vista);
-        this._direzione = dopo > prima ? 1 : -1;
-        this._vista = b.dataset.vista;
-        this._azzeraAperte();
-        this._disegna(this._datiEntita || this._entita());
-      })
-    );
+    const mostraVista = (id) => {
+      if (id === this._vista) return;  // già qui: niente da rifare
+      const prima = viste.findIndex((v) => v.id === this._vista);
+      const dopo = viste.findIndex((v) => v.id === id);
+      this._direzione = dopo > prima ? 1 : -1;
+      this._vista = id;
+      this._azzeraAperte();
+      this._disegna(this._datiEntita || this._entita());
+    };
+    const scheda = (id) =>
+      [...this.shadowRoot.querySelectorAll(".tab")].find((t) => t.dataset.vista === id);
+    this.shadowRoot.querySelectorAll(".tab").forEach((b) => {
+      // Arrow keys, Home and End select a tab. Enter and Space click the button.
+      b.addEventListener("keydown", (evento) => {
+        if (evento.altKey || evento.ctrlKey || evento.metaKey || evento.shiftKey) return;
+        const qui = viste.findIndex((v) => v.id === b.dataset.vista);
+        const arrivo = {
+          ArrowLeft: qui - 1, ArrowRight: qui + 1, Home: 0, End: viste.length - 1,
+        }[evento.key];
+        if (arrivo === undefined) return;
+        evento.preventDefault();
+        const id = viste[(arrivo + viste.length) % viste.length].id;
+        mostraVista(id);
+        // without preventScroll: the tab row scrolls to a tab that is out of view
+        const nuova = scheda(id);
+        if (nuova) nuova.focus();
+      });
+      b.addEventListener("click", () => mostraVista(b.dataset.vista));
+    });
+    // a redraw with new data must not scroll the page
+    const daFocalizzare = aFuoco && scheda(this._vista);
+    if (daFocalizzare) daFocalizzare.focus({ preventScroll: true });
     this.shadowRoot.querySelectorAll("[data-espandi]").forEach((b) =>
       b.addEventListener("click", () => {
         // espansione in place: ridisegnare tutto farebbe ripartire le animazioni
@@ -1555,17 +1602,32 @@ class CvvDashboardCard extends HTMLElement {
     return nome.trim() || "CVV Dashboard";
   }
 
-  _contatore(vista, ent) {
-    const rosso = (v) => (v > 0 ? ` <span class="tag nuovo">${v}</span>` : "");
-    if (vista === "bacheca") return rosso(parseInt(ent.bacheca && ent.bacheca.state, 10));
+  /** Number of records of a view that need an action, and the words for that action. */
+  _daSegnalare(vista, ent) {
+    if (vista === "bacheca") {
+      return [parseInt(ent.bacheca && ent.bacheca.state, 10), "da leggere"];
+    }
     // solo le note ancora da leggere: il totale non è una novità da segnalare
     if (vista === "note") {
       const lette = (this._attr(ent.note, "items", []) || []).filter(
         (n) => n.letta === false && n.chiave && this._noteLette.has(n.chiave)).length;
-      return rosso(this._attr(ent.note, "da_leggere", 0) - lette);
+      return [this._attr(ent.note, "da_leggere", 0) - lette, "da leggere"];
     }
-    if (vista === "assenze") return rosso(this._attr(ent.assenze, "da_giustificare", 0));
-    return "";
+    if (vista === "assenze") {
+      return [this._attr(ent.assenze, "da_giustificare", 0), "da giustificare"];
+    }
+    return [0, ""];
+  }
+
+  _contatore(vista, ent) {
+    const [numero] = this._daSegnalare(vista, ent);
+    return numero > 0 ? ` <span class="tag nuovo">${numero}</span>` : "";
+  }
+
+  /** Accessible name of a tab: the view name, then the count when there is one. */
+  _nomeScheda(vista, ent) {
+    const [numero, azione] = this._daSegnalare(vista.id, ent);
+    return this._esc(numero > 0 ? `${vista.nome}, ${numero} ${azione}` : vista.nome);
   }
 
   /**

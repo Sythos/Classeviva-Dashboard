@@ -39,6 +39,8 @@ Il colore va in modo continuo dal rosso al verde in base al voto, con animazioni
 ingresso e un layout che si adatta alla larghezza della card. Quando la card è larga da
 301 a 460 px, le schede mostrano le icone e solo la scheda attiva mostra anche il nome.
 A 300 px e meno le schede mostrano le sole icone.
+Da tastiera, le frecce sinistra e destra, Home e Fine cambiano scheda. Gli screen reader
+leggono il nome della scheda a ogni larghezza.
 
 ## Novità dall'inizio
 
