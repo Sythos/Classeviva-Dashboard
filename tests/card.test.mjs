@@ -1740,6 +1740,120 @@ test("a card that leaves the page stops the retry and starts it again on return"
   assert.equal(timer.size, 1);
 });
 
+/** Card of a year on demand with a fake clock. Each answer is a status or an error. */
+async function cardConCache(risposte) {
+  const { contesto, definiti } = nuovoContesto();
+  const timer = new Map();
+  let id = 0;
+  let ora = 1_000_000;
+  contesto.Date = class extends Date { static now() { return ora; } };
+  contesto.setTimeout = (funzione, ms) => { timer.set(++id, { funzione, alle: ora + ms }); return id; };
+  contesto.clearTimeout = (n) => timer.delete(n);
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const richieste = [];
+  const hass = hassCon((msg) => {
+    const risposta = risposte[Math.min(richieste.push(msg), risposte.length) - 1];
+    return risposta instanceof Error ? Promise.reject(risposta) : Promise.resolve({
+      nome: "Mario", anno: msg.anno, anni: [2026, 2025, 2024], entita: {}, aggiornamento: risposta,
+    });
+  });
+  const attendi = () => new Promise((r) => setImmediate(r));
+  const avanza = async (secondi) => {
+    ora += secondi * 1000;
+    for (const [n, t] of [...timer]) {
+      if (t.alle <= ora) { timer.delete(n); t.funzione(); }
+    }
+    await attendi();
+  };
+  card.setConfig({ anno_scolastico: "25/26" });
+  card.hass = hass;
+  await attendi();
+  return { card, hass, timer, richieste, avanza, attendi };
+}
+
+const FRESCO = { stato: "ok", ultimo: "2026-12-22T09:05:00+01:00", riprova_tra: 0, scade_tra: 1800 };
+const NON_ATTUALI = /non sono aggiornati\. Ultimo aggiornamento riuscito: 22\/12\/2026 alle 09:05/;
+
+test("a year on demand is requested again when its cache expires", async () => {
+  const { card, hass, timer, richieste, avanza } = await cardConCache([FRESCO]);
+  card.hass = { ...hass };
+  assert.equal(timer.size, 1);
+  await avanza(1800);
+  assert.equal(richieste.length, 1);
+  await avanza(1);
+  assert.equal(richieste.length, 2);
+  assert.equal(richieste[1].anno, 2025);
+  assert.doesNotMatch(card.shadowRoot.innerHTML, /Caricamento anno|non sono aggiornati/);
+  assert.equal(timer.size, 1);
+});
+
+test("a cache near its expiry is requested again after the remaining time", async () => {
+  for (const resto of [5, 0]) {
+    const { richieste, avanza } = await cardConCache([{ ...FRESCO, scade_tra: resto }, FRESCO]);
+    await avanza(resto);
+    assert.equal(richieste.length, 1);
+    await avanza(1);
+    assert.equal(richieste.length, 2);
+  }
+});
+
+test("a failed request at cache expiry keeps the data and uses the pause", async () => {
+  const temporaneo = Object.assign(new Error("Riprova."), {
+    code: "anno_errore_temporaneo",
+    translation_placeholders: { riprova_tra: "120" },
+  });
+  const rete = new Error("connection lost");
+  for (const [errore, pausa] of [[temporaneo, 120], [rete, 300]]) {
+    const { card, hass, timer, richieste, avanza } =
+      await cardConCache([FRESCO, errore, errore, FRESCO]);
+    await avanza(1801);
+    assert.match(card.shadowRoot.innerHTML, NON_ATTUALI);
+    assert.doesNotMatch(card.shadowRoot.innerHTML, /Caricamento anno|Dati dell'anno non disponibili/);
+    card.hass = { ...hass };
+    await avanza(pausa);
+    assert.equal(richieste.length, 2);
+    assert.equal(timer.size, 1);
+    await avanza(1);
+    assert.equal(richieste.length, 3);
+    assert.match(card.shadowRoot.innerHTML, NON_ATTUALI);
+    await avanza(pausa + 1);
+    assert.equal(richieste.length, 4);
+    assert.doesNotMatch(card.shadowRoot.innerHTML, /non sono aggiornati/);
+  }
+});
+
+test("a change of year or account replaces the cache timer", async () => {
+  const anno = await cardConCache([FRESCO, { ...FRESCO, scade_tra: 3000 }]);
+  anno.card._annoUtente = 2024;
+  anno.card._impronta = null;
+  anno.card.hass = { ...anno.hass };
+  await anno.attendi();
+  assert.equal(anno.timer.size, 1);
+  await anno.avanza(1801);
+  assert.equal(anno.richieste.length, 2);
+  await anno.avanza(1200);
+  assert.equal(anno.richieste[2].anno, 2024);
+
+  const account = await cardConCache([FRESCO, { stato: "ok", riprova_tra: 0 }]);
+  account.card.setConfig({ anno_scolastico: "25/26", account: "mario" });
+  await account.attendi();
+  assert.equal(account.richieste.length, 2);
+  assert.equal(account.timer.size, 0);
+});
+
+test("a card that returns to the page requests an expired cache again", async () => {
+  const { card, timer, richieste, avanza } = await cardConCache([FRESCO]);
+  card.disconnectedCallback();
+  assert.equal(timer.size, 0);
+  await avanza(4000);
+  assert.equal(richieste.length, 1);
+  card.connectedCallback();
+  assert.equal(timer.size, 1);
+  await avanza(0);
+  assert.equal(richieste.length, 2);
+});
+
 /** Fixed-year card without a local sensor of that year. The first request fails. */
 async function cardConErrore(errore) {
   const { contesto, definiti } = nuovoContesto();

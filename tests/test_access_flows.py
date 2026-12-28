@@ -511,6 +511,25 @@ class CardDataYearTests(unittest.TestCase):
             {"riprova_tra": "120"},
         )
 
+    def test_only_a_year_on_demand_gets_the_cache_expiry(self):
+        self.hass.coord_b_anno.successo_a = 1000
+        connessione = mock.Mock()
+        connessione.user = self.utenti["lettore_b"]
+        connessione.user.id = "lettore_b"
+        for anno, atteso in ((2025, 1700), (2026, None)):
+            with self.subTest(anno=anno), \
+                 mock.patch.object(self.modulo.er, "async_get", lambda hass: self.registro), \
+                 mock.patch.object(self.modulo, "anno_effettivo", lambda c: 2026), \
+                 mock.patch.object(self.modulo, "CACHE_ANNO_SECONDI", 1800), \
+                 mock.patch.object(self.modulo.time, "monotonic", return_value=1100), \
+                 mock.patch.object(
+                     self.modulo, "card_data", lambda c, chiave: {"aggiornamento": {}}
+                 ):
+                messaggio = {"id": 1, "entity_id": "sensor.b_voti", "anno": anno}
+                _run(self.modulo._ws_dati_card(self.hass, connessione, messaggio))
+                risposta = connessione.send_result.call_args.args[1]
+                self.assertEqual(risposta["aggiornamento"].get("scade_tra"), atteso)
+
 
 class ServiceTests(unittest.TestCase):
     def setUp(self):

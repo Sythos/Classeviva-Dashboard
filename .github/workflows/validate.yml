@@ -24,7 +24,11 @@
 
 name: Validation
 
+# The release workflow calls this workflow before it publishes the archive.
+# Do not add a condition or "continue-on-error" to a job or a step.
+# A skipped or ignored check must not let a release continue.
 on:
+  workflow_call:
   push:
     tags:
       - "**"

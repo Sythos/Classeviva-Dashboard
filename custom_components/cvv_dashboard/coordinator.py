@@ -498,6 +498,7 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         }),
         ("agenda_anno", {
             "agenda": [], "agenda_anno": None, "agenda_fonte": "rest", "agenda_stato": "errore",
+            "agenda_compiti_incompleti": False,
         }),
         ("compiti_anno", {
             "compiti": [], "compiti_anno": None, "compiti_fonte": None,
@@ -607,6 +608,12 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         errori = ("errore", "errore_dati")
         # i dati di un altro anno scolastico non si portano in quello nuovo
         altro_anno = vecchi.get("anno_dati") not in (None, data.get("anno_dati"))
+        # A removed homework row stays a problem until a complete Agenda read.
+        if not altro_anno and data.get("agenda_stato") == "errore":
+            data["agenda_compiti_incompleti"] = bool(
+                data.get("agenda_compiti_incompleti")
+                or vecchi.get("agenda_compiti_incompleti")
+            )
         for chiave in self._SEZIONI:
             if chiave == "lezioni":
                 # le lezioni hanno un anno proprio, che puo' differire da anno_dati
@@ -948,7 +955,11 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
         )
         # "errore": a portal read failed and no events came. A valid empty list is "ok".
         # The REST rows stay in the data. With "errore" they can be incomplete.
-        data["agenda_stato"] = (web or {}).get("stato", "errore")
+        # A removed REST row also makes them incomplete.
+        rest_incompleta = data.get("agenda_incompleta")
+        data["agenda_stato"] = (
+            "errore" if rest_incompleta else (web or {}).get("stato", "errore")
+        )
         if not web or not web.get("agenda"):
             return
 
@@ -961,9 +972,14 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             and anno_web is not None and anno_web != anno_piano
         ):
             # a failed read of the current year leaves the REST rows incomplete
-            data["agenda_stato"] = "errore" if web.get("incompleta") else "ok"
+            data["agenda_stato"] = (
+                "errore" if web.get("incompleta") or rest_incompleta else "ok"
+            )
             return
 
+        # the portal rows replace the REST rows, and their state replaces the REST state
+        data["agenda_stato"] = web.get("stato", "errore")
+        data["agenda_compiti_incompleti"] = web.get("compiti_scartati", False)
         data["agenda"] = web["agenda"]
         data["agenda_anno"] = web.get("anno")
         data["agenda_fonte"] = web.get("fonte") or "web"
@@ -976,12 +992,13 @@ class CvvDashboardCoordinator(DataUpdateCoordinator):
             "homework",
             lambda piani: self.web.async_fetch_compiti(piani, self.api.student_id),
         )
-        if not web or web.get("stato") != "ok":
+        # a partial read has the state "errore" and valid rows: keep them
+        if not web or (web.get("stato") != "ok" and not web.get("compiti")):
             return
         data["compiti"] = web.get("compiti") or []
         data["compiti_anno"] = web.get("anno")
         data["compiti_fonte"] = web.get("fonte")
-        data["compiti_stato"] = "ok"
+        data["compiti_stato"] = web["stato"]
 
     async def _chiedi_al_portale(self, cosa: str, metodo):
         """Chiama il portale web senza far fallire l'intero aggiornamento."""

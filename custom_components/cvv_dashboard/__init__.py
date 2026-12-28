@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 from collections import Counter
 from pathlib import Path
@@ -324,7 +325,12 @@ async def _ws_dati_card(hass: HomeAssistant, connection, msg: dict) -> None:
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "anno_non_disponibile", str(err))
         return
-    connection.send_result(msg["id"], card_data(coordinatore_anno, chiave))
+    risposta = card_data(coordinatore_anno, chiave)
+    scadenza = _scadenza_cache(coordinatore_anno)
+    if scadenza is not None:
+        # an on-demand year has no sensor: the card asks again when the cache expires
+        risposta["aggiornamento"]["scade_tra"] = scadenza
+    connection.send_result(msg["id"], risposta)
 
 
 @websocket_api.websocket_command(
@@ -459,6 +465,16 @@ async def _coordinatore_anno(
                 )
             raise _ErroreAnnoTemporaneo(coordinatore.attesa_riprova())
     return chiave, coordinatore
+
+
+def _scadenza_cache(coordinatore: CvvDashboardCoordinator) -> int | None:
+    """Seconds until the cache of an on-demand year expires.
+
+    None without a successful last read: then only the retry pause applies.
+    """
+    if coordinatore.errore_a is not None or coordinatore.successo_a is None:
+        return None
+    return max(0, math.ceil(coordinatore.successo_a + CACHE_ANNO_SECONDI - time.monotonic()))
 
 
 @websocket_api.websocket_command(

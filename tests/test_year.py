@@ -9,6 +9,7 @@ import asyncio
 import datetime
 import importlib.util
 import itertools
+import math
 import pathlib
 import sys
 import types
@@ -445,6 +446,98 @@ class StaleStatusTests(unittest.TestCase):
         account.aggiorna()
         self.assertEqual({v["stato_dati"] for v in self._stati(account).values()}, {"ok"})
         self.assertEqual(self._sensore(account)["stato_dati"], "ok")
+
+    def _verifica_stati(self, account, agenda, compiti):
+        stati = self._stati(account)
+        self.assertEqual(
+            (stati["agenda"]["stato_dati"], stati["compiti"]["stato_dati"]), (agenda, compiti)
+        )
+        self.assertEqual(self._sensore(account)["stato_dati"], agenda)
+
+    def test_partial_homework_keeps_the_valid_rows_and_recovers(self):
+        account = self._account()
+        account.aggiorna()
+        nuovo = dict(self.COMPITO, evtId=6, homeworkDesc="Nuovo")
+        self.compiti = dict(self.compiti, stato="errore", compiti=[nuovo])
+        # old Agenda rows do not hide the incomplete homework read
+        for agenda in ("ok", "conservato"):
+            if agenda == "conservato":
+                del account.pagine[(NOW, "agenda")]
+            account.aggiorna()
+            self.assertEqual(account.coordinator.data["agenda_stato"], agenda)
+            self._verifica_stati(account, "errore", "errore")
+            self.assertEqual(
+                [v["note"] for v in self._stati(account)["compiti"]["items"]], ["Nuovo"]
+            )
+        account.pagine[(NOW, "agenda")] = [self.EVENTO]
+        self.compiti = dict(self.compiti, stato="ok")
+        account.aggiorna()
+        self._verifica_stati(account, "ok", "ok")
+
+    def test_partial_agenda_keeps_the_valid_rows_and_recovers(self):
+        account = self._account()
+        account.pagine[(NOW, "agenda")] = [self.EVENTO, dict(self.EVENTO, id=2, start="abc")]
+        with self.assertLogs(level="WARNING"):
+            account.aggiorna()
+        self._verifica_stati(account, "errore", "ok")
+        self.assertEqual(len(account.coordinator.data["agenda"]), 1)
+        account.pagine[(NOW, "agenda")] = [self.EVENTO]
+        account.aggiorna()
+        self._verifica_stati(account, "ok", "ok")
+
+    def test_removed_agenda_homework_marks_the_homework(self):
+        account = self._account()
+        compito = dict(self.EVENTO, id=2, start="abc", tipo="compiti")
+        account.pagine[(NOW, "agenda")] = [self.EVENTO, compito]
+        with self.assertLogs(level="WARNING"):
+            account.aggiorna()
+        self._verifica_stati(account, "errore", "errore")
+        account.pagine[(NOW, "agenda")] = [self.EVENTO]
+        account.aggiorna()
+        self._verifica_stati(account, "ok", "ok")
+
+    def test_failed_agenda_read_keeps_the_homework_warning(self):
+        account = self._account()
+        compito = dict(self.EVENTO, id=2, start="abc", tipo="compiti")
+        account.pagine[(NOW, "agenda")] = [self.EVENTO, compito]
+        with self.assertLogs(level="WARNING"):
+            account.aggiorna()
+        del account.pagine[(NOW, "agenda")]
+        for _ in range(2):
+            account.aggiorna()
+            self.assertEqual(len(account.coordinator.data["agenda"]), 1)
+            self._verifica_stati(account, "conservato", "errore")
+        account.pagine[(NOW, "agenda")] = [self.EVENTO]
+        account.aggiorna()
+        self._verifica_stati(account, "ok", "ok")
+
+    def test_failed_read_keeps_the_homework_warning_without_rows(self):
+        account = self._account()
+        account.risposte[(NOW, "agenda")] = (200, {"agenda": [None]})
+        account.pagine[(NOW, "agenda")] = []
+        account.pagine[(OLD, "agenda")] = []
+        with self.assertLogs(level="WARNING"):
+            account.aggiorna()
+        account.risposte[(NOW, "agenda")] = (500, {})
+        del account.pagine[(NOW, "agenda")]
+        account.aggiorna()
+        self._verifica_stati(account, "errore", "errore")
+
+    def test_partial_rest_rows_with_an_empty_web_read(self):
+        buona = {"evtCode": "AGNT", "evtDatetimeBegin": "2026-10-09T08:00:00"}
+        for righe in ([buona, None], [None]):
+            account = self._account()
+            account.risposte[(NOW, "agenda")] = (200, {"agenda": righe})
+            account.pagine[(NOW, "agenda")] = []
+            account.pagine[(OLD, "agenda")] = []
+            with self.assertLogs(level="WARNING"):
+                account.aggiorna()
+            # a removed row of unknown type can be homework
+            self._verifica_stati(account, "errore", "errore")
+            self.assertEqual(len(account.coordinator.data["agenda"]), len(righe) - 1)
+            account.risposte[(NOW, "agenda")] = (200, {"agenda": [buona]})
+            account.aggiorna()
+            self._verifica_stati(account, "ok", "ok")
 
     def test_failed_reads_without_saved_rows(self):
         account = self._account()
@@ -1529,6 +1622,7 @@ class HistoricalYearCacheTests(unittest.TestCase):
         fine = sorgente.index("@websocket_api.websocket_command(", inizio)
         spazio = {
             "asyncio": asyncio,
+            "math": math,
             "time": self.modulo.time,
             "DOMAIN": "cvv_dashboard",
             "CACHE_ANNO_SECONDI": 1800,
@@ -1540,6 +1634,7 @@ class HistoricalYearCacheTests(unittest.TestCase):
         exec(sorgente[inizio:fine], spazio)
         self.carica = spazio["_coordinatore_anno"]
         self.temporaneo = spazio["_ErroreAnnoTemporaneo"]
+        self.scadenza = spazio["_scadenza_cache"]
         self.hass = types.SimpleNamespace(data={"cvv_dashboard": {}})
         self.base = self.modulo.CvvDashboardCoordinator(self.hass, "user", "password")
         self.base.api.anni_disponibili = lambda: [2025]
@@ -1636,6 +1731,38 @@ class HistoricalYearCacheTests(unittest.TestCase):
         # a note or a notice that the user reads sets this flag again
         coordinatore.last_update_success = True
         self.assertEqual(self._richiesta(1200)["stato"], "errore")
+        self.assertEqual(self.scarica.await_count, 2)
+
+    def _scadenza(self, ora):
+        coordinatore = self.hass.data["cvv_dashboard"]["_anni"]["entry:2025"]["coord"]
+        with mock.patch.object(self.modulo.time, "monotonic", return_value=ora):
+            return self.scadenza(coordinatore)
+
+    def test_cache_expiry_counts_down_from_the_successful_read(self):
+        self._richiesta(1000)
+        for ora, resto in ((1000, 1800), (2799, 1), (2799.5, 1), (2800, 0), (3000, 0)):
+            with self.subTest(ora=ora):
+                self.assertEqual(self._scadenza(ora), resto)
+        self._richiesta(2800)
+        self.assertEqual(self.scarica.await_count, 2)
+        self.assertEqual(self._scadenza(2800), 1800)
+
+    def test_failed_refresh_has_no_cache_expiry(self):
+        self._richiesta(1000)
+        self._guasto()
+        self._richiesta(2800)
+        self.assertIsNone(self._scadenza(2800))
+
+    def test_cards_that_ask_together_at_expiry_read_the_register_once(self):
+        self._richiesta(1000)
+
+        async def insieme():
+            await asyncio.gather(
+                *(self.carica(self.hass, "entry", self.base, 2025) for _ in range(3))
+            )
+
+        with mock.patch.object(self.modulo.time, "monotonic", return_value=2800):
+            asyncio.run(insieme())
         self.assertEqual(self.scarica.await_count, 2)
 
 
