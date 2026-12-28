@@ -46,7 +46,9 @@ function nuovoContesto() {
     history: { pushState: (stato, titolo, url) => navigazioni.push(url) },
     CustomEvent: class { constructor(tipo, init) { this.type = tipo; this.detail = init && init.detail; } },
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    document: { createElement: () => new Elemento() },
+    document: { createElement: () => new Elemento(), addEventListener() {}, removeEventListener() {} },
+    setInterval: () => 0,
+    clearInterval() {},
     console: { info() {}, error() {}, warn() {}, log() {} },
   };
   vm.createContext(contesto);
@@ -2474,4 +2476,162 @@ test("a year that is not available for a short time is requested again", async (
   assert.match(card.shadowRoot.innerHTML, /non configurato/);
   card.hass = nuovo;
   assert.equal(chiamate.length, 3);
+});
+
+/** Connected card with a fake clock, a fake minute timer and a fake page. */
+async function cardConOrologio({ istante, config, giorni, anni = [2026] }) {
+  const { contesto, definiti } = nuovoContesto();
+  let adesso = istante;
+  contesto.Date = class extends Date {
+    constructor(...args) { super(...(args.length ? args : [adesso])); }
+  };
+  const timer = new Map();
+  let id = 0;
+  contesto.setInterval = (funzione) => { timer.set(++id, funzione); return id; };
+  contesto.clearInterval = (n) => timer.delete(n);
+  const pagina = new Set();
+  contesto.document.addEventListener = (tipo, f) => { if (tipo === "visibilitychange") pagina.add(f); };
+  contesto.document.removeEventListener = (tipo, f) => { if (tipo === "visibilitychange") pagina.delete(f); };
+  carica(contesto);
+  const card = new (definiti.get("cvv-dashboard-card"))();
+  const items = giorni.map((g) => ({ inizio: g, tipo: "compiti", note: `row ${g}` }));
+  let richieste = 0;
+  const hass = hassCon((msg) => {
+    richieste += 1;
+    const anno = msg.anno || anni[0];
+    return Promise.resolve({
+      nome: "Mario", anno, anni,
+      entita: {
+        media: { entity_id: "sensor.media", attributes: { anno: `${anno % 100}/${(anno + 1) % 100}` } },
+        agenda: { entity_id: "sensor.agenda", attributes: { items, stato_dati: "ok" } },
+      },
+    });
+  });
+  hass.config = { time_zone: "Europe/Rome" };
+  card.setConfig(config);
+  card.connectedCallback();
+  card.hass = hass;
+  await attendiRisposte();
+  return {
+    card, hass, timer, pagina,
+    richieste: () => richieste,
+    ora: (nuovo) => { adesso = nuovo; },
+    minuto: () => { for (const funzione of timer.values()) funzione(); },
+    righe: () => [...card.shadowRoot.innerHTML.matchAll(/row (\d{4}-\d{2}-\d{2})/g)].map((m) => m[1]),
+  };
+}
+
+const TRE_GIORNI = ["2026-10-09", "2026-10-10", "2026-10-11"];
+
+for (const vista of ["agenda", "compiti"]) {
+  test(`the open ${vista} view changes at local midnight without a sensor update`, async () => {
+    // 23:59 in Rome
+    const c = await cardConOrologio({ istante: "2026-10-09T21:59:00Z", config: { vista }, giorni: TRE_GIORNI });
+    assert.deepEqual(c.righe(), TRE_GIORNI);
+    // 00:01 in Rome
+    c.ora("2026-10-09T22:01:00Z");
+    c.minuto();
+    assert.deepEqual(c.righe(), TRE_GIORNI.slice(1));
+    assert.equal(c.richieste(), 1);
+    // a normal sensor update gives the same rows
+    const voti = { ...sensoreVoti(), last_updated: "2026-10-09T22:01:00Z" };
+    c.card.hass = { ...c.hass, states: { [voti.entity_id]: voti } };
+    await attendiRisposte();
+    assert.deepEqual(c.righe(), TRE_GIORNI.slice(1));
+    assert.equal(c.richieste(), 2);
+  });
+}
+
+test("a hass update without a sensor change also draws the new day", async () => {
+  const c = await cardConOrologio({ istante: "2026-10-09T21:59:00Z", config: { vista: "agenda" }, giorni: TRE_GIORNI });
+  c.ora("2026-10-09T22:01:00Z");
+  c.card.hass = { ...c.hass };
+  assert.deepEqual(c.righe(), TRE_GIORNI.slice(1));
+  assert.equal(c.richieste(), 1);
+});
+
+// Local midnight in Rome before and after each daylight-saving change.
+for (const [nome, giorni, passi] of [
+  ["autumn", ["2026-10-24", "2026-10-25", "2026-10-26"], [
+    ["2026-10-24T21:59:00Z", 0], ["2026-10-24T22:01:00Z", 1],
+    ["2026-10-25T22:59:00Z", 1], ["2026-10-25T23:01:00Z", 2],
+  ]],
+  ["spring", ["2027-03-27", "2027-03-28", "2027-03-29"], [
+    ["2027-03-27T22:59:00Z", 0], ["2027-03-27T23:01:00Z", 1],
+    ["2027-03-28T21:59:00Z", 1], ["2027-03-28T22:01:00Z", 2],
+  ]],
+]) {
+  test(`the date changes at local midnight around the ${nome} daylight-saving change`, async () => {
+    const c = await cardConOrologio({ istante: passi[0][0], config: { vista: "agenda" }, giorni });
+    for (const [istante, passati] of passi) {
+      c.ora(istante);
+      c.minuto();
+      assert.deepEqual(c.righe(), giorni.slice(passati), istante);
+    }
+    assert.equal(c.richieste(), 1);
+  });
+}
+
+const FINE_ANNO = ["2026-06-01", "2026-08-31", "2026-09-01"];
+
+test("on 1 September a fixed year becomes a completed year without a request", async () => {
+  const c = await cardConOrologio({
+    istante: "2026-08-31T21:59:00Z", config: { vista: "agenda", anno_scolastico: "25/26" },
+    giorni: FINE_ANNO, anni: [2025],
+  });
+  assert.deepEqual(c.righe(), FINE_ANNO.slice(1));
+  const prima = c.richieste();
+  c.ora("2026-08-31T22:01:00Z");
+  c.minuto();
+  assert.deepEqual(c.righe(), FINE_ANNO);
+  assert.equal(c.richieste(), prima);
+});
+
+test("on 1 September the automatic year selects the new school year", async () => {
+  const c = await cardConOrologio({
+    istante: "2026-08-31T21:59:00Z", config: { vista: "agenda" }, giorni: FINE_ANNO, anni: [2026, 2025],
+  });
+  const vecchio = { ...sensoreVoti(), entity_id: "sensor.cvv_dashboard_mario_2025_2026_voti", attributes: { anno: "25/26" } };
+  c.card.hass = { ...c.hass, states: { ...c.hass.states, [vecchio.entity_id]: vecchio } };
+  await attendiRisposte();
+  assert.match(c.card.shadowRoot.innerHTML, /Automatico \(25\/26\)/);
+  const prima = c.richieste();
+  c.ora("2026-08-31T22:01:00Z");
+  c.minuto();
+  await attendiRisposte();
+  assert.match(c.card.shadowRoot.innerHTML, /Automatico \(26\/27\)/);
+  assert.deepEqual(c.righe(), ["2026-09-01"]);
+  assert.equal(c.richieste(), prima + 1);
+});
+
+test("a view without dates does not draw again on a new day", async () => {
+  const c = await cardConOrologio({ istante: "2026-10-09T21:59:00Z", config: { vista: "voti" }, giorni: TRE_GIORNI });
+  c.card.shadowRoot.innerHTML = "open window";
+  c.ora("2026-10-09T22:01:00Z");
+  c.minuto();
+  assert.equal(c.card.shadowRoot.innerHTML, "open window");
+});
+
+test("the card has one day timer and stops it when it leaves the page", async () => {
+  const c = await cardConOrologio({ istante: "2026-10-09T21:59:00Z", config: { vista: "agenda" }, giorni: TRE_GIORNI });
+  c.card.hass = { ...c.hass };
+  c.card.connectedCallback();
+  assert.equal(c.timer.size, 1);
+  assert.equal(c.pagina.size, 1);
+  c.card.disconnectedCallback();
+  assert.equal(c.timer.size, 0);
+  assert.equal(c.pagina.size, 0);
+  c.ora("2026-10-09T22:01:00Z");
+  c.card.connectedCallback();
+  assert.deepEqual(c.righe(), TRE_GIORNI.slice(1));
+  assert.equal(c.timer.size, 1);
+  assert.equal(c.richieste(), 1);
+});
+
+test("a page that becomes visible again draws the new day", async () => {
+  const c = await cardConOrologio({ istante: "2026-10-09T21:59:00Z", config: { vista: "compiti" }, giorni: TRE_GIORNI });
+  c.ora("2026-10-10T22:01:00Z");
+  for (const funzione of c.pagina) funzione();
+  assert.deepEqual(c.righe(), TRE_GIORNI.slice(2));
+  assert.equal(c.richieste(), 1);
 });
