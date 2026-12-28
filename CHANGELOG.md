@@ -9,6 +9,8 @@ Each section has the version number and the date of the release.
 
 - An open card now shows the new date in Agenda and Compiti after local midnight.
   A sensor update is not necessary.
+- Agenda and Compiti now show a warning when the integration removes an invalid row.
+  The valid rows stay visible.
 
 ## 0.4.25 - 2026-12-24
 
