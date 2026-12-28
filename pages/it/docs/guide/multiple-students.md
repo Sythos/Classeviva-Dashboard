@@ -61,7 +61,7 @@ panel_custom:
     url_path: cvv-dashboard
     sidebar_title: CVV Dashboard
     sidebar_icon: mdi:school
-    module_url: /cvv_dashboard_static/cvv-dashboard-card.js?v=0.4.25
+    module_url: /cvv_dashboard_static/cvv-dashboard-card.js?v=0.4.26
     config:
       vista: combo
       studenti:
@@ -73,7 +73,7 @@ panel_custom:
 
 Sostituisci i valori degli account con quelli negli ID delle entità o con gli ID dei dispositivi.
 
-Il pannello mostra tutti gli studenti con lo stesso nome. Aggiunge un numero a un nome ripetuto, per esempio **Luca 2**. Per un'etichetta diversa, usa `nome` o rinomina il dispositivo del secondo studente. Dopo un aggiornamento, cambia `v=0.4.25` con la versione installata, così il browser carica il file aggiornato.
+Il pannello mostra tutti gli studenti con lo stesso nome. Aggiunge un numero a un nome ripetuto, per esempio **Luca 2**. Per un'etichetta diversa, usa `nome` o rinomina il dispositivo del secondo studente. Dopo un aggiornamento, cambia `v=0.4.26` con la versione installata, così il browser carica il file aggiornato.
 
 Se ometti `studenti`, il pannello mostra tutti gli account configurati in ordine alfabetico. Non usare sia l'opzione automatica del menu laterale sia un pannello manuale con lo stesso percorso.
 

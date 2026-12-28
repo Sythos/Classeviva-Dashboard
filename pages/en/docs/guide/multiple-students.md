@@ -61,7 +61,7 @@ panel_custom:
     url_path: cvv-dashboard
     sidebar_title: CVV Dashboard
     sidebar_icon: mdi:school
-    module_url: /cvv_dashboard_static/cvv-dashboard-card.js?v=0.4.25
+    module_url: /cvv_dashboard_static/cvv-dashboard-card.js?v=0.4.26
     config:
       vista: combo
       studenti:
@@ -73,7 +73,7 @@ panel_custom:
 
 Replace the account values with the values from your entity IDs or with device IDs.
 
-The panel shows each student with the same first name. It adds a number to a name that occurs again, for example **Luca 2**. To set a different label, use `nome` or rename the device of the second student. Change `v=0.4.25` to the installed version after an update so the browser loads the current card file.
+The panel shows each student with the same first name. It adds a number to a name that occurs again, for example **Luca 2**. To set a different label, use `nome` or rename the device of the second student. Change `v=0.4.26` to the installed version after an update so the browser loads the current card file.
 
 If you omit `studenti`, the panel shows all configured accounts in alphabetical order. Do not use both the automatic sidebar option and a manual panel with the same path.
 
