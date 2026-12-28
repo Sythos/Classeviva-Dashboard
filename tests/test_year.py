@@ -9,6 +9,7 @@ import asyncio
 import datetime
 import importlib.util
 import itertools
+import math
 import pathlib
 import sys
 import types
@@ -1597,6 +1598,7 @@ class HistoricalYearCacheTests(unittest.TestCase):
         fine = sorgente.index("@websocket_api.websocket_command(", inizio)
         spazio = {
             "asyncio": asyncio,
+            "math": math,
             "time": self.modulo.time,
             "DOMAIN": "cvv_dashboard",
             "CACHE_ANNO_SECONDI": 1800,
@@ -1608,6 +1610,7 @@ class HistoricalYearCacheTests(unittest.TestCase):
         exec(sorgente[inizio:fine], spazio)
         self.carica = spazio["_coordinatore_anno"]
         self.temporaneo = spazio["_ErroreAnnoTemporaneo"]
+        self.scadenza = spazio["_scadenza_cache"]
         self.hass = types.SimpleNamespace(data={"cvv_dashboard": {}})
         self.base = self.modulo.CvvDashboardCoordinator(self.hass, "user", "password")
         self.base.api.anni_disponibili = lambda: [2025]
@@ -1704,6 +1707,38 @@ class HistoricalYearCacheTests(unittest.TestCase):
         # a note or a notice that the user reads sets this flag again
         coordinatore.last_update_success = True
         self.assertEqual(self._richiesta(1200)["stato"], "errore")
+        self.assertEqual(self.scarica.await_count, 2)
+
+    def _scadenza(self, ora):
+        coordinatore = self.hass.data["cvv_dashboard"]["_anni"]["entry:2025"]["coord"]
+        with mock.patch.object(self.modulo.time, "monotonic", return_value=ora):
+            return self.scadenza(coordinatore)
+
+    def test_cache_expiry_counts_down_from_the_successful_read(self):
+        self._richiesta(1000)
+        for ora, resto in ((1000, 1800), (2799, 1), (2799.5, 1), (2800, 0), (3000, 0)):
+            with self.subTest(ora=ora):
+                self.assertEqual(self._scadenza(ora), resto)
+        self._richiesta(2800)
+        self.assertEqual(self.scarica.await_count, 2)
+        self.assertEqual(self._scadenza(2800), 1800)
+
+    def test_failed_refresh_has_no_cache_expiry(self):
+        self._richiesta(1000)
+        self._guasto()
+        self._richiesta(2800)
+        self.assertIsNone(self._scadenza(2800))
+
+    def test_cards_that_ask_together_at_expiry_read_the_register_once(self):
+        self._richiesta(1000)
+
+        async def insieme():
+            await asyncio.gather(
+                *(self.carica(self.hass, "entry", self.base, 2025) for _ in range(3))
+            )
+
+        with mock.patch.object(self.modulo.time, "monotonic", return_value=2800):
+            asyncio.run(insieme())
         self.assertEqual(self.scarica.await_count, 2)
 
 

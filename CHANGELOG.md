@@ -7,12 +7,17 @@ Each section has the version number and the date of the release.
 
 ### Fixed
 
+- The card now reads a school year without a local sensor again when the server cache expires.
+  If this read fails, the card keeps the data and shows that the data is not current.
 - An open card now shows the new date in Agenda and Compiti after local midnight.
   A sensor update is not necessary.
 - The school year now changes at midnight of 1 September in the Home Assistant time zone.
   The time zone of the host process has no effect on the setup list or on the Agenda dates.
+- When the card data command is not available, the card now uses only sensors of the selected account and year.
+  A section without the year attribute, such as Bacheca or Colloqui, shows as not available.
 - Agenda and Compiti now show a warning when the integration removes an invalid row.
   The valid rows stay visible.
+- The release workflow now publishes the archive only after all validation checks pass for the tag commit.
 
 ## 0.4.25 - 2026-12-24
 
