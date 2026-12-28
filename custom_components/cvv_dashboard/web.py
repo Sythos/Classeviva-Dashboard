@@ -85,7 +85,7 @@ import aiohttp
 
 from .const import BASE_HOST, WEB_USER_AGENT, voto_in_scala
 from .dates import data_agenda, evento_valido, eventi_rest, flag_giornata, orario_evento
-from .homeworks import scadenza_valida
+from .homeworks import compiti_scartati, scadenza_valida
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -396,6 +396,13 @@ def _eventi_validi(eventi) -> bool:
 
 class _EventiRest(list):
     """Events that already have the REST schema: `parse_eventi` must not read them."""
+
+    parziale = False  # the reader removed rows
+    compiti_scartati = False  # a removed row can be homework
+
+
+class _RigheParziali(list):
+    """Valid rows of a response that also had invalid rows."""
 
 
 def chiave_titolo(titolo: str | None) -> str:
@@ -993,6 +1000,7 @@ class CvvDashboardWebApi:
             return self._fallita("homework response has no valid rows", definitiva=True)
         if len(valide) < len(voci):
             _LOGGER.warning("Homework: ignored %s invalid rows", len(voci) - len(valide))
+            return _RigheParziali(valide)
         return valide
 
     async def async_fetch_compiti(
@@ -1016,10 +1024,11 @@ class CvvDashboardWebApi:
             )
             if voci is None:
                 continue
-            risultato["compiti"] = voci
+            risultato["compiti"] = list(voci)
             risultato["anno"] = f"{anno}/{anno + 1}" if anno else None
             risultato["fonte"] = host
-            risultato["stato"] = "ok"
+            # "errore" with rows: the read is not complete
+            risultato["stato"] = "errore" if isinstance(voci, _RigheParziali) else "ok"
             return risultato
         return risultato
 
@@ -1067,7 +1076,10 @@ class CvvDashboardWebApi:
         if len(eventi) < len(righe):
             _LOGGER.warning("Agenda: ignored %s invalid rows", len(righe) - len(eventi))
         eventi.sort(key=lambda x: x["evtDatetimeBegin"])
-        return _EventiRest(eventi)
+        letti = _EventiRest(eventi)
+        letti.parziale = len(eventi) < len(righe)
+        letti.compiti_scartati = compiti_scartati(righe, eventi)
+        return letti
 
     async def _scarica_eventi(
         self, host: str, anno: int | None, student_id: str,
@@ -1460,12 +1472,12 @@ class CvvDashboardWebApi:
         student_id: str,
     ) -> dict:
         """Scarica l'agenda (compiti, annotazioni, prenotazioni) con gli stessi piani."""
-        # "stato" is "ok" when a request gives events, or when all requests
-        # give a valid empty list. "incompleta" is True when a request failed
-        # before the request that gives the events.
+        # "stato" is "ok" when a request gives events and no row is invalid, or
+        # when all requests give a valid empty list. "incompleta" is True when a
+        # request failed before the request that gives the events.
         risultato: dict = {
             "agenda": [], "anno": None, "anno_inizio": None, "fonte": None, "stato": "errore",
-            "incompleta": False,
+            "incompleta": False, "compiti_scartati": False,
         }
         fallita = False
 
@@ -1483,10 +1495,17 @@ class CvvDashboardWebApi:
                 _LOGGER.debug("Nessun evento in agenda su %s (anno %s)", host, anno)
                 continue
 
-            risultato["stato"] = "ok"
-            risultato["agenda"] = (
-                list(eventi) if isinstance(eventi, _EventiRest) else parse_eventi(eventi)
-            )
+            if isinstance(eventi, _EventiRest):
+                righe = list(eventi)
+                parziale = eventi.parziale
+                risultato["compiti_scartati"] = eventi.compiti_scartati
+            else:
+                righe = parse_eventi(eventi)
+                parziale = len(righe) < len(eventi)
+                risultato["compiti_scartati"] = compiti_scartati(eventi, righe)
+            # "errore" with rows: the read is not complete
+            risultato["stato"] = "errore" if parziale else "ok"
+            risultato["agenda"] = righe
             risultato["anno"] = f"{anno}/{anno + 1}" if anno else None
             risultato["anno_inizio"] = anno
             risultato["fonte"] = host

@@ -446,6 +446,71 @@ class StaleStatusTests(unittest.TestCase):
         self.assertEqual({v["stato_dati"] for v in self._stati(account).values()}, {"ok"})
         self.assertEqual(self._sensore(account)["stato_dati"], "ok")
 
+    def _verifica_stati(self, account, agenda, compiti):
+        stati = self._stati(account)
+        self.assertEqual(
+            (stati["agenda"]["stato_dati"], stati["compiti"]["stato_dati"]), (agenda, compiti)
+        )
+        self.assertEqual(self._sensore(account)["stato_dati"], agenda)
+
+    def test_partial_homework_keeps_the_valid_rows_and_recovers(self):
+        account = self._account()
+        account.aggiorna()
+        nuovo = dict(self.COMPITO, evtId=6, homeworkDesc="Nuovo")
+        self.compiti = dict(self.compiti, stato="errore", compiti=[nuovo])
+        # old Agenda rows do not hide the incomplete homework read
+        for agenda in ("ok", "conservato"):
+            if agenda == "conservato":
+                del account.pagine[(NOW, "agenda")]
+            account.aggiorna()
+            self.assertEqual(account.coordinator.data["agenda_stato"], agenda)
+            self._verifica_stati(account, "errore", "errore")
+            self.assertEqual(
+                [v["note"] for v in self._stati(account)["compiti"]["items"]], ["Nuovo"]
+            )
+        account.pagine[(NOW, "agenda")] = [self.EVENTO]
+        self.compiti = dict(self.compiti, stato="ok")
+        account.aggiorna()
+        self._verifica_stati(account, "ok", "ok")
+
+    def test_partial_agenda_keeps_the_valid_rows_and_recovers(self):
+        account = self._account()
+        account.pagine[(NOW, "agenda")] = [self.EVENTO, dict(self.EVENTO, id=2, start="abc")]
+        with self.assertLogs(level="WARNING"):
+            account.aggiorna()
+        self._verifica_stati(account, "errore", "ok")
+        self.assertEqual(len(account.coordinator.data["agenda"]), 1)
+        account.pagine[(NOW, "agenda")] = [self.EVENTO]
+        account.aggiorna()
+        self._verifica_stati(account, "ok", "ok")
+
+    def test_removed_agenda_homework_marks_the_homework(self):
+        account = self._account()
+        compito = dict(self.EVENTO, id=2, start="abc", tipo="compiti")
+        account.pagine[(NOW, "agenda")] = [self.EVENTO, compito]
+        with self.assertLogs(level="WARNING"):
+            account.aggiorna()
+        self._verifica_stati(account, "errore", "errore")
+        account.pagine[(NOW, "agenda")] = [self.EVENTO]
+        account.aggiorna()
+        self._verifica_stati(account, "ok", "ok")
+
+    def test_partial_rest_rows_with_an_empty_web_read(self):
+        buona = {"evtCode": "AGNT", "evtDatetimeBegin": "2026-10-09T08:00:00"}
+        for righe in ([buona, None], [None]):
+            account = self._account()
+            account.risposte[(NOW, "agenda")] = (200, {"agenda": righe})
+            account.pagine[(NOW, "agenda")] = []
+            account.pagine[(OLD, "agenda")] = []
+            with self.assertLogs(level="WARNING"):
+                account.aggiorna()
+            # a removed row of unknown type can be homework
+            self._verifica_stati(account, "errore", "errore")
+            self.assertEqual(len(account.coordinator.data["agenda"]), len(righe) - 1)
+            account.risposte[(NOW, "agenda")] = (200, {"agenda": [buona]})
+            account.aggiorna()
+            self._verifica_stati(account, "ok", "ok")
+
     def test_failed_reads_without_saved_rows(self):
         account = self._account()
         del account.pagine[(NOW, "agenda")]
