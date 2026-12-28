@@ -219,6 +219,9 @@ jobs:
       - name: Check out main with the full history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The order check needs the current tip of main.
+          # Without a ref, origin/main can point to the older SHA of this run.
+          ref: main
           fetch-depth: 0
           persist-credentials: false
 

@@ -201,6 +201,10 @@ class WorkflowSourceTests(_Repository):
                 result = self.bash("-c", script, SOURCE_SHA=source)
                 self.assertNotEqual(result.returncode, 0)
 
+    def test_order_check_reads_the_current_tip_of_main(self):
+        step = _step("deploy-pages", "Check out main with the full history")
+        self.assertRegex(step, r"(?m)^          ref: main$")
+
     def test_order_check_guards_the_deploy_in_one_group(self):
         job = _job("deploy-pages")
         self.assertIn("group: github-pages", job)
