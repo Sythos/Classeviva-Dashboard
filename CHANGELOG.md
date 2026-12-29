@@ -27,6 +27,9 @@ Each section has the version number and the date of the release.
 - Agenda and Compiti now show a warning when the integration removes an invalid row.
   The valid rows stay visible.
 - The release workflow now publishes the archive only after all validation checks pass for the tag commit.
+- After a version tag, the Pages deploy now builds the guides from the immutable tag commit SHA.
+  The site records this SHA in `source.txt`.
+  The workflow does not let an older source replace a newer site.
 - The guides now state that the **Aggiorna** button is only in the Bacheca view.
   For other views, they explain the `cvv_dashboard.aggiorna` action.
 - On a narrow card, the tab row now scrolls to the selected tab.
